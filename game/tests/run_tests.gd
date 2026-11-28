@@ -1802,6 +1802,22 @@ func _realm_tests() -> void:
 	(sw_with_hall["sects"] as Dictionary)["sect.azure_cloud"] = sw_hall_entry
 	var sw_rich: Dictionary = SectWorld.settle_days(sw_with_hall, 2, 99)["state"]
 	check(int(((sw_rich["sects"] as Dictionary)["sect.azure_cloud"] as Dictionary)["treasury"]) == int(((sw_plain["sects"] as Dictionary)["sect.azure_cloud"] as Dictionary)["treasury"]) + 2, "an alchemy hall pays its two stones a day")
+	var war_state := SectWorld.initial(1)
+	var weak: Dictionary = (war_state["sects"] as Dictionary)["sect.blood_moon"]
+	weak["strength"] = 20
+	(war_state["sects"] as Dictionary)["sect.blood_moon"] = weak
+	var strong: Dictionary = (war_state["sects"] as Dictionary)["sect.azure_cloud"]
+	strong["strength"] = 90
+	(war_state["sects"] as Dictionary)["sect.azure_cloud"] = strong
+	war_state["wars"] = [["sect.azure_cloud", "sect.blood_moon"]]
+	var war_done: Dictionary = SectWorld.settle_days(war_state, 2, 5)["state"]
+	check(SectWorld.is_fallen(war_done, "sect.blood_moon"), "a broken house at war is absorbed")
+	check((war_done["wars"] as Array).is_empty(), "absorption ends the war")
+	check(int(((war_done["sects"] as Dictionary)["sect.azure_cloud"] as Dictionary)["members"]) > int(strong["members"]), "the victor takes a share of the rolls")
+	check(SectWorld.warring_with(war_done, "sect.azure_cloud").is_empty(), "no war remains on the victor's page")
+	var calm_state := SectWorld.initial(1)
+	var calm_done: Dictionary = SectWorld.settle_days(calm_state, 3, 5)["state"]
+	check(not SectWorld.is_fallen(calm_done, "sect.azure_cloud"), "peace absorbs nobody")
 	var fw_continent := Continent.generate(777)
 	var fw0 := FactionWorld.initial(1, fw_continent)
 	check(FactionWorld.regions_held(fw0, "faction.azure_cloud") >= 1, "Azure holds its mountain from the first day")

@@ -3821,12 +3821,17 @@ func sect_seat_rows() -> Array:
 		"detail": "%s %s" % [String(sect.get("philosophy", "")), String(sect.get("fault_line", ""))]})
 	var world_entry: Dictionary = (Game.sect_world.get("sects", {}) as Dictionary).get(current_sect_id, {})
 	if not world_entry.is_empty():
+		var war_names := _sect_names(SectWorld.warring_with(Game.sect_world, current_sect_id))
+		var pact_names := _sect_names(SectWorld.pacts_with(Game.sect_world, current_sect_id))
 		var feud_names := _sect_names(SectWorld.feuding_with(Game.sect_world, current_sect_id))
 		rows.append({"kind": "info", "enabled": false,
 			"label": "Strength %d · treasury %d · %d disciples on the rolls" % [
 				int(world_entry.get("strength", 0)), int(world_entry.get("treasury", 0)),
 				int(world_entry.get("members", 0))],
-			"detail": ("At feud with %s — the gates are watched." % feud_names) if feud_names != "none"
+			"detail": ("This house is broken; its gate stands empty." if SectWorld.is_fallen(Game.sect_world, current_sect_id)
+				else ("At war with %s - the roads to this gate are watched." % war_names) if war_names != "none"
+				else ("Sworn in pact with %s." % pact_names) if pact_names != "none"
+				else ("At feud with %s - the gates are watched." % feud_names) if feud_names != "none"
 				else "No open feud. The house keeps its own counsel."})
 		var works: Array = world_entry.get("facilities", [])
 		var works_line := "No great works yet - the yards are as they were."
