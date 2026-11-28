@@ -7189,11 +7189,11 @@ func _narrative_record(data: Dictionary, id: String) -> Dictionary:
 # ----------------------------------------------------------------- endgame ----
 
 func _endgame_tests() -> void:
-	print("[endgame] one blank page, four resolutions, one irreversible choice")
+	print("[endgame] one blank page, eight resolutions, one irreversible choice")
 	check(not DB.endgame_data.is_empty(), "endgame data loads")
 	check(Endgame.validate(DB.endgame_data).is_empty(), "the authored endgame validates")
 	var page := Endgame.new()
-	check(page.endings().size() == 4, "the blank page offers four resolutions")
+	check(page.endings().size() == 8, "the blank page offers eight resolutions")
 	check(page.threshold_requirements().size() == 4, "the threshold needs four final records")
 	check(not page.is_chosen(), "a new run has written nothing")
 	check(page.chosen().is_empty(), "an unwritten page resolves to nothing")
@@ -7238,10 +7238,26 @@ func _endgame_tests() -> void:
 		_endgame_context({"regard": {"storyline.azure_cloud": 20}})), "regard proves the ledger")
 	check(not page.proof_met(page.ending("ending.keep_the_ledger"),
 		_endgame_context({"regard": {"storyline.azure_cloud": 19}})), "one point short proves nothing")
+	check(page.proof_met(page.ending("ending.rule_the_province"),
+		_endgame_context({"founded_sect": true, "sect_members": 20, "realm": 9})), "a host and the height prove the throne")
+	check(not page.proof_met(page.ending("ending.rule_the_province"),
+		_endgame_context({"founded_sect": true, "sect_members": 19, "realm": 9})), "nineteen disciples are not a host")
+	check(page.proof_met(page.ending("ending.take_the_dark_road"),
+		_endgame_context({"method_id": "method.blood", "realm": 8})), "a dark method at the eighth realm proves the road")
+	check(not page.proof_met(page.ending("ending.take_the_dark_road"),
+		_endgame_context({"method_id": "method.traditional", "realm": 12})), "a clean method never proves the dark road")
+	check(page.proof_met(page.ending("ending.sign_the_work"),
+		_endgame_context({"crafts": 60, "smith_level": 3})), "sixty works and a master's rank prove the signature")
+	check(not page.proof_met(page.ending("ending.sign_the_work"),
+		_endgame_context({"crafts": 600, "smith_level": 2})), "a journeyman's volume proves nothing")
+	check(page.proof_met(page.ending("ending.found_the_new_country"),
+		_endgame_context({"founded_sect": true, "sect_buildings": 3, "sect_branch": true})), "roofs and a branch prove the country")
+	check(not page.proof_met(page.ending("ending.found_the_new_country"),
+		_endgame_context({"founded_sect": true, "sect_buildings": 3, "sect_branch": false})), "a hall in one valley is not yet a country")
 
 	# A complete book with no other proof offers only the refusal.
 	var rows := page.available(full, bare)
-	check(rows.size() == 4, "the page lists four resolutions")
+	check(rows.size() == 8, "the page lists eight resolutions")
 	check(bool(_endgame_row(rows, "ending.leave_it_blank").get("unlocked", false)),
 		"the refusal is open to anyone who read the book")
 	check(not bool(_endgame_row(rows, "ending.mend_the_road").get("unlocked", false)),

@@ -5286,10 +5286,21 @@ func endgame_rows() -> Array:
 ## reads: claimed altars, a founded hall and the houses' regard.
 func _endgame_context() -> Dictionary:
 	var context := _narrative_context()
+	var buildings := 0
+	for key in (Game.player_sect.get("buildings", {}) as Dictionary).keys():
+		if bool((Game.player_sect["buildings"] as Dictionary)[key]):
+			buildings += 1
 	return {
 		"altars": int(context.get("inheritances", 0)),
 		"founded_sect": bool(context.get("founded_sect", false)),
 		"regard": context.get("storyline_regard", {}),
+		"realm": int(context.get("realm", 0)),
+		"crafts": int(context.get("crafts", 0)),
+		"method_id": player.cultivation.method_id if player != null else "",
+		"smith_level": Professions.level_of(Game.professions, "profession.smith"),
+		"sect_members": PlayerSect.member_count(Game.player_sect),
+		"sect_buildings": buildings,
+		"sect_branch": not (Game.player_sect.get("branch", {}) as Dictionary).is_empty(),
 	}
 
 
