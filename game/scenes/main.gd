@@ -120,6 +120,7 @@ var captive_index := 0
 ## Last world day settled for the holding yard. A jump in days (inn, travel, a
 ## loaded clock) is paid a day at a time instead of skipped.
 var _captive_day := 0
+var _romance_day := 0
 ## Last world day the town's cultivation was re-derived for. Progression is a
 ## pure function of the day, so this only avoids repeating the refresh.
 var _progress_day := 0
@@ -967,6 +968,7 @@ func _begin_run() -> void:
 	_spawn_companion()
 	Game.born_day = Clock.day
 	_captive_day = Clock.day
+	_romance_day = Clock.day
 	_progress_day = Clock.day
 	_story_day = Clock.day
 	_realm_access_day = -1
@@ -1111,6 +1113,7 @@ func _process(delta: float) -> void:
 	_check_npc_progress()
 	_check_stories()
 	_tick_world_event()
+	_tick_romance()
 	_check_realm_access()
 	_update_biome_density()
 	# The continent map is a reading screen: it freezes play instead of letting
@@ -1225,6 +1228,8 @@ func _process(delta: float) -> void:
 		_toggle_party()
 	if Input.is_action_just_pressed("bind_captive"):
 		_bind_captive()
+	if Input.is_action_just_pressed("court"):
+		_court()
 	if Input.is_action_just_pressed("open_captives"):
 		toggle_captives()
 	if Input.is_action_just_pressed("open_chronicle"):
@@ -3197,8 +3202,11 @@ func _toggle_party() -> void:
 		_dismiss_party_member(npc)
 		return
 	var bond: Dictionary = npc.bond_to_player()
+	var recruit_score := int(bond.get("score", 0))
+	if Romance.stage_of(Game.romance, npc.npc_id) == "companion":
+		recruit_score = 100
 	var verdict := Party.can_recruit(Game.party_ids, npc.npc_id,
-		int(bond.get("score", 0)), player.stats.party_slots())
+		recruit_score, player.stats.party_slots())
 	if not bool(verdict.get("ok", false)):
 		Bus.toast.emit("%s %s" % [npc.display_name, String(verdict.get("reason", ""))])
 		return
@@ -6298,6 +6306,14 @@ func interaction_prompt() -> String:
 			hint = "  ·  P dismiss"
 		elif Party.willing(int(npc.bond_to_player().get("score", 0))):
 			hint = "  ·  P recruit"
+		var heart := Romance.prompt_action(Game.romance, npc.npc_id,
+			int(npc.bond_to_player().get("score", 0)), Clock.day)
+		if heart == "court":
+			hint += "  ·  T court"
+		elif heart == "pledge":
+			hint += "  ·  T pledge the bond"
+		elif Romance.stage_of(Game.romance, npc.npc_id) == "companion":
+			hint += "  ·  your Dao companion"
 		return "E  Talk to %s (%s)%s%s" % [npc.display_name, npc.role, drowsy, hint]
 	var interactable := best as Interactable
 	if interactable.kind == Interactable.Kind.STORAGE:
@@ -6485,6 +6501,104 @@ func _teach_technique() -> void:
 	Bus.cultivation_changed.emit()
 	# A teacher's lesson is comprehension with a face (M28).
 	player.gain_comprehension(10.0, "teachers")
+
+
+## The T key asks after the nearest person. What can be asked is
+## the Romance engine's call; the words are this scene's.
+func _court() -> void:
+	var best := _nearest_interactable()
+	if best == null or not (best is Npc):
+		return
+	var npc := best as Npc
+	if not npc.is_awake():
+		Bus.toast.emit("%s is asleep. The heart keeps hours too." % npc.display_name)
+		return
+	var bond: Dictionary = npc.bond_to_player()
+	var score := int(bond.get("score", 0))
+	var action := Romance.prompt_action(Game.romance, npc.npc_id, score, Clock.day)
+	if action == "court":
+		var verdict := Romance.ask_courtship(Game.romance, npc.npc_id, score, npc.goals, Clock.day, Game.world_seed)
+		if bool(verdict.get("ok", false)):
+			Bus.toast.emit("%s: \"Then let us see where this road goes.\" (Courting)" % npc.display_name)
+		else:
+			Bus.toast.emit("%s: \"Kindly meant, and kindly refused.\" (Not yet - ask again in a few days.)" % npc.display_name)
+		return
+	if action == "pledge":
+		var verdict := Romance.ask_pledge(Game.romance, npc.npc_id, score, npc.goals, Clock.day, Game.world_seed)
+		if bool(verdict.get("ok", false)):
+			Bus.toast.emit("Under the open sky, you and %s swear the Dao bond. (Dao Companions)" % npc.display_name)
+		else:
+			Bus.toast.emit("%s: \"Not yet. The road is still teaching us.\" (The bond can be asked again in a few days.)" % npc.display_name)
+		return
+	var stage := Romance.stage_of(Game.romance, npc.npc_id)
+	if stage == "companion":
+		Bus.toast.emit("%s: \"Still walking it, aren't we.\"" % npc.display_name)
+	elif stage == "courting":
+		Bus.toast.emit("%s: \"Patience. A bond is sworn when the days and the devotion are both ripe.\"" % npc.display_name)
+	elif stage == "":
+		if score >= 30:
+			Bus.toast.emit("%s is fond of you, but the heart asks more. (Bond %+d - courtship needs %+d.)" % [
+				npc.display_name, score, Romance.COURT_BOND_MIN])
+
+
+## Days pass over the heart's records too: devotion accrues,
+## children come, and strain tells.
+func _tick_romance() -> void:
+	if _romance_day == 0:
+		_romance_day = Clock.day
+	while _romance_day < Clock.day:
+		_romance_day += 1
+		_romance_day_pass(_romance_day)
+
+
+func _romance_day_pass(day: int) -> void:
+	for key in Game.romance.keys():
+		var npc_id := String(key)
+		var record := Romance.record_for(Game.romance, npc_id)
+		var stage := String(record.get("stage", ""))
+		if stage != "courting" and stage != "companion":
+			continue
+		var memory := NpcDb.memory_entry(Game.npc_memory, npc_id)
+		Romance.tend(Game.romance, npc_id, int(memory.get("talks", 0)))
+		var sheet := _npc_sheet_by_id(npc_id)
+		var bond := Relationships.toward_player(int(sheet.get("disposition", 0)), int(memory.get("regard", 0)))
+		var fell := Romance.check_strain(Game.romance, npc_id, int(bond.get("score", 0)),
+			Captivity.wanted(Game.notoriety), day, Game.world_seed)
+		if fell == "estranged":
+			Bus.toast.emit("Word reached %s, and the road between you closed. (Estranged)" % String(sheet.get("name", "Someone")))
+			continue
+		if Romance.child_comes(Game.romance, npc_id, day, Game.world_seed):
+			var child_name := _romance_child_name(npc_id, day)
+			Romance.add_child(Game.romance, npc_id, child_name, day)
+			Bus.toast.emit("A child is born to you and %s: %s. (Day %d)" % [
+				String(sheet.get("name", "your companion")), child_name, day])
+	# Dual cultivation: a sworn partner walking beside you deepens the quiet.
+	var companion := Romance.companion_id(Game.romance)
+	if companion != "" and Game.party_ids.has(companion) and player != null:
+		player.gain_comprehension(2.0, "meditation")
+
+
+## Name and temperament for a heart record, from the live body
+## when the world holds one; an unspawned partner's strain is
+## judged on remembered regard alone, which is the honest part.
+func _npc_sheet_by_id(npc_id: String) -> Dictionary:
+	for body in get_tree().get_nodes_in_group("npc"):
+		if body is Npc and (body as Npc).npc_id == npc_id:
+			var npc := body as Npc
+			return {"name": npc.display_name, "disposition": npc.base_disposition}
+	return {"name": npc_id.replace("_", " ").capitalize(), "disposition": 0}
+
+
+func _romance_child_name(npc_id: String, day: int) -> String:
+	var given: Array = DB.npc_data.get("given", [])
+	var surnames: Array = DB.npc_data.get("surnames", [])
+	if given.is_empty():
+		return "Little One"
+	var rng := Rng.stream_from(Game.world_seed, "romance_child_name", hash(npc_id), day)
+	var first := String(given[rng.randi_range(0, given.size() - 1)])
+	if surnames.is_empty():
+		return first
+	return "%s %s" % [first, String(surnames[rng.randi_range(0, surnames.size() - 1)])]
 
 
 func _talk(npc: Npc) -> void:

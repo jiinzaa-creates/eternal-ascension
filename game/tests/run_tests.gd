@@ -1694,6 +1694,41 @@ func _realm_tests() -> void:
 	var lived_b := NpcProgress.state_for("inner_disciple", "npc.decision.a", 300, 777)
 	check(str(lived_a) == str(lived_b), "decisions keep the record deterministic")
 	check(int(lived_a.get("realm", 1)) >= NpcProgress.base_realm("inner_disciple"), "three hundred decided days still climb")
+	var heart: Dictionary = {}
+	check(Romance.prompt_action(heart, "npc.heart.a", 49, 10) == "", "courtship needs a warmer bond than +49")
+	check(Romance.prompt_action(heart, "npc.heart.a", 50, 10) == "court", "at +50 the heart can be asked")
+	var courted := false
+	for day_try in range(10, 40):
+		var attempt := Romance.ask_courtship(heart, "npc.heart.a", 90, ["goal.family"], day_try, 777)
+		if bool(attempt.get("ok", false)):
+			courted = true
+			break
+		heart.erase("npc.heart.a")
+	check(courted, "a warm, family-minded heart accepts courtship")
+	check(Romance.companion_id(heart) == "", "courting is not yet the bond")
+	check(Romance.prompt_action(heart, "npc.heart.b", 90, 20) == "", "a courted heart refuses a second suit")
+	for day_pass in range(11, 19):
+		Romance.tend(heart, "npc.heart.a", day_pass)
+	check(Romance.prompt_action(heart, "npc.heart.a", 90, 18) == "pledge", "seven days and devotion ripen the pledge")
+	var pledged := false
+	for day_try in range(18, 48):
+		var attempt := Romance.ask_pledge(heart, "npc.heart.a", 95, ["goal.family"], day_try, 777)
+		if bool(attempt.get("ok", false)):
+			pledged = true
+			break
+		var rec := Romance.record_for(heart, "npc.heart.a")
+		rec.erase("refused_until")
+		heart["npc.heart.a"] = rec
+	check(pledged, "the bond is sworn when the days and devotion are ripe")
+	check(Romance.companion_id(heart) == "npc.heart.a", "the sworn partner is found")
+	var child_days := 0
+	for day_pass in range(60, 560):
+		if Romance.child_comes(heart, "npc.heart.a", day_pass, 777):
+			Romance.add_child(heart, "npc.heart.a", "Test Child", day_pass)
+			child_days += 1
+	check(child_days >= 1, "a settled bond brings a child within the years")
+	var strained := Romance.check_strain(heart, "npc.heart.a", -50, false, 600, 777)
+	check(strained == "estranged", "a bond collapsed into hostility ends")
 	var sitter := Player.new()
 	sitter.attrs = Attributes.new()
 	sitter.stats = StatBlock.new(sitter.attrs)

@@ -1968,6 +1968,19 @@ func draw_npc_dossier(_player: Player) -> void:
 	if lately != "":
 		_text(Vector2(x, y), _fit("Lately: " + lately, 11, 408.0), 11, Color("#a8c8b8"))
 		y += 17.0
+	var heart_record := Romance.record_for(Game.romance, npc.npc_id)
+	var heart_stage := String(heart_record.get("stage", ""))
+	if heart_stage != "":
+		var heart_line := "Heart: %s · since day %d" % [Romance.stage_label(heart_stage), int(heart_record.get("since", 0))]
+		var children: Array = heart_record.get("children", [])
+		if not children.is_empty():
+			var names: Array[String] = []
+			for child in children:
+				var born := int((child as Dictionary).get("born_day", Clock.day))
+				names.append("%s (%d)" % [String((child as Dictionary).get("name", "?")), int(Aging.age_for(born, Clock.day, 0))])
+			heart_line += " · children: " + ", ".join(names)
+		_text(Vector2(x, y), _fit(heart_line, 11, 408.0), 11, Color("#e8a8b8"))
+		y += 17.0
 	var memory: Dictionary = NpcDb.memory_entry(Game.npc_memory, npc.npc_id)
 	var bond: Dictionary = npc.bond_to_player()
 	var relation := "A stranger (%+d). E — talk." % int(bond.get("score", 0))
