@@ -184,6 +184,7 @@ func _draw() -> void:
 	draw_companion_screen(player)
 	draw_cultivation_screen(player)
 	draw_library_screen(player)
+	draw_journal_screen(player)
 	draw_chronicle(player)
 	draw_factions(player)
 	draw_sects(player)
@@ -1234,6 +1235,40 @@ func draw_narrative(_player: Player) -> void:
 
 ## The blank page: four resolutions, each page's proof and price, and the
 ## epilogue a written save keeps. A reading screen, frozen like the archive.
+func draw_journal_screen(player: Player) -> void:
+	if host == null or not bool(host.journal_open):
+		return
+	var view := get_viewport_rect().size
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
+	var rows: Array = host.journal_rows()
+	var shown: Array = rows.slice(0, 28)
+	var w := minf(760.0, maxf(320.0, view.x - 32.0))
+	var needed := 110.0
+	for value in shown:
+		var rk := String((value as Dictionary).get("kind", "quest"))
+		needed += 23.0 if rk == "header" else (34.0 if rk == "quest" else 19.0)
+	var h := minf(needed, view.y - 32.0)
+	var x := view.x * 0.5 - w * 0.5
+	var y := minf(64.0, maxf(16.0, view.y - h - 16.0))
+	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), Color("#a8c898", 0.4))
+	_text(Vector2(x + 24.0, y + 34.0), "QUEST JOURNAL", 22, Color("#cfe8b8"))
+	_text(Vector2(x + 24.0, y + 56.0), "Everything undertaken, and everything finished.", 11, MUTED)
+	var ly := y + 84.0
+	for value in shown:
+		var row: Dictionary = value
+		var kind := String(row.get("kind", "quest"))
+		if kind == "header":
+			ly += 4.0
+			_text(Vector2(x + 24.0, ly), String(row.get("label", "")), 11, ACCENT)
+		elif kind == "done":
+			_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, w - 48.0), 11, Color("#8a9a80"))
+		else:
+			_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, w - 48.0), 11, Color("#e8e4d0"))
+			ly += 15.0
+			_text(Vector2(x + 40.0, ly), _fit(String(row.get("detail", "")), 10, w - 64.0), 10, MUTED)
+		ly += 19.0
+
+
 func draw_library_screen(player: Player) -> void:
 	if host == null or not bool(host.library_open):
 		return

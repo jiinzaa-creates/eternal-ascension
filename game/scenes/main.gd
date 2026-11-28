@@ -166,6 +166,7 @@ var endgame: Endgame
 var endgame_open := false
 var cultivation_open := false
 var library_open := false
+var journal_open := false
 var endgame_index := 0
 ## -1 until ENTER has armed the selected page; a second ENTER writes it.
 var endgame_confirm_index := -1
@@ -1128,7 +1129,7 @@ func _process(delta: float) -> void:
 			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sects_open or hierarchy_open \
 			or sect_ledger_open or council_open or player_sect_open or storylines_open or narrative_open \
 			or sect_seat_open or _name_edit != null \
-			or endgame_open or cultivation_open or library_open or character_open or settings_open or menu_open:
+			or endgame_open or cultivation_open or library_open or journal_open or character_open or settings_open or menu_open:
 		return
 
 	_tick_inheritance_trial(delta)
@@ -1264,6 +1265,8 @@ func _process(delta: float) -> void:
 		toggle_cultivation()
 	if Input.is_action_just_pressed("open_library"):
 		toggle_library()
+	if Input.is_action_just_pressed("open_journal"):
+		toggle_journal()
 	if Input.is_action_just_pressed("open_character"):
 		toggle_character()
 	if Input.is_action_just_pressed("open_settings"):
@@ -2895,6 +2898,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_up"):
 			narrative_revelation_index = maxi(0, narrative_revelation_index - 1)
 			return
+		return
+
+	if journal_open:
+		if event.is_action_pressed("open_journal") or event.is_action_pressed("interact") \
+				or event.is_action_pressed("ui_cancel"):
+			_close_journal()
 		return
 
 	if library_open:
@@ -5258,6 +5267,52 @@ func _evaluate_narrative() -> void:
 
 
 # --------------------------------------------------------------- endgame ----
+
+
+func toggle_journal() -> void:
+	if journal_open:
+		_close_journal()
+	else:
+		_open_journal()
+
+
+func _open_journal() -> void:
+	if player == null or String(phase) != "play":
+		return
+	journal_open = true
+
+
+func _close_journal() -> void:
+	journal_open = false
+
+
+## The quest journal's rows: the road underway, then the road behind.
+func journal_rows() -> Array:
+	var rows: Array = []
+	rows.append({"kind": "header", "label": "ON THE ROAD", "detail": ""})
+	var active: Array = quests.active_ids()
+	if active.is_empty():
+		rows.append({"kind": "quest", "label": "Nothing undertaken", "detail": "Sect gates, townsfolk, and the bounty board all offer work."})
+	for id_value in active:
+		var id := String(id_value)
+		var label := quests.title_of(id)
+		if quests.dynamic_ids().has(id):
+			var left := int(quests.definition(id).get("expires_day", Game.day)) - Game.day
+			label += " (bounty - %d day%s left)" % [left, "s" if left != 1 else ""]
+		rows.append({"kind": "quest", "label": label, "detail": "%s - step %d of %d" % [
+			quests.objective_text(id), quests.progress_of(id) + 1, maxi(1, quests.steps_of(id).size())]})
+	var done: Array = []
+	for entry_value in quests.definitions():
+		var entry: Dictionary = entry_value
+		var did := String(entry.get("id", ""))
+		if did != "" and quests.is_completed(did):
+			done.append(quests.title_of(did))
+	rows.append({"kind": "header", "label": "COMPLETED (%d)" % done.size(), "detail": ""})
+	for title in done.slice(0, 14):
+		rows.append({"kind": "done", "label": String(title), "detail": ""})
+	if done.size() > 14:
+		rows.append({"kind": "done", "label": "... and %d more finished roads." % (done.size() - 14), "detail": ""})
+	return rows
 
 
 func toggle_library() -> void:
