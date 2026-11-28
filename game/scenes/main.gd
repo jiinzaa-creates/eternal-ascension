@@ -1116,6 +1116,7 @@ func _process(delta: float) -> void:
 	_check_stories()
 	_tick_world_event()
 	_tick_occurrence()
+	_tick_bounties()
 	_tick_romance()
 	_check_realm_access()
 	_update_biome_density()
@@ -7327,6 +7328,8 @@ func _announce_quest_advancements(advancements: Array) -> void:
 		var id := String(entry.get("quest_id", ""))
 		if bool(entry.get("completed", false)):
 			_grant_quest_reward(id)
+			if id.begins_with("quest.bounty."):
+				quests.unregister_dynamic(id)
 		else:
 			Bus.toast.emit("Quest — %s: %s" % [quests.title_of(id), quests.objective_text(id)])
 
@@ -7788,6 +7791,7 @@ func _on_beast_slain(at: Vector2, species_id: String, ilvl: int, rank: int = 1, 
 	ground_items.append({"x": at.x - 18.0, "y": at.y + 10.0, "item": core})
 	Bus.item_dropped.emit(core, at)
 	Bus.toast.emit("The %s leaves a %s." % [String(species.get("name", "beast")), String(core.get("name", "core"))])
+	_report_quests("kill", species_id, 1)
 	if String(Game.occurrence.get("kind", "")) == "incursion" and String(Game.occurrence.get("species_id", "")) == species_id:
 		var slain := int(Game.occurrence.get("progress", 0)) + 1
 		Game.occurrence["progress"] = slain
@@ -7935,6 +7939,28 @@ func _on_elite_died(at: Vector2, ilvl: int) -> void:
 ## The province keeps one tiding at a time. The event is derived from the day
 ## and the seed; only the progress against its task travels through a save.
 var _occurrence_day := 0
+
+
+var _bounty_day := 0
+
+
+func _tick_bounties() -> void:
+	if String(phase) != "play" or quests == null:
+		return
+	if _bounty_day == 0:
+		_bounty_day = Clock.day
+		return
+	if Clock.day == _bounty_day:
+		return
+	_bounty_day = Clock.day
+	for value in quests.expire_due(Clock.day):
+		var lapsed: Dictionary = value
+		Bus.toast.emit("The bounty '%s' lapses unanswered; the board strikes it." % String(lapsed.get("title", "Bounty")))
+	if quests.dynamic_ids().is_empty() and Bounties.should_post(Clock.day, Game.world_seed):
+		var entry := Bounties.generate(Clock.day, Game.world_seed, player.cultivation.realm if player != null else 1)
+		if quests.register_dynamic(entry) and quests.accept(String(entry.get("id", "")), _quest_context()):
+			Bus.toast.emit("A new bounty is posted at the market board - %s: %s" % [
+				String(entry.get("title", "Bounty")), String(entry.get("summary", ""))])
 
 
 func _tick_occurrence() -> void:
