@@ -689,7 +689,7 @@ func _make_npc(id: String, display: String, role: String, sect: String, realm: i
 	var home_settlement: Settlement = home if home != null else settlement
 	var npc := Npc.new()
 	npc.name = "Npc_" + id
-	var sheet := NpcDb.sheet(archetype, id, realm)
+	var sheet := NpcDb.sheet(archetype, id, realm, NpcProgress.state_for(String(archetype.get("id", "")), id, Clock.day, Game.world_seed))
 	npc.setup(id, display, role, sect, realm, schedule, home_settlement, sheet)
 	npc.rest_schedule = DB.schedules().get(String(archetype.get("rest_schedule", "")), [])
 	npc.apply_ai(archetype.get("ai", {}))

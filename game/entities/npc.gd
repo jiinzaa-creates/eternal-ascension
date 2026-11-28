@@ -40,6 +40,8 @@ var attrs := Attributes.new()
 var root_id := ""
 var physique_id := Physiques.DEFAULT_ID
 var technique_ids: Array = []
+var method_id := ""
+var physique_stage := 0
 var gear: Dictionary = {}
 var goals: Array = []
 var base_disposition := 0
@@ -116,6 +118,7 @@ func apply_sheet(sheet: Dictionary) -> void:
 	physique_id = String(sheet.get("physique_id", Physiques.DEFAULT_ID))
 	var learned: Variant = sheet.get("techniques", [])
 	technique_ids = (learned as Array).duplicate() if typeof(learned) == TYPE_ARRAY else []
+	method_id = String(sheet.get("method_id", method_id))
 	var worn: Variant = sheet.get("gear", {})
 	gear = (worn as Dictionary).duplicate(true) if typeof(worn) == TYPE_DICTIONARY else {}
 	var pursued: Variant = sheet.get("goals", [])
@@ -204,13 +207,15 @@ func refresh_progress() -> Dictionary:
 	if state.is_empty():
 		return progress
 	progress = state
+	physique_stage = clampi(int(state.get("physique_stage", 0)), 0,
+		maxi(0, Physiques.stage_count(physique_id) - 1))
 	var earned := clampi(int(state.get("realm", realm)), 1, maxi(1, Realms.count()))
 	if earned != realm:
 		realm = earned
 		speed = 48.0 + float(realm) * 4.0
 		var entry := NpcProgress.archetype(archetype_id)
 		if not entry.is_empty():
-			apply_sheet(NpcDb.sheet(entry, npc_id, realm))
+			apply_sheet(NpcDb.sheet(entry, npc_id, realm, state))
 			realm = earned
 		if in_party:
 			var ratio := hp / maxf(1.0, hp_max)

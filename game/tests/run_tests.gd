@@ -1748,6 +1748,26 @@ func _realm_tests() -> void:
 	gifted.free()
 	Game.companion_gear = {}
 	Game.companion_arts = {}
+	NpcProgress.reset_cache()
+	var life_100 := NpcProgress.state_for("inner_disciple", "npc.depth.unit", 100, 777)
+	var life_400 := NpcProgress.state_for("inner_disciple", "npc.depth.unit", 400, 777)
+	var learned_100: Array = life_100.get("learned", [])
+	var learned_400: Array = life_400.get("learned", [])
+	check(learned_400.size() >= learned_100.size(), "learning never unlearns")
+	var kept := true
+	for art in learned_100:
+		if not learned_400.has(art):
+			kept = false
+	check(kept, "an art learned by day 100 is still known at day 400")
+	check(learned_400.size() >= 1, "four hundred days teach a disciple something")
+	check(String(life_400.get("method_id", "")) != "" and String(life_100.get("method_id", "")) == String(life_400.get("method_id", "")),
+		"a person's method is dealt once and kept")
+	check(int(life_400.get("physique_stage", 0)) >= int(life_100.get("physique_stage", 0)), "a physique only deepens")
+	var deep_sheet := NpcDb.sheet(NpcProgress.archetype("inner_disciple"), "npc.depth.unit",
+		int(life_400.get("realm", 1)), life_400)
+	for art in learned_400:
+		check(deep_sheet.get("techniques", []).has(art), "the sheet carries what life taught")
+	check(String(deep_sheet.get("method_id", "")) == String(life_400.get("method_id", "")), "the sheet names their method")
 	var sitter := Player.new()
 	sitter.attrs = Attributes.new()
 	sitter.stats = StatBlock.new(sitter.attrs)

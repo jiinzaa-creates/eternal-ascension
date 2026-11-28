@@ -2001,6 +2001,14 @@ func draw_npc_dossier(_player: Player) -> void:
 	_text(Vector2(x, y), _fit("Root: %s (tier %d, %s)   Body: %s" % [
 		npc.root_name(), npc.root_tier, purity, npc.physique_name()], 11, 408.0), 11, Color("#c8b8e8"))
 	y += 17.0
+	var walk_line := ""
+	if npc.physique_stage > 0:
+		walk_line += "Awakening: %s.  " % Physiques.stage_name(npc.physique_id, npc.physique_stage)
+	if npc.method_id != "":
+		walk_line += "Method: %s." % String(Methods.find(npc.method_id).get("name", npc.method_id))
+	if walk_line != "":
+		_text(Vector2(x, y), _fit(walk_line, 11, 408.0), 11, Color("#a8b8e8"))
+		y += 17.0
 	var arts: Array[String] = npc.technique_names()
 	_text(Vector2(x, y), _fit("Arts: " + (", ".join(arts) if not arts.is_empty() else "none"), 11, 408.0), 11, Color("#8fd8e8"))
 	y += 17.0
