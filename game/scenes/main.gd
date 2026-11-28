@@ -165,6 +165,7 @@ var narrative_revelation_index := 0
 var endgame: Endgame
 var endgame_open := false
 var cultivation_open := false
+var library_open := false
 var endgame_index := 0
 ## -1 until ENTER has armed the selected page; a second ENTER writes it.
 var endgame_confirm_index := -1
@@ -1127,7 +1128,7 @@ func _process(delta: float) -> void:
 			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sects_open or hierarchy_open \
 			or sect_ledger_open or council_open or player_sect_open or storylines_open or narrative_open \
 			or sect_seat_open or _name_edit != null \
-			or endgame_open or cultivation_open or character_open or settings_open or menu_open:
+			or endgame_open or cultivation_open or library_open or character_open or settings_open or menu_open:
 		return
 
 	_tick_inheritance_trial(delta)
@@ -1261,6 +1262,8 @@ func _process(delta: float) -> void:
 		toggle_endgame()
 	if Input.is_action_just_pressed("open_cultivation"):
 		toggle_cultivation()
+	if Input.is_action_just_pressed("open_library"):
+		toggle_library()
 	if Input.is_action_just_pressed("open_character"):
 		toggle_character()
 	if Input.is_action_just_pressed("open_settings"):
@@ -2892,6 +2895,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_up"):
 			narrative_revelation_index = maxi(0, narrative_revelation_index - 1)
 			return
+		return
+
+	if library_open:
+		if event.is_action_pressed("open_library") or event.is_action_pressed("interact") \
+				or event.is_action_pressed("ui_cancel"):
+			_close_library()
 		return
 
 	if cultivation_open:
@@ -5249,6 +5258,53 @@ func _evaluate_narrative() -> void:
 
 
 # --------------------------------------------------------------- endgame ----
+
+
+func toggle_library() -> void:
+	if library_open:
+		_close_library()
+	else:
+		_open_library()
+
+
+func _open_library() -> void:
+	if player == null or String(phase) != "play":
+		return
+	library_open = true
+
+
+func _close_library() -> void:
+	library_open = false
+
+
+## The technique library's rows: every known art, read live.
+func library_rows() -> Array:
+	var rows: Array = []
+	if player == null:
+		return rows
+	var slotted: Array = player.active_bar_slots()
+	var ids: Array = player.technique_ids.duplicate()
+	ids.sort_custom(func(a: String, b: String) -> bool:
+		var da: Dictionary = DB.technique(a)
+		var db: Dictionary = DB.technique(b)
+		if String(da.get("school", "")) != String(db.get("school", "")):
+			return String(da.get("school", "")) < String(db.get("school", ""))
+		return String(da.get("name", a)) < String(db.get("name", b)))
+	for id in ids:
+		var tech: Dictionary = DB.technique(id)
+		if tech.is_empty():
+			continue
+		var detail := "%s - rank %d - Qi %d - damage %d - %s" % [
+			String(tech.get("school", "?")).capitalize(), int(tech.get("rank", 1)),
+			int(tech.get("qi_cost", 0)), int(tech.get("base_damage", 0)), player.mastery_label(id)]
+		var next_id := String(tech.get("evolves_to", ""))
+		if next_id != "":
+			detail += " - evolves to %s%s" % [String(DB.technique(next_id).get("name", next_id)),
+				" (ready)" if player.can_evolve(id) else ""]
+		if slotted.has(id):
+			detail += " - on the bar"
+		rows.append({"label": String(tech.get("name", id)), "detail": detail})
+	return rows
 
 
 func toggle_cultivation() -> void:

@@ -183,6 +183,7 @@ func _draw() -> void:
 	draw_captive_ledger(player)
 	draw_companion_screen(player)
 	draw_cultivation_screen(player)
+	draw_library_screen(player)
 	draw_chronicle(player)
 	draw_factions(player)
 	draw_sects(player)
@@ -1233,6 +1234,32 @@ func draw_narrative(_player: Player) -> void:
 
 ## The blank page: four resolutions, each page's proof and price, and the
 ## epilogue a written save keeps. A reading screen, frozen like the archive.
+func draw_library_screen(player: Player) -> void:
+	if host == null or not bool(host.library_open):
+		return
+	var view := get_viewport_rect().size
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
+	var rows: Array = host.library_rows()
+	var shown: Array = rows.slice(0, 26)
+	var w := minf(760.0, maxf(320.0, view.x - 32.0))
+	var h := minf(120.0 + shown.size() * 19.0 + (20.0 if rows.size() > shown.size() else 0.0), view.y - 32.0)
+	var x := view.x * 0.5 - w * 0.5
+	var y := minf(64.0, maxf(16.0, view.y - h - 16.0))
+	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), Color("#d8b878", 0.4))
+	_text(Vector2(x + 24.0, y + 34.0), "TECHNIQUE LIBRARY", 22, Color("#ecd9a8"))
+	_text(Vector2(x + 24.0, y + 56.0), "%d arts known - B arranges them on the bar." % rows.size(), 11, MUTED)
+	var ly := y + 86.0
+	if rows.is_empty():
+		_text(Vector2(x + 24.0, ly), "No arts yet. Sects, teachers, manuals, and watching masters all teach.", 11, MUTED)
+	for value in shown:
+		var row: Dictionary = value
+		_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, 190.0), 11, Color("#e8dcc0"))
+		_text(Vector2(x + 224.0, ly), _fit(String(row.get("detail", "")), 11, w - 248.0), 11, MUTED)
+		ly += 19.0
+	if rows.size() > shown.size():
+		_text(Vector2(x + 24.0, ly + 4.0), "... and %d more arts." % (rows.size() - shown.size()), 11, MUTED)
+
+
 func draw_cultivation_screen(player: Player) -> void:
 	if host == null or not bool(host.cultivation_open):
 		return
