@@ -7440,7 +7440,8 @@ func _options_tests() -> void:
 	check(options.adjust_volume(-500) == 0, "volume stops at silence")
 
 	# Bindings: defaults come from Settings, conflicts displace, unbind clears.
-	check(Options.REBINDABLE.size() == 23, "the controls page owns twenty-three keys")
+	check(Options.REBINDABLE.size() == 24, "the controls page owns twenty-four keys")
+	check(options.binding_of("open_library") == KEY_F6, "the technique library starts on F6")
 	check(options.binding_of("open_cultivation") == KEY_F5, "the cultivation screen starts on F5")
 	check(String(Options.LABELS.get("open_cultivation", "")) == "Cultivation", "the cultivation screen is labelled")
 	check(options.binding_label("open_cultivation") == "F5", "the cultivation key reads F5")
