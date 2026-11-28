@@ -182,6 +182,7 @@ func _draw() -> void:
 	draw_inheritance_trial()
 	draw_captive_ledger(player)
 	draw_companion_screen(player)
+	draw_cultivation_screen(player)
 	draw_chronicle(player)
 	draw_factions(player)
 	draw_sects(player)
@@ -1232,6 +1233,27 @@ func draw_narrative(_player: Player) -> void:
 
 ## The blank page: four resolutions, each page's proof and price, and the
 ## epilogue a written save keeps. A reading screen, frozen like the archive.
+func draw_cultivation_screen(player: Player) -> void:
+	if host == null or not bool(host.cultivation_open):
+		return
+	var view := get_viewport_rect().size
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
+	var rows: Array = host.cultivation_rows()
+	var w := minf(680.0, maxf(320.0, view.x - 32.0))
+	var h := minf(120.0 + rows.size() * 21.0, view.y - 32.0)
+	var x := view.x * 0.5 - w * 0.5
+	var y := minf(72.0, maxf(16.0, view.y - h - 16.0))
+	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), Color("#8fd8c0", 0.4))
+	_text(Vector2(x + 24.0, y + 34.0), "CULTIVATION", 22, Color("#b8e8d8"))
+	_text(Vector2(x + 24.0, y + 56.0), "The road as it stands - nothing here is spent or risked by reading.", 11, MUTED)
+	var ly := y + 88.0
+	for value in rows:
+		var row: Dictionary = value
+		_text(Vector2(x + 24.0, ly), String(row.get("label", "")).to_upper(), 10, ACCENT)
+		_text(Vector2(x + 150.0, ly), _fit(String(row.get("detail", "")), 11, w - 174.0), 11, INK)
+		ly += 21.0
+
+
 func draw_endgame(_player: Player) -> void:
 	if host == null or not bool(host.endgame_open):
 		return

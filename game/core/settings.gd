@@ -31,6 +31,7 @@ const KEY_BINDINGS := {
 	"open_storylines": [KEY_PERIOD],
 	"open_narrative": [KEY_COMMA],
 	"open_endgame": [KEY_Z],
+	"open_cultivation": [KEY_F5],
 	"open_settings": [KEY_X],
 	"breakthrough": [KEY_G],
 	"toggle_flight": [KEY_F],

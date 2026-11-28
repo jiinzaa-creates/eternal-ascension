@@ -164,6 +164,7 @@ var narrative_revelation_index := 0
 ## rules and the authored pages live in Endgame.
 var endgame: Endgame
 var endgame_open := false
+var cultivation_open := false
 var endgame_index := 0
 ## -1 until ENTER has armed the selected page; a second ENTER writes it.
 var endgame_confirm_index := -1
@@ -1126,7 +1127,7 @@ func _process(delta: float) -> void:
 			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sects_open or hierarchy_open \
 			or sect_ledger_open or council_open or player_sect_open or storylines_open or narrative_open \
 			or sect_seat_open or _name_edit != null \
-			or endgame_open or character_open or settings_open or menu_open:
+			or endgame_open or cultivation_open or character_open or settings_open or menu_open:
 		return
 
 	_tick_inheritance_trial(delta)
@@ -1258,6 +1259,8 @@ func _process(delta: float) -> void:
 		toggle_narrative()
 	if Input.is_action_just_pressed("open_endgame"):
 		toggle_endgame()
+	if Input.is_action_just_pressed("open_cultivation"):
+		toggle_cultivation()
 	if Input.is_action_just_pressed("open_character"):
 		toggle_character()
 	if Input.is_action_just_pressed("open_settings"):
@@ -2889,6 +2892,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_up"):
 			narrative_revelation_index = maxi(0, narrative_revelation_index - 1)
 			return
+		return
+
+	if cultivation_open:
+		if event.is_action_pressed("open_cultivation") or event.is_action_pressed("interact") \
+				or event.is_action_pressed("ui_cancel"):
+			_close_cultivation()
 		return
 
 	if endgame_open:
@@ -5240,6 +5249,58 @@ func _evaluate_narrative() -> void:
 
 
 # --------------------------------------------------------------- endgame ----
+
+
+func toggle_cultivation() -> void:
+	if cultivation_open:
+		_close_cultivation()
+	else:
+		_open_cultivation()
+
+
+func _open_cultivation() -> void:
+	if player == null or String(phase) != "play":
+		return
+	cultivation_open = true
+
+
+func _close_cultivation() -> void:
+	cultivation_open = false
+
+
+## The cultivation screen's rows: the core system's whole state, read live.
+func cultivation_rows() -> Array:
+	var rows: Array = []
+	if player == null:
+		return rows
+	var c := player.cultivation
+	rows.append({"label": "Realm", "detail": "%s - realm %d, sublevel %d" % [Realms.name_of(c.realm), c.realm, c.sublevel]})
+	rows.append({"label": "Qi", "detail": "%d of %d gathered" % [int(c.qi), int(c.qi_max(player.stats))]})
+	rows.append({"label": "Breakthrough", "detail": "the estimate stands at %d%% - %d attempts, %d failures (G to attempt)" % [
+		int(round(player.breakthrough_chance_estimate() * 100.0)), c.breakthrough_attempts, c.failures]})
+	rows.append({"label": "Meridians", "detail": "contamination %d%% - preparation %d" % [int(c.contamination), c.preparation]})
+	rows.append({"label": "Spirit root", "detail": "tier %d" % c.root_tier})
+	var method: Dictionary = Methods.find(c.method_id)
+	rows.append({"label": "Method", "detail": "%s - insight %d" % [
+		String(method.get("name", c.method_id)), int(c.method_insight.get(c.method_id, 0))]})
+	if c.secondary_method_id != "":
+		rows.append({"label": "Second method", "detail": String(Methods.find(c.secondary_method_id).get("name", c.secondary_method_id))})
+	rows.append({"label": "Physique", "detail": "%s - %s" % [
+		Physiques.name_of(player.physique_id), Physiques.stage_name(player.physique_id, player.physique_stage)]})
+	rows.append({"label": "Dao focus", "detail": "%s - %s ([ and ] to change)" % [
+		Daos.name_of(player.dao_focus), Daos.stage_name(Daos.stage_for(float(player.dao_progress.get(player.dao_focus, 0))))]})
+	var roads: Array = []
+	for dao_id in player.dao_progress.keys():
+		if float(player.dao_progress[dao_id]) > 0.0:
+			roads.append(dao_id)
+	roads.sort_custom(func(a: String, b: String) -> bool: return float(player.dao_progress[a]) > float(player.dao_progress[b]))
+	for dao_id in roads.slice(0, 8):
+		rows.append({"label": "Dao", "detail": "%s - %s, %d insight" % [
+			Daos.name_of(dao_id), Daos.stage_name(Daos.stage_for(float(player.dao_progress[dao_id]))), int(player.dao_progress[dao_id])]})
+	rows.append({"label": "Lifespan", "detail": "age %d of %d years" % [Game.age_years(), player._lifespan_years()]})
+	rows.append({"label": "Enlightenment", "detail": "%d held - the meter stands at %d%%" % [player.enlightenments.size(), int(c.enlightenment_meter)]})
+	rows.append({"label": "Passives", "detail": "%d known" % player.passives.size()})
+	return rows
 
 
 func toggle_endgame() -> void:
