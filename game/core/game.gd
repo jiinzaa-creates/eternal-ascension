@@ -135,6 +135,8 @@ var sect_standing: Dictionary = {}
 var sect_world: Dictionary = {}
 ## The four powers' living map: territory, resources, conflicts.
 var faction_world: Dictionary = {}
+## The occurrence running in the world right now, if any.
+var occurrence: Dictionary = {}
 var sect_lobbies: Dictionary = {}
 var sect_seat_won: Dictionary = {}
 ## Last world day the sect stipend was claimed; −1 means never.
@@ -203,6 +205,7 @@ func new_run(seed_value: int = 0) -> void:
 	sect_standing = {}
 	sect_world = {}
 	faction_world = {}
+	occurrence = {}
 	sect_lobbies = {}
 	sect_seat_won = {}
 	sect_stipend_day = SectEconomy.DEFAULT_STIPEND_DAY
@@ -287,6 +290,7 @@ func to_dict() -> Dictionary:
 		"sect_standing": sect_standing.duplicate(true),
 		"sect_world": sect_world.duplicate(true),
 		"faction_world": faction_world.duplicate(true),
+		"occurrence": occurrence.duplicate(true),
 		"sect_lobbies": sect_lobbies.duplicate(true),
 		"sect_seat_won": sect_seat_won.duplicate(true),
 		"sect_stipend_day": sect_stipend_day,
@@ -365,6 +369,7 @@ func from_dict(data: Dictionary) -> void:
 	sect_world = SectWorld.sanitize(data.get("sect_world", {}), Clock.day)
 	var faction_value: Variant = data.get("faction_world", {})
 	faction_world = (faction_value as Dictionary).duplicate(true) if typeof(faction_value) == TYPE_DICTIONARY else {}
+	occurrence = Occurrences.sanitize(data.get("occurrence", {}))
 	sect_lobbies = {}
 	var raw_lobbies: Dictionary = data.get("sect_lobbies", {})
 	for key in raw_lobbies.keys():

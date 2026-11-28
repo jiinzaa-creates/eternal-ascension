@@ -1,0 +1,110 @@
+class_name Occurrences
+extends RefCounted
+## Occurrences: things that happen in the world, with actors.
+##
+## The tidings (WorldEvents) are weather - calendar modifiers
+## that wash over everyone. An occurrence is an event: a named
+## species floods a named region, a named sect sends a party
+## into a named realm, a caravan crowds a named town. One runs
+## at a time; each is a pure function of (world seed, day), so
+## the world the player returns to is the world that would
+## have been.
+
+const START_CHANCE := 0.25
+const INCURSION_GOAL := 4
+const INCURSION_REWARD := 100
+
+
+static func sanitize(raw: Variant) -> Dictionary:
+	if typeof(raw) != TYPE_DICTIONARY:
+		return {}
+	var source: Dictionary = raw
+	var kind := String(source.get("kind", ""))
+	if kind != "incursion" and kind != "expedition" and kind != "caravan":
+		return {}
+	return {
+		"kind": kind,
+		"region_index": int(source.get("region_index", -1)),
+		"species_id": String(source.get("species_id", "")),
+		"sect_id": String(source.get("sect_id", "")),
+		"family": String(source.get("family", "")),
+		"started_day": int(source.get("started_day", 0)),
+		"ends_day": int(source.get("ends_day", 0)),
+		"progress": clampi(int(source.get("progress", 0)), 0, 99),
+	}
+
+
+## Today's decision: most days nothing begins. When something
+## does, its actors are drawn from the living world - a region
+## of the real continent, a species from the roster, a sect
+## that still stands.
+static func roll_start(day: int, world_seed: int, continent: Dictionary, sect_world: Dictionary) -> Dictionary:
+	var gate := Rng.stream_from(world_seed, "occurrence", day * 7)
+	if gate.randf() >= START_CHANCE:
+		return {}
+	var regions: Array = continent.get("regions", [])
+	if regions.is_empty():
+		return {}
+	var pick := Rng.stream_from(world_seed, "occurrence_kind", day * 7)
+	var kind_roll := pick.randf()
+	if kind_roll < 0.45:
+		var region: Dictionary = regions[pick.randi_range(0, regions.size() - 1)]
+		var beasts: Array = DB.spirit_beasts
+		if beasts.is_empty():
+			return {}
+		var species: Dictionary = beasts[pick.randi_range(0, beasts.size() - 1)]
+		return {"kind": "incursion", "region_index": int(region.get("index", -1)),
+			"species_id": String(species.get("id", "")), "sect_id": "", "family": "",
+			"started_day": day, "ends_day": day + 3, "progress": 0}
+	if kind_roll < 0.75:
+		var standing: Array = []
+		for value in Sects.sects():
+			var sect: Dictionary = value
+			var id := String(sect.get("id", ""))
+			if not SectWorld.is_fallen(sect_world, id):
+				standing.append(id)
+		if standing.is_empty():
+			return {}
+		var families := HiddenRealms.families()
+		return {"kind": "expedition", "region_index": -1, "species_id": "",
+			"sect_id": String(standing[pick.randi_range(0, standing.size() - 1)]),
+			"family": String(families[pick.randi_range(0, families.size() - 1)].get("id", "")) if not families.is_empty() else "",
+			"started_day": day, "ends_day": day + 3, "progress": 0}
+	var region: Dictionary = regions[pick.randi_range(0, regions.size() - 1)]
+	return {"kind": "caravan", "region_index": int(region.get("index", -1)),
+		"species_id": "", "sect_id": "", "family": "",
+		"started_day": day, "ends_day": day + 2, "progress": 0}
+
+
+## What the end of an occurrence does. Expeditions move real
+## sect numbers; the rest simply pass, and say so.
+static func resolve(state: Dictionary, world_seed: int) -> Dictionary:
+	var kind := String(state.get("kind", ""))
+	if kind == "expedition":
+		var r := Rng.stream_from(world_seed, "expedition_fate", int(state.get("started_day", 0)) * 11)
+		if r.randf() < 0.6:
+			return {"sect_id": String(state.get("sect_id", "")), "strength": 3, "treasury": 40,
+				"line": "returns laden with the realm's yield"}
+		return {"sect_id": String(state.get("sect_id", "")), "strength": -4, "treasury": 0,
+			"line": "returns diminished, its party half the size it left"}
+	if kind == "incursion":
+		return {"sect_id": "", "strength": 0, "treasury": 0, "line": "breaks up and scatters"}
+	return {"sect_id": "", "strength": 0, "treasury": 0, "line": "moves on"}
+
+
+static func price_factor(state: Dictionary, region_index: int) -> float:
+	if String(state.get("kind", "")) == "caravan" and int(state.get("region_index", -2)) == region_index:
+		return 0.85
+	return 1.0
+
+
+static func spawn_bonus(state: Dictionary, region_index: int) -> int:
+	if String(state.get("kind", "")) == "incursion" and int(state.get("region_index", -2)) == region_index:
+		return 6
+	return 0
+
+
+static func incursion_species(state: Dictionary, region_index: int) -> String:
+	if String(state.get("kind", "")) == "incursion" and int(state.get("region_index", -2)) == region_index:
+		return String(state.get("species_id", ""))
+	return ""
