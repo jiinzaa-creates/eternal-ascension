@@ -18,6 +18,7 @@ const KEY_BINDINGS := {
 	"interact": [KEY_E],
 	"party_toggle": [KEY_P],
 	"bind_captive": [KEY_H],
+	"court": [KEY_T],
 	"open_captives": [KEY_L],
 	"open_chronicle": [KEY_J],
 	"open_factions": [KEY_K],

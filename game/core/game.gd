@@ -87,6 +87,8 @@ var professions: Dictionary = {}
 ## What people remember of the player, by stable NPC id. The sheet regenerates
 ## from the seed; this is the only part of a person a save has to carry.
 var npc_memory: Dictionary = {}
+## Romance records by npc id: {stage, since, devotion, children}.
+var romance: Dictionary = {}
 ## The travelling party, as stable NPC ids in formation order. Membership is
 ## the only party state a save carries: builds, health and positions regenerate
 ## with the people.
@@ -175,6 +177,7 @@ func new_run(seed_value: int = 0) -> void:
 	crafts_made = 0
 	professions.clear()
 	npc_memory.clear()
+	romance.clear()
 	party_ids.clear()
 	captives.clear()
 	captive_policy = Captivity.default_policy_id()
@@ -253,6 +256,7 @@ func to_dict() -> Dictionary:
 		"crafts_made": crafts_made,
 		"professions": professions.duplicate(true),
 		"npc_memory": npc_memory.duplicate(true),
+		"romance": romance.duplicate(true),
 		"party": party_ids.duplicate(),
 		"captives": captives.duplicate(true),
 		"tamed_beast": tamed_beast.duplicate(true),
@@ -313,6 +317,8 @@ func from_dict(data: Dictionary) -> void:
 	crafts_made = int(data.get("crafts_made", 0))
 	professions = Professions.sanitize(data.get("professions", {}))
 	npc_memory = NpcDb.sanitize_memory(data.get("npc_memory", {}))
+	var romance_value: Variant = data.get("romance", {})
+	romance = (romance_value as Dictionary).duplicate(true) if typeof(romance_value) == TYPE_DICTIONARY else {}
 	party_ids = Party.sanitize(data.get("party", []))
 	captives = Captivity.sanitize(data.get("captives", []))
 	var saved_beast: Variant = data.get("tamed_beast", {})
