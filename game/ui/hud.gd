@@ -1076,7 +1076,7 @@ func draw_storylines(_player: Player) -> void:
 	var y := _pr.position.y
 	UiFrame.page(self, Rect2(x, y, w, h), Color("#0d1216", 0.98), Color("#c8b070", 0.45))
 	_text(Vector2(x + 24.0, y + 34.0), "SECT STORYLINES", 22, ACCENT)
-	_text(Vector2(x + 24.0, y + 58.0), "Twelve houses, one story each — the same stakes, never the same work.", 11, MUTED)
+	_text(Vector2(x + 24.0, y + 58.0), "Twelve houses, one story each - no two framed by the same questions.", 11, MUTED)
 	var active := 0
 	var finished := 0
 	if host.storylines != null:

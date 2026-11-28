@@ -6680,14 +6680,22 @@ func _sect_storyline_tests() -> void:
 	check(SectStorylines.validate(DB.sect_storylines_data).is_empty(), "the authored sect storylines validate")
 	var log := SectStorylines.new()
 	check(log.storylines().size() == 12, "one storyline per house")
-	check(log.stakes().size() == 3, "three shared stakes")
+	check(log.stakes().size() == 36, "each house its own stakes")
 	check(log.local_id() == "storyline.azure_cloud", "the local house owns the local arc")
 	check(log.is_local("storyline.azure_cloud"), "the Azure Cloud arc is local")
 	check(not log.is_local("storyline.heavenly_sword"), "a distant arc is not local")
 	check(log.start_regard() == 10, "regard starts at the authored value")
 	check(log.chapters_of("storyline.azure_cloud").size() == 3, "the local arc has three chapters")
-	check(String(log.chapter_at("storyline.azure_cloud", 0).get("stake", "")) == "stake.welcome",
-		"the first chapter is the welcome")
+	check(String(log.chapter_at("storyline.azure_cloud", 0).get("stake", "")) == "stake.azure_cloud.seam",
+		"the first chapter is the seam")
+	var stake_shapes: Dictionary = {}
+	for value in log.storylines():
+		var arc: Dictionary = value
+		var shape := ""
+		for chapter in log.chapters_of(String(arc.get("id", ""))):
+			shape += String((chapter as Dictionary).get("stake", "")) + "|"
+		check(not stake_shapes.has(shape), "no two houses' stories share a shape")
+		stake_shapes[shape] = true
 	check(log.accepted_ids().is_empty(), "no house writes before the run begins")
 	check(log.storyline("storyline.nope").is_empty(), "an unknown arc resolves to nothing")
 
