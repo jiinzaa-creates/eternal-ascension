@@ -168,6 +168,7 @@ var cultivation_open := false
 var library_open := false
 var journal_open := false
 var passives_open := false
+var realms_open := false
 var endgame_index := 0
 ## -1 until ENTER has armed the selected page; a second ENTER writes it.
 var endgame_confirm_index := -1
@@ -1130,7 +1131,7 @@ func _process(delta: float) -> void:
 			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sects_open or hierarchy_open \
 			or sect_ledger_open or council_open or player_sect_open or storylines_open or narrative_open \
 			or sect_seat_open or _name_edit != null \
-			or endgame_open or cultivation_open or library_open or journal_open or passives_open or character_open or settings_open or menu_open:
+			or endgame_open or cultivation_open or library_open or journal_open or passives_open or realms_open or character_open or settings_open or menu_open:
 		return
 
 	_tick_inheritance_trial(delta)
@@ -1270,6 +1271,8 @@ func _process(delta: float) -> void:
 		toggle_journal()
 	if Input.is_action_just_pressed("open_passives"):
 		toggle_passives()
+	if Input.is_action_just_pressed("open_realms"):
+		toggle_realms()
 	if Input.is_action_just_pressed("open_character"):
 		toggle_character()
 	if Input.is_action_just_pressed("open_settings"):
@@ -2901,6 +2904,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_up"):
 			narrative_revelation_index = maxi(0, narrative_revelation_index - 1)
 			return
+		return
+
+	if realms_open:
+		if event.is_action_pressed("open_realms") or event.is_action_pressed("interact") \
+				or event.is_action_pressed("ui_cancel"):
+			_close_realms()
 		return
 
 	if passives_open:
@@ -5276,6 +5285,43 @@ func _evaluate_narrative() -> void:
 
 
 # --------------------------------------------------------------- endgame ----
+
+
+func toggle_realms() -> void:
+	if realms_open:
+		_close_realms()
+	else:
+		_open_realms()
+
+
+func _open_realms() -> void:
+	if player == null or String(phase) != "play":
+		return
+	realms_open = true
+
+
+func _close_realms() -> void:
+	realms_open = false
+
+
+## The realm ladder's rows: every gate, and where the walker stands.
+func realms_rows() -> Array:
+	var rows: Array = []
+	if player == null:
+		return rows
+	var current := player.cultivation.realm
+	for number in range(1, Realms.count() + 1):
+		var years := Realms.lifespan(number)
+		var detail := "lifespan %s - unlocks %s" % [
+			"unbounded" if years <= 0 else "%d years" % years, Realms.ability_name(number)]
+		if number < current:
+			detail += " - walked"
+		elif number == current:
+			detail += " - YOU STAND HERE, sublevel %d of %d" % [player.cultivation.sublevel, Realms.sublevels(number)]
+		elif number == current + 1:
+			detail += " - the next gate"
+		rows.append({"label": "%d. %s" % [number, Realms.name_of(number)], "detail": detail})
+	return rows
 
 
 func toggle_passives() -> void:

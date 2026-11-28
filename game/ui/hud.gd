@@ -186,6 +186,7 @@ func _draw() -> void:
 	draw_library_screen(player)
 	draw_journal_screen(player)
 	draw_passives_screen(player)
+	draw_realms_screen(player)
 	draw_chronicle(player)
 	draw_factions(player)
 	draw_sects(player)
@@ -1236,6 +1237,28 @@ func draw_narrative(_player: Player) -> void:
 
 ## The blank page: four resolutions, each page's proof and price, and the
 ## epilogue a written save keeps. A reading screen, frozen like the archive.
+func draw_realms_screen(player: Player) -> void:
+	if host == null or not bool(host.realms_open):
+		return
+	var view := get_viewport_rect().size
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
+	var rows: Array = host.realms_rows()
+	var w := minf(720.0, maxf(320.0, view.x - 32.0))
+	var h := minf(120.0 + rows.size() * 21.0, view.y - 32.0)
+	var x := view.x * 0.5 - w * 0.5
+	var y := minf(64.0, maxf(16.0, view.y - h - 16.0))
+	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), Color("#d8c878", 0.4))
+	_text(Vector2(x + 24.0, y + 34.0), "THE TWELVE REALMS", 22, Color("#ecdfa8"))
+	_text(Vector2(x + 24.0, y + 56.0), "The ladder entire - every gate, its years, and what it opens.", 11, MUTED)
+	var ly := y + 88.0
+	for value in rows:
+		var row: Dictionary = value
+		var here := String(row.get("detail", "")).contains("YOU STAND HERE")
+		_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, 210.0), 11, Color("#f0e2b0") if here else Color("#d8d2bc"))
+		_text(Vector2(x + 244.0, ly), _fit(String(row.get("detail", "")), 11, w - 268.0), 11, Color("#c8e0a8") if here else MUTED)
+		ly += 21.0
+
+
 func draw_passives_screen(player: Player) -> void:
 	if host == null or not bool(host.passives_open):
 		return

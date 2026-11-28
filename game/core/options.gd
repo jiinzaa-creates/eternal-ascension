@@ -28,7 +28,7 @@ const REBINDABLE: Array[String] = [
 	"move_up", "move_down", "move_left", "move_right",
 	"sprint", "dodge", "block", "meditate", "interact",
 	"open_character", "open_inventory", "map",
-	"open_narrative", "open_endgame", "open_cultivation", "open_library", "open_journal", "open_passives", "quick_save", "quick_load",
+	"open_narrative", "open_endgame", "open_cultivation", "open_library", "open_journal", "open_passives", "open_realms", "quick_save", "quick_load",
 	"skill_1", "skill_2", "skill_3", "skill_4", "skill_5", "skill_6",
 ]
 
@@ -37,7 +37,7 @@ const LABELS := {
 	"move_right": "Move right", "sprint": "Sprint", "dodge": "Dodge", "block": "Guard",
 	"meditate": "Meditate", "interact": "Interact", "open_character": "Character sheet",
 	"open_inventory": "Satchel", "open_settings": "Settings", "map": "Continent map",
-	"open_narrative": "Narrative archive", "open_endgame": "The blank page", "open_cultivation": "Cultivation", "open_library": "Technique library", "open_journal": "Quest journal", "open_passives": "Passive collection",
+	"open_narrative": "Narrative archive", "open_endgame": "The blank page", "open_cultivation": "Cultivation", "open_library": "Technique library", "open_journal": "Quest journal", "open_passives": "Passive collection", "open_realms": "Realm progression",
 	"quick_save": "Quick save", "quick_load": "Quick load", "court": "Court",
 	"party_command": "Party command",
 	"skill_1": "Technique 1", "skill_2": "Technique 2", "skill_3": "Technique 3",

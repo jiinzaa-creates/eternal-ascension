@@ -35,6 +35,7 @@ const KEY_BINDINGS := {
 	"open_library": [KEY_F6],
 	"open_journal": [KEY_F7],
 	"open_passives": [KEY_F8],
+	"open_realms": [KEY_F9],
 	"open_settings": [KEY_X],
 	"breakthrough": [KEY_G],
 	"toggle_flight": [KEY_F],
