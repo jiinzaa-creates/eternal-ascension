@@ -88,6 +88,42 @@ static func for_npc(npc_id: String, archetype_id: String) -> String:
 	return for_archetype(archetype_id)
 
 
+## The rung a life has actually earned. Authored people and the
+## appointed offices (master, elder, instructor, guardian) hold
+## their seats — those are appointments. Disciples climb: an
+## outer disciple whose simulated realm meets the Inner rung's
+## requirement IS an Inner Disciple, and on to Core. The
+## standing term of each rung is the player's currency; a
+## disciple's service is their record, so the realm term alone
+## gates a promotion, and a rung once earned is kept.
+static func earned_rank(npc_id: String, archetype_id: String, progress: Dictionary) -> String:
+	var base := for_npc(npc_id, archetype_id)
+	if base == "" or progress.is_empty():
+		return base
+	if archetype_id != "outer_disciple" and archetype_id != "inner_disciple":
+		return base
+	var realm := int(progress.get("realm", 1))
+	var current := base
+	for value in ladder():
+		var rung: Dictionary = value
+		var rung_id := String(rung.get("id", ""))
+		if rung_id != "rank.inner_disciple" and rung_id != "rank.core_disciple":
+			continue
+		if level(rung_id) <= level(current):
+			continue
+		if realm >= int(requires(rung_id).get("realm", 99)):
+			current = rung_id
+	return current
+
+
+## The dossier's station line for an earned rank.
+static func station_line_earned(npc_id: String, archetype_id: String, progress: Dictionary) -> String:
+	var id := earned_rank(npc_id, archetype_id, progress)
+	if id == "":
+		return ""
+	return "Station: %s · authority %d" % [title(id), authority(id)]
+
+
 ## "Station: Elder · authority 65" — the dossier's one line. Empty for a body
 ## that holds no seat in the sect.
 static func station_line(npc_id: String, archetype_id: String) -> String:

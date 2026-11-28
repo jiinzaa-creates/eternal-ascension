@@ -41,6 +41,8 @@ var root_id := ""
 var physique_id := Physiques.DEFAULT_ID
 var technique_ids: Array = []
 var method_id := ""
+var last_promotion_rank := ""
+var last_promotion_day := -1
 var physique_stage := 0
 var gear: Dictionary = {}
 var goals: Array = []
@@ -161,13 +163,13 @@ func faction_line() -> String:
 
 ## The seat this body holds in its sect, or "" for an unaligned trade.
 func rank_id() -> String:
-	return Hierarchy.for_npc(npc_id, archetype_id)
+	return Hierarchy.earned_rank(npc_id, archetype_id, progress)
 
 
 ## "Station: Elder · authority 65" — what the dossier says about their place
 ## in the hall, which is not the same question as their cultivation.
 func rank_line() -> String:
-	return Hierarchy.station_line(npc_id, archetype_id)
+	return Hierarchy.station_line_earned(npc_id, archetype_id, progress)
 
 
 ## Base temperament, what the player earned in person, and what the body's
@@ -206,7 +208,12 @@ func refresh_progress() -> Dictionary:
 	var state := NpcProgress.state_for(archetype_id, npc_id, Clock.day, Game.world_seed)
 	if state.is_empty():
 		return progress
+	var rank_before := Hierarchy.earned_rank(npc_id, archetype_id, progress)
 	progress = state
+	var rank_after := Hierarchy.earned_rank(npc_id, archetype_id, progress)
+	if rank_after != "" and rank_after != rank_before and Hierarchy.level(rank_after) > Hierarchy.level(rank_before):
+		last_promotion_rank = rank_after
+		last_promotion_day = Clock.day
 	physique_stage = clampi(int(state.get("physique_stage", 0)), 0,
 		maxi(0, Physiques.stage_count(physique_id) - 1))
 	var earned := clampi(int(state.get("realm", realm)), 1, maxi(1, Realms.count()))
