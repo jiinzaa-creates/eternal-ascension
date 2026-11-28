@@ -1115,6 +1115,7 @@ func _process(delta: float) -> void:
 	_check_npc_progress()
 	_check_stories()
 	_tick_world_event()
+	_tick_occurrence()
 	_tick_romance()
 	_check_realm_access()
 	_update_biome_density()
@@ -1264,7 +1265,7 @@ func _process(delta: float) -> void:
 	_spawn_timer += delta
 	if _spawn_timer >= RESPAWN_INTERVAL:
 		_spawn_timer = 0.0
-		if _wild_dummy_count() < WILD_DUMMY_TARGET + _world_event_int("enemy_pop"):
+		if _wild_dummy_count() < WILD_DUMMY_TARGET + _world_event_int("enemy_pop") + Occurrences.spawn_bonus(Game.occurrence, _region_now):
 			_spawn_wild_dummy()
 
 
@@ -1312,7 +1313,10 @@ func _spawn_wild_dummy() -> void:
 	var share: RandomNumberGenerator = Rng.stream("wild_beast", Game.kills + 1, _wild_dummy_count())
 	var elite_share: RandomNumberGenerator = Rng.stream("wild_elite", Game.kills + 1, _wild_dummy_count())
 	var species := Beasts.roll(DB.spirit_beasts, String(biome.get("id", "")), r)
-	if not species.is_empty() and share.randf() < BEAST_SHARE:
+	var forced_species := Occurrences.incursion_species(Game.occurrence, _region_now)
+	if forced_species != "" and not DB.spirit_beast(forced_species).is_empty():
+		species = DB.spirit_beast(forced_species)
+	if not species.is_empty() and share.randf() < (0.85 if forced_species != "" else BEAST_SHARE):
 		var rank := Beasts.rank_roll(r, maxi(1, player.cultivation.realm))
 		dummy.become_beast(species, player.cultivation.realm, rank, Beasts.bloodline_roll(r))
 	else:
@@ -1422,6 +1426,7 @@ func _shop_price(item: Dictionary) -> int:
 	mult *= Economy.region_factor(_region_now)
 	if shop_kind == "market":
 		mult *= FactionWorld.price_factor(Game.faction_world, _region_now)
+		mult *= Occurrences.price_factor(Game.occurrence, _region_now)
 	if shop_kind == "black":
 		mult *= 1.35
 	# And presence moves it too (R5): CHAR's social score - the
@@ -7783,6 +7788,17 @@ func _on_beast_slain(at: Vector2, species_id: String, ilvl: int, rank: int = 1, 
 	ground_items.append({"x": at.x - 18.0, "y": at.y + 10.0, "item": core})
 	Bus.item_dropped.emit(core, at)
 	Bus.toast.emit("The %s leaves a %s." % [String(species.get("name", "beast")), String(core.get("name", "core"))])
+	if String(Game.occurrence.get("kind", "")) == "incursion" and String(Game.occurrence.get("species_id", "")) == species_id:
+		var slain := int(Game.occurrence.get("progress", 0)) + 1
+		Game.occurrence["progress"] = slain
+		if slain >= Occurrences.INCURSION_GOAL:
+			Game.spirit_stones += Occurrences.INCURSION_REWARD
+			if player != null:
+				player.gain_comprehension(5.0, "event")
+			Bus.toast.emit("The incursion is broken - the grateful villages send %d spirit stones." % Occurrences.INCURSION_REWARD)
+			Game.occurrence = {}
+		else:
+			Bus.toast.emit("Incursion: %d of %d slain." % [slain, Occurrences.INCURSION_GOAL])
 
 
 ## A phase change is announced by the body. The scene answers with the phase's
@@ -7918,6 +7934,77 @@ func _on_elite_died(at: Vector2, ilvl: int) -> void:
 
 ## The province keeps one tiding at a time. The event is derived from the day
 ## and the seed; only the progress against its task travels through a save.
+var _occurrence_day := 0
+
+
+func _tick_occurrence() -> void:
+	if String(phase) != "play":
+		return
+	if _occurrence_day == 0:
+		_occurrence_day = Clock.day
+		return
+	if Clock.day == _occurrence_day:
+		return
+	_occurrence_day = Clock.day
+	if not Game.occurrence.is_empty() and Clock.day > int(Game.occurrence.get("ends_day", 0)):
+		var done: Dictionary = Game.occurrence
+		var fate := Occurrences.resolve(done, Game.world_seed)
+		if String(fate.get("sect_id", "")) != "" and not Game.sect_world.is_empty():
+			var sects: Dictionary = Game.sect_world.get("sects", {})
+			if sects.has(String(fate["sect_id"])):
+				var entry: Dictionary = sects[String(fate["sect_id"])]
+				entry["strength"] = clampi(int(entry["strength"]) + int(fate["strength"]), 0, 130)
+				entry["treasury"] = clampi(int(entry["treasury"]) + int(fate["treasury"]), -100, 2000)
+				sects[String(fate["sect_id"])] = entry
+				Game.sect_world["sects"] = sects
+		match String(done.get("kind", "")):
+			"expedition":
+				Bus.toast.emit("%s's expedition %s." % [String(Sects.sect(String(done.get("sect_id", ""))).get("name", "A sect")), String(fate.get("line", ""))])
+			"incursion":
+				Bus.toast.emit("The incursion in %s breaks up and scatters." % _region_name_of(int(done.get("region_index", -1))))
+			"caravan":
+				Bus.toast.emit("The caravan moves on from %s." % _region_name_of(int(done.get("region_index", -1))))
+		Game.occurrence = {}
+	if Game.occurrence.is_empty():
+		var started := Occurrences.roll_start(Clock.day, Game.world_seed, continent, Game.sect_world)
+		if not started.is_empty():
+			Game.occurrence = started
+			match String(started.get("kind", "")):
+				"incursion":
+					Bus.toast.emit("Word comes in - %s flood %s. Slay %d before they scatter." % [
+						String(DB.spirit_beast(String(started.get("species_id", ""))).get("name", "Beasts")),
+						_region_name_of(int(started.get("region_index", -1))), Occurrences.INCURSION_GOAL])
+				"expedition":
+					Bus.toast.emit("An expedition of %s sets out for the hidden realms." % String(Sects.sect(String(started.get("sect_id", ""))).get("name", "A sect")))
+				"caravan":
+					Bus.toast.emit("A pilgrim caravan crowds the market in %s - prices soften while it stays." % _region_name_of(int(started.get("region_index", -1))))
+
+
+func _region_name_of(index: int) -> String:
+	var region := Continent.region_by_index(continent, index)
+	return String(region.get("name", "the wilds"))
+
+
+func occurrence_line() -> String:
+	if Game.occurrence.is_empty():
+		return ""
+	match String(Game.occurrence.get("kind", "")):
+		"incursion":
+			return "Incursion: %s in %s - %d of %d slain" % [
+				String(DB.spirit_beast(String(Game.occurrence.get("species_id", ""))).get("name", "beasts")),
+				_region_name_of(int(Game.occurrence.get("region_index", -1))),
+				int(Game.occurrence.get("progress", 0)), Occurrences.INCURSION_GOAL]
+		"expedition":
+			return "Expedition: %s is in the realms until day %d" % [
+				String(Sects.sect(String(Game.occurrence.get("sect_id", ""))).get("name", "A sect")),
+				int(Game.occurrence.get("ends_day", 0))]
+		"caravan":
+			return "Caravan at %s - prices soft until day %d" % [
+				_region_name_of(int(Game.occurrence.get("region_index", -1))),
+				int(Game.occurrence.get("ends_day", 0))]
+	return ""
+
+
 func _tick_world_event() -> void:
 	if _world_event_day == 0:
 		_world_event_day = Clock.day

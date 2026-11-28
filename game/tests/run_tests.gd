@@ -1818,6 +1818,25 @@ func _realm_tests() -> void:
 	var calm_state := SectWorld.initial(1)
 	var calm_done: Dictionary = SectWorld.settle_days(calm_state, 3, 5)["state"]
 	check(not SectWorld.is_fallen(calm_done, "sect.azure_cloud"), "peace absorbs nobody")
+	var occ_continent := Continent.generate(777)
+	var occ_world := SectWorld.initial(1)
+	var occ_started := {}
+	for day_try in range(1, 61):
+		var rolled := Occurrences.roll_start(day_try, 777, occ_continent, occ_world)
+		if not rolled.is_empty():
+			occ_started = rolled
+			break
+	check(not occ_started.is_empty(), "the world produces an occurrence within two months")
+	check(Occurrences.sanitize(occ_started) == occ_started, "an occurrence survives its own sanitize")
+	check(Occurrences.sanitize({"kind": "nonsense"}) == {}, "nonsense occurrences are refused")
+	var caravan_state := {"kind": "caravan", "region_index": 3, "species_id": "", "sect_id": "", "family": "", "started_day": 1, "ends_day": 3, "progress": 0}
+	check(Occurrences.price_factor(caravan_state, 3) == 0.85, "a caravan softens its town's prices")
+	check(Occurrences.price_factor(caravan_state, 4) == 1.0, "and no other town's")
+	var incursion_state := {"kind": "incursion", "region_index": 5, "species_id": "beast.moonfang", "sect_id": "", "family": "", "started_day": 1, "ends_day": 4, "progress": 0}
+	check(Occurrences.spawn_bonus(incursion_state, 5) == 6, "an incursion thickens its region's wilds")
+	check(Occurrences.incursion_species(incursion_state, 5) == "beast.moonfang", "and names the flooding species")
+	var fate := Occurrences.resolve({"kind": "expedition", "sect_id": "sect.azure_cloud", "started_day": 2}, 99)
+	check(String(fate.get("sect_id", "")) == "sect.azure_cloud" and int(fate.get("strength", 0)) != 0, "an expedition's fate moves its sect")
 	var fw_continent := Continent.generate(777)
 	var fw0 := FactionWorld.initial(1, fw_continent)
 	check(FactionWorld.regions_held(fw0, "faction.azure_cloud") >= 1, "Azure holds its mountain from the first day")

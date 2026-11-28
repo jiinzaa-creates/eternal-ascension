@@ -314,6 +314,10 @@ func draw_world_panel(player: Player) -> void:
 	else:
 		_text(Vector2(x, y), _fit("Tiding: " + tiding, 11, 292.0), 11, Color(host.world_event_color()))
 	y += 18.0
+	var happening: String = host.occurrence_line()
+	if happening != "":
+		_text(Vector2(x, y), _fit(happening, 11, 292.0), 11, Color("#e0c8a0"))
+		y += 18.0
 	_text(Vector2(x, y), _fit("%s   %s   Kills %d   Karma %d" % [
 		player.display_name, host.current_biome_name(), Game.kills, Game.karma], 11, 292.0), 11, MUTED)
 	y += 18.0
