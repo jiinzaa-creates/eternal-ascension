@@ -22,6 +22,10 @@ const MAX_COUNT := 99
 
 ## id -> {step_index, counters, completed, rewarded, accepted}
 var states: Dictionary = {}
+## Runtime-generated definitions (bounties), id -> definition.
+## They resolve through definition() exactly like authored
+## quests, save with the log, and leave when they lapse.
+var dynamic: Dictionary = {}
 
 
 func _init() -> void:
@@ -32,7 +36,7 @@ func _init() -> void:
 ## a giver quest waits for the conversation that accepts it.
 func reset() -> void:
 	states.clear()
-	for value in DB.quests:
+	for value in definitions():
 		if typeof(value) != TYPE_DICTIONARY:
 			continue
 		var entry: Dictionary = value
@@ -84,11 +88,58 @@ var counters: Dictionary:
 ## --- definitions -----------------------------------------------------------
 
 func definitions() -> Array:
-	return DB.quests
+	var out: Array = []
+	out.append_array(DB.quests)
+	for key in dynamic.keys():
+		out.append(dynamic[key])
+	return out
 
 
 func definition(id: String) -> Dictionary:
+	if dynamic.has(id):
+		return dynamic[id]
 	return DB.quest(id)
+
+
+## Takes a generated quest into the log. The definition must
+## carry an id under quest.bounty. and at least one step; the
+## board, the tracker and the reward path treat it from here
+## as an ordinary quest with an expiry day.
+func register_dynamic(entry: Dictionary) -> bool:
+	var id := String(entry.get("id", ""))
+	if not id.begins_with("quest.bounty.") or states.has(id):
+		return false
+	var steps: Array = entry.get("steps", [])
+	if steps.is_empty():
+		return false
+	dynamic[id] = entry.duplicate(true)
+	states[id] = _fresh_state()
+	return true
+
+
+func unregister_dynamic(id: String) -> void:
+	dynamic.erase(id)
+	states.erase(id)
+
+
+func dynamic_ids() -> Array:
+	return dynamic.keys()
+
+
+## Lapses every generated quest whose day has passed. Returns
+## the lapsed definitions so the scene can name them.
+func expire_due(day: int) -> Array:
+	var out: Array = []
+	for id in dynamic.keys():
+		var entry: Dictionary = dynamic[id]
+		var state: Dictionary = states.get(id, {})
+		if bool(state.get("completed", false)):
+			continue
+		if int(entry.get("expires_day", -1)) >= 0 and day > int(entry["expires_day"]):
+			out.append(entry.duplicate(true))
+	for entry in out:
+		unregister_dynamic(String(entry.get("id", "")))
+	return out
 
 
 func is_valid() -> bool:
@@ -425,10 +476,18 @@ func to_dict() -> Dictionary:
 		"completed": completed,
 		"rewarded": rewarded,
 		"states": _states_copy(),
+		"dynamic": dynamic.duplicate(true),
 	}
 
 
 func from_dict(data: Dictionary) -> void:
+	dynamic.clear()
+	var saved_dynamic: Variant = data.get("dynamic", null)
+	if typeof(saved_dynamic) == TYPE_DICTIONARY:
+		for key in (saved_dynamic as Dictionary).keys():
+			var entry: Variant = (saved_dynamic as Dictionary)[key]
+			if typeof(entry) == TYPE_DICTIONARY and String(key).begins_with("quest.bounty."):
+				dynamic[String(key)] = (entry as Dictionary).duplicate(true)
 	reset()
 	if data.is_empty():
 		return
