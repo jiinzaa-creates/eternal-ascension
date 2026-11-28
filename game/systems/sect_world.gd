@@ -63,9 +63,9 @@ static func initial(day: int) -> Dictionary:
 			"strength": int(base["strength"]),
 			"treasury": int(base["treasury"]),
 			"members": int(base["members"]),
-			"facilities": [],
+			"facilities": [], "fallen": false,
 		}
-	return {"day": day, "sects": sects, "feuds": []}
+	return {"day": day, "sects": sects, "feuds": [], "wars": [], "pacts": [], "feud_days": {}}
 
 
 static func sanitize(raw: Variant, day: int) -> Dictionary:
@@ -88,6 +88,7 @@ static func sanitize(raw: Variant, day: int) -> Dictionary:
 				"treasury": clampi(int(entry.get("treasury", 0)), -100, 2000),
 				"members": clampi(int(entry.get("members", 0)), 0, 600),
 				"facilities": works,
+				"fallen": bool(entry.get("fallen", false)),
 			}
 	var feuds: Array = []
 	for pair in source.get("feuds", []):
@@ -97,7 +98,42 @@ static func sanitize(raw: Variant, day: int) -> Dictionary:
 			if not Sects.sect(a).is_empty() and not Sects.sect(b).is_empty() and a != b:
 				feuds.append([a, b] if a < b else [b, a])
 	out["feuds"] = feuds
+	for key in ["wars", "pacts"]:
+		var pairs: Array = []
+		for pair in source.get(key, []):
+			if typeof(pair) == TYPE_ARRAY and (pair as Array).size() == 2:
+				var a := String(pair[0])
+				var b := String(pair[1])
+				if not Sects.sect(a).is_empty() and not Sects.sect(b).is_empty() and a != b:
+					pairs.append([a, b] if a < b else [b, a])
+		out[key] = pairs
+	var days_in: Dictionary = source.get("feud_days", {})
+	for key in days_in.keys():
+		out["feud_days"][String(key)] = clampi(int(days_in[key]), 0, 9999)
 	return out
+
+
+static func _pairs_with(state: Dictionary, key: String, sect_id: String) -> Array:
+	var out: Array = []
+	for pair in state.get(key, []):
+		if String(pair[0]) == sect_id:
+			out.append(String(pair[1]))
+		elif String(pair[1]) == sect_id:
+			out.append(String(pair[0]))
+	return out
+
+
+static func warring_with(state: Dictionary, sect_id: String) -> Array:
+	return _pairs_with(state, "wars", sect_id)
+
+
+static func pacts_with(state: Dictionary, sect_id: String) -> Array:
+	return _pairs_with(state, "pacts", sect_id)
+
+
+static func is_fallen(state: Dictionary, sect_id: String) -> bool:
+	var entry: Dictionary = (state.get("sects", {}) as Dictionary).get(sect_id, {})
+	return bool(entry.get("fallen", false))
 
 
 static func feuding_with(state: Dictionary, sect_id: String) -> Array:
@@ -145,6 +181,12 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 		if not sects.has(id):
 			continue
 		var entry: Dictionary = sects[id]
+		if bool(entry.get("fallen", false)):
+			# A broken house: the remnant scatters, the gate stands empty.
+			entry["strength"] = maxi(5, int(entry["strength"]) - 1)
+			entry["members"] = maxi(0, int(entry["members"]) - 1)
+			sects[id] = entry
+			continue
 		var r := Rng.stream_from(world_seed, "sect_world", day * 31 + id.hash())
 		entry["treasury"] = int(entry["treasury"]) + _income(sect) + _facility_income(entry) \
 			+ int(entry["members"]) / 12 - int(entry["members"]) / 8
@@ -177,6 +219,16 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 			var pair: Array = [a, b]
 			var r := Rng.stream_from(world_seed, "sect_feud", day * 17 + (a + b).hash())
 			if feuds.has(pair):
+				var feud_key := a + "|" + b
+				var feud_age := int((state.get("feud_days", {}) as Dictionary).get(feud_key, 0)) + 1
+				(state["feud_days"] as Dictionary)[feud_key] = feud_age
+				if feud_age >= 15 and r.randf() < 0.03:
+					feuds.erase(pair)
+					(state["wars"] as Array).append(pair)
+					(state["feud_days"] as Dictionary).erase(feud_key)
+					events.append("%s and %s pass from feud to open war." % [
+						String(Sects.sect(a).get("name", a)), String(Sects.sect(b).get("name", b))])
+					continue
 				for id in pair:
 					if sects.has(id):
 						var entry: Dictionary = sects[id]
@@ -188,13 +240,95 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 						sects[id] = entry
 				if r.randf() < FEUD_TRUCE:
 					feuds.erase(pair)
+					(state["feud_days"] as Dictionary).erase(a + "|" + b)
 					events.append("%s and %s call a truce; the feud cools." % [
 						String(Sects.sect(a).get("name", a)), String(Sects.sect(b).get("name", b))])
 			elif r.randf() < FEUD_IGNITE:
-				feuds.append(pair)
-				events.append("%s and %s are at feud — old rivalry, new blood." % [
-					String(Sects.sect(a).get("name", a)), String(Sects.sect(b).get("name", b))])
+				if not bool((sects[a] as Dictionary).get("fallen", false)) and not bool((sects[b] as Dictionary).get("fallen", false)):
+					feuds.append(pair)
+					events.append("%s and %s are at feud — old rivalry, new blood." % [
+						String(Sects.sect(a).get("name", a)), String(Sects.sect(b).get("name", b))])
 	state["feuds"] = feuds
+	# Wars: heavier bleeding, rare truces, and decision - a
+	# broken house is absorbed by the one still standing.
+	var wars: Array = state.get("wars", [])
+	var ended_wars: Array = []
+	for pair in wars:
+		var a := String(pair[0])
+		var b := String(pair[1])
+		if not sects.has(a) or not sects.has(b):
+			ended_wars.append(pair)
+			continue
+		var r := Rng.stream_from(world_seed, "sect_war", day * 19 + (a + b).hash())
+		for id in pair:
+			var entry: Dictionary = sects[id]
+			entry["strength"] = maxi(0, int(entry["strength"]) - r.randi_range(2, 4))
+			entry["members"] = maxi(0, int(entry["members"]) - r.randi_range(1, 3))
+			entry["treasury"] = maxi(-100, int(entry["treasury"]) - 4)
+			sects[id] = entry
+		var ea: Dictionary = sects[a]
+		var eb: Dictionary = sects[b]
+		var loser := ""
+		var winner := ""
+		if int(ea["strength"]) < 25 and int(eb["strength"]) > 60:
+			loser = a
+			winner = b
+		elif int(eb["strength"]) < 25 and int(ea["strength"]) > 60:
+			loser = b
+			winner = a
+		if loser != "":
+			var lost: Dictionary = sects[loser]
+			var won: Dictionary = sects[winner]
+			won["members"] = mini(600, int(won["members"]) + int(lost["members"]) / 3)
+			won["treasury"] = mini(2000, int(won["treasury"]) + maxi(0, int(lost["treasury"])) / 4)
+			sects[winner] = won
+			lost["fallen"] = true
+			lost["members"] = int(lost["members"]) / 10
+			lost["strength"] = 5
+			lost["treasury"] = 0
+			sects[loser] = lost
+			ended_wars.append(pair)
+			events.append("%s is broken and absorbed by %s. Its gate stands empty." % [
+				String(Sects.sect(loser).get("name", loser)), String(Sects.sect(winner).get("name", winner))])
+		elif r.randf() < 0.02:
+			ended_wars.append(pair)
+			events.append("%s and %s lay down their arms, both too bled to go on." % [
+				String(Sects.sect(a).get("name", a)), String(Sects.sect(b).get("name", b))])
+	for pair in ended_wars:
+		wars.erase(pair)
+	state["wars"] = wars
+	# The fallen hold no other quarrels and swear no pacts.
+	var live_feuds: Array = []
+	for pair in (state.get("feuds", []) as Array):
+		if not bool((sects.get(String(pair[0]), {}) as Dictionary).get("fallen", false)) and not bool((sects.get(String(pair[1]), {}) as Dictionary).get("fallen", false)):
+			live_feuds.append(pair)
+	state["feuds"] = live_feuds
+	var live_pacts: Array = []
+	for pair in (state.get("pacts", []) as Array):
+		if not bool((sects.get(String(pair[0]), {}) as Dictionary).get("fallen", false)) and not bool((sects.get(String(pair[1]), {}) as Dictionary).get("fallen", false)):
+			live_pacts.append(pair)
+	state["pacts"] = live_pacts
+	# Shadow: an unseen blade, a whispered name.
+	for value in Sects.sects():
+		var sect: Dictionary = value
+		var a := String(sect.get("id", ""))
+		for rival in sect.get("rivals", []):
+			var b := String(rival)
+			if a >= b or not sects.has(a) or not sects.has(b):
+				continue
+			if bool((sects[a] as Dictionary).get("fallen", false)) or bool((sects[b] as Dictionary).get("fallen", false)):
+				continue
+			var r := Rng.stream_from(world_seed, "sect_shadow", day * 23 + (a + b).hash())
+			if r.randf() < 0.006:
+				var victim := b if r.randf() < 0.5 else a
+				var suspect := a if victim == b else b
+				var entry: Dictionary = sects[victim]
+				entry["strength"] = maxi(0, int(entry["strength"]) - 6)
+				entry["members"] = maxi(0, int(entry["members"]) - 3)
+				sects[victim] = entry
+				events.append("An elder of %s falls to an unseen blade. The jianghu whispers %s." % [
+					String(Sects.sect(victim).get("name", victim)), String(Sects.sect(suspect).get("name", suspect))])
+
 	# Allies hold each other up.
 	for value in Sects.sects():
 		var sect: Dictionary = value
@@ -203,11 +337,31 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 			var b := String(ally)
 			if a >= b or not sects.has(a) or not sects.has(b):
 				continue
+			var sworn := (state.get("pacts", []) as Array).has([a, b])
 			if int((sects[a] as Dictionary)["strength"]) > 60 and int((sects[b] as Dictionary)["strength"]) > 60:
 				for id in [a, b]:
 					var entry: Dictionary = sects[id]
-					entry["strength"] = mini(130, int(entry["strength"]) + 1)
+					entry["strength"] = mini(130, int(entry["strength"]) + (2 if sworn else 1))
 					sects[id] = entry
+	# Pacts: strong allies can swear what they already practice.
+	for value in Sects.sects():
+		var sect: Dictionary = value
+		var a := String(sect.get("id", ""))
+		for ally in sect.get("allies", []):
+			var b := String(ally)
+			if a >= b or not sects.has(a) or not sects.has(b):
+				continue
+			if (state.get("pacts", []) as Array).has([a, b]):
+				continue
+			if bool((sects[a] as Dictionary).get("fallen", false)) or bool((sects[b] as Dictionary).get("fallen", false)):
+				continue
+			if int((sects[a] as Dictionary)["strength"]) <= 60 or int((sects[b] as Dictionary)["strength"]) <= 60:
+				continue
+			var r := Rng.stream_from(world_seed, "sect_pact", day * 31 + (a + b).hash())
+			if r.randf() < 0.005:
+				(state["pacts"] as Array).append([a, b])
+				events.append("%s and %s swear a pact of mutual aid." % [
+					String(Sects.sect(a).get("name", a)), String(Sects.sect(b).get("name", b))])
 	# Development: a house sitting on surplus raises the next
 	# of its great works and pays for it from the treasury.
 	for value in Sects.sects():
@@ -216,6 +370,8 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 		if not sects.has(id):
 			continue
 		var entry: Dictionary = sects[id]
+		if bool(entry.get("fallen", false)):
+			continue
 		if int(entry["treasury"]) <= BUILD_TREASURY:
 			continue
 		var built: Array = entry.get("facilities", [])
