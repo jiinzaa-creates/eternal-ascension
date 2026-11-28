@@ -3332,6 +3332,8 @@ func _check_npc_progress() -> void:
 				lines.append("%s breaks through to %s." % [npc.display_name, Realms.name_of(npc.realm)])
 			"deviation":
 				lines.append("%s fails a breakthrough and withdraws to recover." % npc.display_name)
+		if npc.last_promotion_day == Clock.day and npc.last_promotion_rank != "":
+			lines.append("%s is raised to %s." % [npc.display_name, Hierarchy.title(npc.last_promotion_rank)])
 	for i in mini(lines.size(), 3):
 		Bus.toast.emit(lines[i])
 	if lines.size() > 3:

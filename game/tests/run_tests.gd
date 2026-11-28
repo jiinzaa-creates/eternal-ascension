@@ -1768,6 +1768,12 @@ func _realm_tests() -> void:
 	for art in learned_400:
 		check(deep_sheet.get("techniques", []).has(art), "the sheet carries what life taught")
 	check(String(deep_sheet.get("method_id", "")) == String(life_400.get("method_id", "")), "the sheet names their method")
+	check(Hierarchy.earned_rank("npc.disc.1", "outer_disciple", {"realm": 1}) == "rank.outer_disciple", "a first-realm outer disciple holds the outer rung")
+	check(Hierarchy.earned_rank("npc.disc.1", "outer_disciple", {"realm": 2}) == "rank.inner_disciple", "a second-realm outer disciple has earned the inner yard")
+	check(Hierarchy.earned_rank("npc.disc.2", "inner_disciple", {"realm": 3}) == "rank.core_disciple", "a third-realm inner disciple has earned the core")
+	check(Hierarchy.earned_rank("npc.disc.2", "inner_disciple", {"realm": 2}) == "rank.inner_disciple", "a rung is not granted before its realm")
+	check(Hierarchy.earned_rank("elder_bai", "elder", {"realm": 6}) == "rank.elder", "an appointed elder keeps the seat at any realm")
+	check(Hierarchy.earned_rank("npc.merchant.0", "merchant", {"realm": 6}) == "", "a trade earns no rung")
 	var fw_continent := Continent.generate(777)
 	var fw0 := FactionWorld.initial(1, fw_continent)
 	check(FactionWorld.regions_held(fw0, "faction.azure_cloud") >= 1, "Azure holds its mountain from the first day")
