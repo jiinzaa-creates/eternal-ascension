@@ -1768,6 +1768,35 @@ func _realm_tests() -> void:
 	for art in learned_400:
 		check(deep_sheet.get("techniques", []).has(art), "the sheet carries what life taught")
 	check(String(deep_sheet.get("method_id", "")) == String(life_400.get("method_id", "")), "the sheet names their method")
+	var fw_continent := Continent.generate(777)
+	var fw0 := FactionWorld.initial(1, fw_continent)
+	check(FactionWorld.regions_held(fw0, "faction.azure_cloud") >= 1, "Azure holds its mountain from the first day")
+	var contested := 0
+	for key in (fw0["claims"] as Dictionary).keys():
+		if ((fw0["claims"] as Dictionary)[key] as Array).size() >= 2:
+			contested += 1
+	check(contested >= 1, "the continent has contested ground")
+	var fw_a := (FactionWorld.settle_days(fw0.duplicate(true), 200, 777, fw_continent)["state"] as Dictionary)
+	check(int(fw_a["day"]) == 200, "the faction world settles to the asked day")
+	var fw_b := (FactionWorld.settle_days(fw0.duplicate(true), 200, 777, fw_continent)["state"] as Dictionary)
+	check(fw_a == fw_b, "the faction world is deterministic")
+	var total_held := 0
+	for fid in FactionWorld.ORDER:
+		total_held += FactionWorld.regions_held(fw_a, fid)
+		var pw: Dictionary = (fw_a["powers"] as Dictionary)[fid]
+		check(int(pw["power"]) >= 0 and int(pw["power"]) <= 130, "faction might stays in bounds")
+	check(total_held == (fw0["control"] as Dictionary).size(), "every claimed region has exactly one hand on it")
+	var league_region := -1
+	var league_state: Dictionary = fw0
+	for seed_try in range(1, 41):
+		var try_state := FactionWorld.initial(1, Continent.generate(seed_try))
+		for key in (try_state["control"] as Dictionary).keys():
+			if String((try_state["control"] as Dictionary)[key]) == "faction.market_league":
+				league_region = int(key)
+				league_state = try_state
+		if league_region >= 0:
+			break
+	check(league_region >= 0 and FactionWorld.price_factor(league_state, league_region) == 0.95, "League ground is cheaper to trade on")
 	var sitter := Player.new()
 	sitter.attrs = Attributes.new()
 	sitter.stats = StatBlock.new(sitter.attrs)

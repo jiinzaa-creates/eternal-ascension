@@ -1420,6 +1420,8 @@ func _shop_price(item: Dictionary) -> int:
 	# Where the stall stands moves it too (M46): the same goods
 	# cost what the region asks, and the black stall asks more.
 	mult *= Economy.region_factor(_region_now)
+	if shop_kind == "market":
+		mult *= FactionWorld.price_factor(Game.faction_world, _region_now)
 	if shop_kind == "black":
 		mult *= 1.35
 	# And presence moves it too (R5): CHAR's social score - the
@@ -3615,6 +3617,17 @@ func faction_rows() -> Array:
 		var id := String(entry.get("id", ""))
 		var standing := Factions.effective_standing(id, Game.faction_standing, Game.notoriety)
 		var band := Factions.band_for(standing)
+		var world_line := ""
+		if not Game.faction_world.is_empty():
+			var powers: Dictionary = (Game.faction_world.get("powers", {}) as Dictionary).get(id, {})
+			var held := FactionWorld.regions_held(Game.faction_world, id)
+			world_line = "%s - led by %s - holds %d regions - might %d - wealth %d - sway %d" % [
+				String(entry.get("goal", "")), String(entry.get("leader_title", "its leader")),
+				held, int(powers.get("power", 0)), int(powers.get("wealth", 0)), int(powers.get("influence", 0))]
+			for pair in (Game.faction_world.get("conflicts", []) as Array):
+				if typeof(pair) == TYPE_ARRAY and (pair as Array).has(id):
+					var other := String((pair as Array)[0]) if String((pair as Array)[1]) == id else String((pair as Array)[1])
+					world_line += " - AT WAR with %s" % String(Factions.faction(other).get("name", other))
 		out.append({
 			"id": id,
 			"name": String(entry.get("name", id)),
@@ -3628,6 +3641,7 @@ func faction_rows() -> Array:
 			"disposition": int(band.get("disposition", 0)),
 			"price_mult": float(band.get("price_mult", 1.0)),
 			"relations": Factions.relation_text(id),
+			"world": world_line,
 			"lawful": bool(entry.get("lawful", false)),
 		})
 	return out
@@ -4482,7 +4496,16 @@ func _check_sect_world() -> void:
 	var events: Array = result.get("events", [])
 	for i in mini(2, events.size()):
 		Bus.toast.emit("Word from the jianghu — %s" % String(events[i]))
+	_check_faction_world()
 
+
+func _check_faction_world() -> void:
+	if Game.faction_world.is_empty() or not (Game.faction_world.get("claims", {}) as Dictionary).has(_region_now):
+		Game.faction_world = FactionWorld.sanitize(Game.faction_world, Clock.day, continent)
+	var result := FactionWorld.settle_days(Game.faction_world, Clock.day, Game.world_seed, continent)
+	Game.faction_world = result["state"]
+	for i in mini(2, (result.get("events", []) as Array).size()):
+		Bus.toast.emit("Word from the jianghu — %s" % String((result["events"] as Array)[i]))
 
 func _gate_feud_line(sect_id: String) -> String:
 	var feuds := SectWorld.feuding_with(Game.sect_world, sect_id)

@@ -690,7 +690,11 @@ func draw_factions(player: Player) -> void:
 		if relation != "":
 			line += "   " + relation
 		_text(Vector2(x + 24.0, cursor), _fit(line, 10, w - 48.0), 10, MUTED)
-		cursor += 30.0
+		cursor += 15.0
+		var world := String(row.get("world", ""))
+		if world != "":
+			_text(Vector2(x + 24.0, cursor), _fit(world, 10, w - 48.0), 10, Color("#a8b8e8"))
+		cursor += 17.0
 
 	_text(Vector2(x + 24.0, y + h - 26.0), "K / E / ESC — close   ·   helping one house warms its allies and cools its rivals",
 		11, Color("#7b8b94"))
