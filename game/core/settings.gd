@@ -34,6 +34,7 @@ const KEY_BINDINGS := {
 	"open_cultivation": [KEY_F5],
 	"open_library": [KEY_F6],
 	"open_journal": [KEY_F7],
+	"open_passives": [KEY_F8],
 	"open_settings": [KEY_X],
 	"breakthrough": [KEY_G],
 	"toggle_flight": [KEY_F],

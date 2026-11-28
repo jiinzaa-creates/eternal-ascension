@@ -167,6 +167,7 @@ var endgame_open := false
 var cultivation_open := false
 var library_open := false
 var journal_open := false
+var passives_open := false
 var endgame_index := 0
 ## -1 until ENTER has armed the selected page; a second ENTER writes it.
 var endgame_confirm_index := -1
@@ -1129,7 +1130,7 @@ func _process(delta: float) -> void:
 			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sects_open or hierarchy_open \
 			or sect_ledger_open or council_open or player_sect_open or storylines_open or narrative_open \
 			or sect_seat_open or _name_edit != null \
-			or endgame_open or cultivation_open or library_open or journal_open or character_open or settings_open or menu_open:
+			or endgame_open or cultivation_open or library_open or journal_open or passives_open or character_open or settings_open or menu_open:
 		return
 
 	_tick_inheritance_trial(delta)
@@ -1267,6 +1268,8 @@ func _process(delta: float) -> void:
 		toggle_library()
 	if Input.is_action_just_pressed("open_journal"):
 		toggle_journal()
+	if Input.is_action_just_pressed("open_passives"):
+		toggle_passives()
 	if Input.is_action_just_pressed("open_character"):
 		toggle_character()
 	if Input.is_action_just_pressed("open_settings"):
@@ -2898,6 +2901,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_up"):
 			narrative_revelation_index = maxi(0, narrative_revelation_index - 1)
 			return
+		return
+
+	if passives_open:
+		if event.is_action_pressed("open_passives") or event.is_action_pressed("interact") \
+				or event.is_action_pressed("ui_cancel"):
+			_close_passives()
 		return
 
 	if journal_open:
@@ -5267,6 +5276,48 @@ func _evaluate_narrative() -> void:
 
 
 # --------------------------------------------------------------- endgame ----
+
+
+func toggle_passives() -> void:
+	if passives_open:
+		_close_passives()
+	else:
+		_open_passives()
+
+
+func _open_passives() -> void:
+	if player == null or String(phase) != "play":
+		return
+	passives_open = true
+
+
+func _close_passives() -> void:
+	passives_open = false
+
+
+## The passive collection's rows: what is held, and whether it is awake.
+func passives_rows() -> Array:
+	var rows: Array = []
+	if player == null:
+		return rows
+	var active: Array = player.active_passives()
+	var ids: Array = player.passives.duplicate()
+	ids.sort_custom(func(a: String, b: String) -> bool:
+		var da: Dictionary = Passives.find(a)
+		var db: Dictionary = Passives.find(b)
+		if String(da.get("category", "")) != String(db.get("category", "")):
+			return String(da.get("category", "")) < String(db.get("category", ""))
+		return String(da.get("name", a)) < String(db.get("name", b)))
+	for id in ids:
+		var entry: Dictionary = Passives.find(id)
+		if entry.is_empty():
+			continue
+		var detail := "%s - from %s - %s" % [String(entry.get("category", "?")),
+			String(entry.get("source", "?")), String(entry.get("desc", ""))]
+		if not active.has(id):
+			detail += " (dormant - its condition is not met)"
+		rows.append({"label": String(entry.get("name", id)), "detail": detail})
+	return rows
 
 
 func toggle_journal() -> void:
