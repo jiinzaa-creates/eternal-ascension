@@ -7440,7 +7440,8 @@ func _options_tests() -> void:
 	check(options.adjust_volume(-500) == 0, "volume stops at silence")
 
 	# Bindings: defaults come from Settings, conflicts displace, unbind clears.
-	check(Options.REBINDABLE.size() == 26, "the controls page owns twenty-six keys")
+	check(Options.REBINDABLE.size() == 27, "the controls page owns twenty-seven keys")
+	check(options.binding_of("open_realms") == KEY_F9, "the realm ladder starts on F9")
 	check(options.binding_of("open_passives") == KEY_F8, "the passive collection starts on F8")
 	check(options.binding_of("open_journal") == KEY_F7, "the quest journal starts on F7")
 	check(options.binding_of("open_library") == KEY_F6, "the technique library starts on F6")
