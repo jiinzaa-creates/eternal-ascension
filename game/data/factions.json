@@ -62,10 +62,22 @@
       "kind": "Sect",
       "colour": "#7fd3e0",
       "motto": "Climb, and do not look down.",
-      "archetypes": ["sect_master", "elder", "inner_disciple", "outer_disciple"],
-      "allies": ["faction.market_league", "faction.watch"],
-      "rivals": ["faction.hollow_moon"],
-      "lawful": true
+      "archetypes": [
+        "sect_master",
+        "elder",
+        "inner_disciple",
+        "outer_disciple"
+      ],
+      "allies": [
+        "faction.market_league",
+        "faction.watch"
+      ],
+      "rivals": [
+        "faction.hollow_moon"
+      ],
+      "lawful": true,
+      "goal": "Hold the mountain and the road to it",
+      "leader_title": "The Sect Master"
     },
     {
       "id": "faction.market_league",
@@ -73,10 +85,17 @@
       "kind": "Guild",
       "colour": "#d8c070",
       "motto": "Every road ends at a stall.",
-      "archetypes": ["merchant", "farmer"],
-      "allies": ["faction.azure_cloud"],
+      "archetypes": [
+        "merchant",
+        "farmer"
+      ],
+      "allies": [
+        "faction.azure_cloud"
+      ],
       "rivals": [],
-      "lawful": false
+      "lawful": false,
+      "goal": "Every road a toll, every port a ledger",
+      "leader_title": "The League's First Factor"
     },
     {
       "id": "faction.watch",
@@ -84,10 +103,16 @@
       "kind": "Order",
       "colour": "#c08f8f",
       "motto": "The gate holds while we stand.",
-      "archetypes": ["guard"],
-      "allies": ["faction.azure_cloud"],
+      "archetypes": [
+        "guard"
+      ],
+      "allies": [
+        "faction.azure_cloud"
+      ],
       "rivals": [],
-      "lawful": true
+      "lawful": true,
+      "goal": "Quiet towns and honest weights",
+      "leader_title": "The Captain of the Watch"
     },
     {
       "id": "faction.hollow_moon",
@@ -97,9 +122,15 @@
       "motto": "What the moon takes, it keeps.",
       "archetypes": [],
       "allies": [],
-      "rivals": ["faction.azure_cloud"],
-      "bosses": ["boss.tomb_warden"],
-      "lawful": true
+      "rivals": [
+        "faction.azure_cloud"
+      ],
+      "bosses": [
+        "boss.tomb_warden"
+      ],
+      "lawful": true,
+      "goal": "What the light forbids, the dark provides",
+      "leader_title": "The Moon's Confessor"
     }
   ]
 }

@@ -133,6 +133,8 @@ var sect_standing: Dictionary = {}
 ## and feuds, settled day by day; each house's council lobby; and the
 ## houses whose master's seat a won vote has opened.
 var sect_world: Dictionary = {}
+## The four powers' living map: territory, resources, conflicts.
+var faction_world: Dictionary = {}
 var sect_lobbies: Dictionary = {}
 var sect_seat_won: Dictionary = {}
 ## Last world day the sect stipend was claimed; −1 means never.
@@ -200,6 +202,7 @@ func new_run(seed_value: int = 0) -> void:
 	player_sect_id = ""
 	sect_standing = {}
 	sect_world = {}
+	faction_world = {}
 	sect_lobbies = {}
 	sect_seat_won = {}
 	sect_stipend_day = SectEconomy.DEFAULT_STIPEND_DAY
@@ -283,6 +286,7 @@ func to_dict() -> Dictionary:
 		"player_sect_id": player_sect_id,
 		"sect_standing": sect_standing.duplicate(true),
 		"sect_world": sect_world.duplicate(true),
+		"faction_world": faction_world.duplicate(true),
 		"sect_lobbies": sect_lobbies.duplicate(true),
 		"sect_seat_won": sect_seat_won.duplicate(true),
 		"sect_stipend_day": sect_stipend_day,
@@ -359,6 +363,8 @@ func from_dict(data: Dictionary) -> void:
 		if not Sects.sect(String(key)).is_empty():
 			sect_standing[String(key)] = clampi(int(raw_standing[key]), -100, 100)
 	sect_world = SectWorld.sanitize(data.get("sect_world", {}), Clock.day)
+	var faction_value: Variant = data.get("faction_world", {})
+	faction_world = (faction_value as Dictionary).duplicate(true) if typeof(faction_value) == TYPE_DICTIONARY else {}
 	sect_lobbies = {}
 	var raw_lobbies: Dictionary = data.get("sect_lobbies", {})
 	for key in raw_lobbies.keys():
