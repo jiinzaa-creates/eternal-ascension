@@ -89,6 +89,13 @@ var professions: Dictionary = {}
 var npc_memory: Dictionary = {}
 ## Romance records by npc id: {stage, since, devotion, children}.
 var romance: Dictionary = {}
+## Party orders: follow, hold or engage.
+var party_stance := "follow"
+## What the player has given companions, by npc id then slot -
+## overlaid on their generated sheet, so a gift survives respawns.
+var companion_gear: Dictionary = {}
+## Arts the player has taught companions, by npc id.
+var companion_arts: Dictionary = {}
 ## The travelling party, as stable NPC ids in formation order. Membership is
 ## the only party state a save carries: builds, health and positions regenerate
 ## with the people.
@@ -178,6 +185,9 @@ func new_run(seed_value: int = 0) -> void:
 	professions.clear()
 	npc_memory.clear()
 	romance.clear()
+	party_stance = "follow"
+	companion_gear.clear()
+	companion_arts.clear()
 	party_ids.clear()
 	captives.clear()
 	captive_policy = Captivity.default_policy_id()
@@ -257,6 +267,9 @@ func to_dict() -> Dictionary:
 		"professions": professions.duplicate(true),
 		"npc_memory": npc_memory.duplicate(true),
 		"romance": romance.duplicate(true),
+		"party_stance": party_stance,
+		"companion_gear": companion_gear.duplicate(true),
+		"companion_arts": companion_arts.duplicate(true),
 		"party": party_ids.duplicate(),
 		"captives": captives.duplicate(true),
 		"tamed_beast": tamed_beast.duplicate(true),
@@ -319,6 +332,13 @@ func from_dict(data: Dictionary) -> void:
 	npc_memory = NpcDb.sanitize_memory(data.get("npc_memory", {}))
 	var romance_value: Variant = data.get("romance", {})
 	romance = (romance_value as Dictionary).duplicate(true) if typeof(romance_value) == TYPE_DICTIONARY else {}
+	party_stance = String(data.get("party_stance", "follow"))
+	if not ["follow", "hold", "engage"].has(party_stance):
+		party_stance = "follow"
+	var gear_value: Variant = data.get("companion_gear", {})
+	companion_gear = (gear_value as Dictionary).duplicate(true) if typeof(gear_value) == TYPE_DICTIONARY else {}
+	var arts_value: Variant = data.get("companion_arts", {})
+	companion_arts = (arts_value as Dictionary).duplicate(true) if typeof(arts_value) == TYPE_DICTIONARY else {}
 	party_ids = Party.sanitize(data.get("party", []))
 	captives = Captivity.sanitize(data.get("captives", []))
 	var saved_beast: Variant = data.get("tamed_beast", {})

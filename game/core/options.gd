@@ -38,7 +38,8 @@ const LABELS := {
 	"meditate": "Meditate", "interact": "Interact", "open_character": "Character sheet",
 	"open_inventory": "Satchel", "open_settings": "Settings", "map": "Continent map",
 	"open_narrative": "Narrative archive", "open_endgame": "The blank page",
-	"quick_save": "Quick save", "quick_load": "Quick load",
+	"quick_save": "Quick save", "quick_load": "Quick load", "court": "Court",
+	"party_command": "Party command",
 	"skill_1": "Technique 1", "skill_2": "Technique 2", "skill_3": "Technique 3",
 	"skill_4": "Technique 4", "skill_5": "Technique 5", "skill_6": "Technique 6",
 }

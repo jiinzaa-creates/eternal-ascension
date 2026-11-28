@@ -121,6 +121,19 @@ func apply_sheet(sheet: Dictionary) -> void:
 	var pursued: Variant = sheet.get("goals", [])
 	goals = (pursued as Array).duplicate() if typeof(pursued) == TYPE_ARRAY else []
 	base_disposition = int(sheet.get("disposition", 0))
+	# What the player has given and taught outlives the generated
+	# sheet: gifts overlay the rolled gear, taught arts join the
+	# learned ones. A realm change regenerates the sheet, and the
+	# overlay is reapplied with it.
+	var gifts: Variant = Game.companion_gear.get(npc_id, {})
+	if typeof(gifts) == TYPE_DICTIONARY:
+		for slot in (gifts as Dictionary).keys():
+			gear[String(slot)] = ((gifts as Dictionary)[slot] as Dictionary).duplicate(true)
+	var taught: Variant = Game.companion_arts.get(npc_id, [])
+	if typeof(taught) == TYPE_ARRAY:
+		for art in (taught as Array):
+			if not technique_ids.has(art):
+				technique_ids.append(art)
 
 
 ## How the player has shifted this person's opinion, capped by the memory rule.
@@ -444,7 +457,12 @@ func party_damage() -> float:
 	if party_stats == null:
 		build_party_stats()
 	var weapon := party_stats.weapon_damage()
-	var raw := (weapon + 6.0 + float(maxi(1, realm)) * 2.0) * party_stats.physical_mult() * 0.55
+	# The best art a companion knows seasons the blow - which is
+	# what makes teaching one worth the afternoon.
+	var art_bonus := 0.0
+	for id in technique_ids:
+		art_bonus = maxf(art_bonus, float(DB.technique(String(id)).get("base_damage", 0.0)))
+	var raw := (weapon + 6.0 + float(maxi(1, realm)) * 2.0 + art_bonus * 0.25) * party_stats.physical_mult() * 0.55
 	return maxf(3.0, raw)
 
 
@@ -472,9 +490,12 @@ func _party_process(delta: float) -> void:
 	_party_flash = maxf(0.0, _party_flash - delta)
 	_party_target = _nearest_foe()
 	var speed := maxf(24.0, party_stats.move_speed() * 0.92)
+	var rooted := Game.party_stance == "hold"
 	if _party_target != null:
 		var to_target := _party_target.global_position - global_position
-		if to_target.length() > Party.STRIKE_REACH:
+		if rooted and to_target.length() > Party.STRIKE_REACH:
+			velocity = Vector2.ZERO
+		elif to_target.length() > Party.STRIKE_REACH:
 			velocity = to_target.normalized() * speed
 			_party_facing = velocity.normalized()
 		else:
@@ -485,7 +506,7 @@ func _party_process(delta: float) -> void:
 				_party_strike(_party_target)
 	else:
 		var player_node: Node2D = Game.player as Node2D
-		if player_node == null:
+		if player_node == null or rooted:
 			velocity = Vector2.ZERO
 		else:
 			var facing: Vector2 = player_node.global_position.direction_to(global_position)
@@ -510,7 +531,7 @@ func _nearest_foe() -> Node2D:
 	if not is_inside_tree():
 		return null
 	var best: Node2D = null
-	var best_dist := Party.ENGAGE_RANGE
+	var best_dist := Party.ENGAGE_RANGE * (2.2 if Game.party_stance == "engage" else 1.0)
 	for value in get_tree().get_nodes_in_group("enemy"):
 		if not is_instance_valid(value):
 			continue
