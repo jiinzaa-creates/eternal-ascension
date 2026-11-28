@@ -18,6 +18,40 @@ const TIER_BASE := {
 }
 const FEUD_IGNITE := 0.02
 const FEUD_TRUCE := 0.05
+## The great works, in the order a house raises them: first it
+## learns, then it trains, then it earns, then it grows, and
+## last it learns to defend itself. Each has a cost and a tooth
+## in the daily settle below.
+const FACILITIES := [
+	{"id": "facility.library", "name": "Library", "cost": 300},
+	{"id": "facility.training_hall", "name": "Training Hall", "cost": 350},
+	{"id": "facility.alchemy_hall", "name": "Alchemy Hall", "cost": 400},
+	{"id": "facility.forge_hall", "name": "Forge Hall", "cost": 400},
+	{"id": "facility.spirit_garden", "name": "Spirit Garden", "cost": 450},
+	{"id": "facility.formation_array", "name": "Formation Array", "cost": 500},
+]
+const BUILD_TREASURY := 550
+const BUILD_CHANCE := 0.08
+
+
+static func facility_name(id: String) -> String:
+	for value in FACILITIES:
+		if String((value as Dictionary).get("id", "")) == id:
+			return String((value as Dictionary).get("name", id))
+	return id
+
+
+static func _has_facility(entry: Dictionary, id: String) -> bool:
+	return (entry.get("facilities", []) as Array).has(id)
+
+
+static func _facility_income(entry: Dictionary) -> int:
+	var income := 0
+	if _has_facility(entry, "facility.alchemy_hall"):
+		income += 2
+	if _has_facility(entry, "facility.forge_hall"):
+		income += 2
+	return income
 
 
 static func initial(day: int) -> Dictionary:
@@ -29,6 +63,7 @@ static func initial(day: int) -> Dictionary:
 			"strength": int(base["strength"]),
 			"treasury": int(base["treasury"]),
 			"members": int(base["members"]),
+			"facilities": [],
 		}
 	return {"day": day, "sects": sects, "feuds": []}
 
@@ -43,10 +78,16 @@ static func sanitize(raw: Variant, day: int) -> Dictionary:
 	for id in (out["sects"] as Dictionary).keys():
 		if raw_sects.has(id):
 			var entry: Dictionary = raw_sects[id]
+			var works: Array = []
+			for work in (entry.get("facilities", []) as Array):
+				var work_id := String(work)
+				if facility_name(work_id) != work_id and not works.has(work_id):
+					works.append(work_id)
 			(out["sects"] as Dictionary)[id] = {
 				"strength": clampi(int(entry.get("strength", 0)), 0, 130),
 				"treasury": clampi(int(entry.get("treasury", 0)), -100, 2000),
 				"members": clampi(int(entry.get("members", 0)), 0, 600),
+				"facilities": works,
 			}
 	var feuds: Array = []
 	for pair in source.get("feuds", []):
@@ -105,15 +146,22 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 			continue
 		var entry: Dictionary = sects[id]
 		var r := Rng.stream_from(world_seed, "sect_world", day * 31 + id.hash())
-		entry["treasury"] = int(entry["treasury"]) + _income(sect) \
+		entry["treasury"] = int(entry["treasury"]) + _income(sect) + _facility_income(entry) \
 			+ int(entry["members"]) / 12 - int(entry["members"]) / 8
-		if int(entry["treasury"]) > 40 and int(entry["members"]) < int(TIER_BASE.get(
-				String(sect.get("population", "standard")), TIER_BASE["standard"])["cap"]):
+		var member_cap := int(TIER_BASE.get(
+			String(sect.get("population", "standard")), TIER_BASE["standard"])["cap"])
+		if _has_facility(entry, "facility.spirit_garden"):
+			member_cap += 40
+		if int(entry["treasury"]) > 40 and int(entry["members"]) < member_cap:
 			entry["members"] = int(entry["members"]) + r.randi_range(0, 2)
 		elif int(entry["treasury"]) < 0:
 			entry["members"] = maxi(0, int(entry["members"]) - r.randi_range(0, 2))
 			entry["treasury"] = maxi(-100, int(entry["treasury"]))
 		var target := clampf(float(entry["members"]) * 0.32 + float(entry["treasury"]) / 12.0, 5.0, 120.0)
+		if _has_facility(entry, "facility.library"):
+			target += 6.0
+		if _has_facility(entry, "facility.training_hall"):
+			target += 8.0
 		var strength := float(entry["strength"])
 		entry["strength"] = int(round(strength + clampf(target - strength, -1.0, 1.0)))
 		sects[id] = entry
@@ -132,7 +180,10 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 				for id in pair:
 					if sects.has(id):
 						var entry: Dictionary = sects[id]
-						entry["strength"] = maxi(0, int(entry["strength"]) - r.randi_range(1, 2))
+						var loss := r.randi_range(1, 2)
+						if _has_facility(entry, "facility.formation_array"):
+							loss /= 2
+						entry["strength"] = maxi(0, int(entry["strength"]) - loss)
 						entry["members"] = maxi(0, int(entry["members"]) - r.randi_range(0, 1))
 						sects[id] = entry
 				if r.randf() < FEUD_TRUCE:
@@ -157,4 +208,26 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 					var entry: Dictionary = sects[id]
 					entry["strength"] = mini(130, int(entry["strength"]) + 1)
 					sects[id] = entry
+	# Development: a house sitting on surplus raises the next
+	# of its great works and pays for it from the treasury.
+	for value in Sects.sects():
+		var sect: Dictionary = value
+		var id := String(sect.get("id", ""))
+		if not sects.has(id):
+			continue
+		var entry: Dictionary = sects[id]
+		if int(entry["treasury"]) <= BUILD_TREASURY:
+			continue
+		var built: Array = entry.get("facilities", [])
+		if built.size() >= FACILITIES.size():
+			continue
+		var r := Rng.stream_from(world_seed, "sect_build", day * 29 + id.hash())
+		if r.randf() >= BUILD_CHANCE:
+			continue
+		var next_work: Dictionary = FACILITIES[built.size()]
+		entry["treasury"] = int(entry["treasury"]) - int(next_work["cost"])
+		built.append(String(next_work["id"]))
+		entry["facilities"] = built
+		sects[id] = entry
+		events.append("%s raises a %s." % [String(sect.get("name", id)), String(next_work["name"])])
 	state["sects"] = sects
