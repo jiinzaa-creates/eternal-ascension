@@ -3828,6 +3828,16 @@ func sect_seat_rows() -> Array:
 				int(world_entry.get("members", 0))],
 			"detail": ("At feud with %s — the gates are watched." % feud_names) if feud_names != "none"
 				else "No open feud. The house keeps its own counsel."})
+		var works: Array = world_entry.get("facilities", [])
+		var works_line := "No great works yet - the yards are as they were."
+		if not works.is_empty():
+			var names: Array = []
+			for work in works:
+				names.append(SectWorld.facility_name(String(work)))
+			works_line = "Works: %s" % ", ".join(names)
+		rows.append({"kind": "info", "enabled": false,
+			"label": works_line,
+			"detail": "What a house builds with its surplus, it keeps."})
 	var member := Game.player_sect_id == current_sect_id
 	if member:
 		var rank := Hierarchy.rank(_sect_rank_id(current_sect_id))

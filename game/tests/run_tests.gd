@@ -1774,6 +1774,34 @@ func _realm_tests() -> void:
 	check(Hierarchy.earned_rank("npc.disc.2", "inner_disciple", {"realm": 2}) == "rank.inner_disciple", "a rung is not granted before its realm")
 	check(Hierarchy.earned_rank("elder_bai", "elder", {"realm": 6}) == "rank.elder", "an appointed elder keeps the seat at any realm")
 	check(Hierarchy.earned_rank("npc.merchant.0", "merchant", {"realm": 6}) == "", "a trade earns no rung")
+	var sw0 := SectWorld.initial(1)
+	check((sw0["sects"] as Dictionary).size() == 12, "the sect world opens with twelve houses")
+	var sw_long := SectWorld.settle_days(sw0.duplicate(true), 700, 4242)
+	var built_any := false
+	var prefix_ok := true
+	for sid in (sw_long["state"]["sects"] as Dictionary).keys():
+		var works: Array = ((sw_long["state"]["sects"] as Dictionary)[sid] as Dictionary).get("facilities", [])
+		if not works.is_empty():
+			built_any = true
+		for k in works.size():
+			if String(works[k]) != String((SectWorld.FACILITIES[k] as Dictionary)["id"]):
+				prefix_ok = false
+	check(built_any, "seven hundred days raise at least one great work")
+	check(prefix_ok, "works rise in their authored order")
+	var sw_hall_state := SectWorld.initial(1)
+	var sw_azure: Dictionary = (sw_hall_state["sects"] as Dictionary)["sect.azure_cloud"]
+	sw_azure["treasury"] = 300
+	sw_azure["members"] = 100
+	(sw_hall_state["sects"] as Dictionary)["sect.azure_cloud"] = sw_azure
+	var sw_plain: Dictionary = SectWorld.settle_days(sw_hall_state.duplicate(true), 2, 99)["state"]
+	var sw_with_hall := SectWorld.initial(1)
+	var sw_hall_entry: Dictionary = (sw_with_hall["sects"] as Dictionary)["sect.azure_cloud"]
+	sw_hall_entry["treasury"] = 300
+	sw_hall_entry["members"] = 100
+	sw_hall_entry["facilities"] = ["facility.alchemy_hall"]
+	(sw_with_hall["sects"] as Dictionary)["sect.azure_cloud"] = sw_hall_entry
+	var sw_rich: Dictionary = SectWorld.settle_days(sw_with_hall, 2, 99)["state"]
+	check(int(((sw_rich["sects"] as Dictionary)["sect.azure_cloud"] as Dictionary)["treasury"]) == int(((sw_plain["sects"] as Dictionary)["sect.azure_cloud"] as Dictionary)["treasury"]) + 2, "an alchemy hall pays its two stones a day")
 	var fw_continent := Continent.generate(777)
 	var fw0 := FactionWorld.initial(1, fw_continent)
 	check(FactionWorld.regions_held(fw0, "faction.azure_cloud") >= 1, "Azure holds its mountain from the first day")
