@@ -1729,6 +1729,25 @@ func _realm_tests() -> void:
 	check(child_days >= 1, "a settled bond brings a child within the years")
 	var strained := Romance.check_strain(heart, "npc.heart.a", -50, false, 600, 777)
 	check(strained == "estranged", "a bond collapsed into hostility ends")
+	Game.party_stance = "follow"
+	var stance_body := Npc.new()
+	stance_body.attrs = Attributes.new()
+	stance_body.party_stats = StatBlock.new(stance_body.attrs)
+	check(stance_body.party_damage() >= 3.0, "a companion's blow has a floor")
+	var arts_before := stance_body.party_damage()
+	stance_body.technique_ids = ["tech.sword.azure_cleave"]
+	check(stance_body.party_damage() > arts_before, "a known art seasons a companion's blow")
+	stance_body.free()
+	Game.companion_gear = {"npc.gift.test": {"weapon": {"id": "item.weapon.test", "name": "Test Blade", "slot": "weapon", "count": 1}}}
+	Game.companion_arts = {"npc.gift.test": ["tech.sword.azure_cleave"]}
+	var gifted := Npc.new()
+	gifted.npc_id = "npc.gift.test"
+	gifted.apply_sheet({"archetype_id": "farmer", "realm": 2, "attrs": {}, "techniques": [], "gear": {}, "goals": [], "disposition": 0})
+	check(String((gifted.gear.get("weapon", {}) as Dictionary).get("name", "")) == "Test Blade", "a gift overlays the generated sheet")
+	check(gifted.technique_ids.has("tech.sword.azure_cleave"), "a taught art survives the sheet")
+	gifted.free()
+	Game.companion_gear = {}
+	Game.companion_arts = {}
 	var sitter := Player.new()
 	sitter.attrs = Attributes.new()
 	sitter.stats = StatBlock.new(sitter.attrs)

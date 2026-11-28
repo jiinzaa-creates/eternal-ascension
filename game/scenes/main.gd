@@ -116,6 +116,8 @@ var _warn_timer := 0.0
 var _npc_names: Dictionary = {}
 ## Captivity ledger: a frozen, row-selected screen of the holding yard.
 var captives_open := false
+var companions_open := false
+var companion_focus: Npc = null
 var captive_index := 0
 ## Last world day settled for the holding yard. A jump in days (inn, travel, a
 ## loaded clock) is paid a day at a time instead of skipped.
@@ -1119,7 +1121,7 @@ func _process(delta: float) -> void:
 	# The continent map is a reading screen: it freezes play instead of letting
 	# the player walk blind behind an opaque overlay.
 	if (world_map != null and world_map.visible) or shop_open or travel_open or bars_open or gear_open \
-			or alchemy_open or captives_open or chronicle_open or factions_open or sects_open or hierarchy_open \
+			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sects_open or hierarchy_open \
 			or sect_ledger_open or council_open or player_sect_open or storylines_open or narrative_open \
 			or sect_seat_open or _name_edit != null \
 			or endgame_open or character_open or settings_open or menu_open:
@@ -1230,6 +1232,8 @@ func _process(delta: float) -> void:
 		_bind_captive()
 	if Input.is_action_just_pressed("court"):
 		_court()
+	if Input.is_action_just_pressed("party_command"):
+		_cycle_party_stance()
 	if Input.is_action_just_pressed("open_captives"):
 		toggle_captives()
 	if Input.is_action_just_pressed("open_chronicle"):
@@ -2948,6 +2952,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_chronicle()
 		return
 
+	if companions_open:
+		if event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
+			_close_companions()
+			return
+		if event is InputEventKey and event.pressed and not event.echo:
+			var code := (event as InputEventKey).physical_keycode
+			if code == 0:
+				code = (event as InputEventKey).keycode
+			if code >= KEY_1 and code <= KEY_9:
+				if (event as InputEventKey).shift_pressed:
+					_teach_companion(code - KEY_1)
+				else:
+					_give_to_companion(code - KEY_1)
+			return
+		return
 	if captives_open:
 		if event.is_action_pressed("open_captives") or event.is_action_pressed("interact") \
 				or event.is_action_pressed("ui_cancel"):
@@ -6309,9 +6328,9 @@ func interaction_prompt() -> String:
 		var heart := Romance.prompt_action(Game.romance, npc.npc_id,
 			int(npc.bond_to_player().get("score", 0)), Clock.day)
 		if heart == "court":
-			hint += "  ·  T court"
+			hint += "  ·  ' court"
 		elif heart == "pledge":
-			hint += "  ·  T pledge the bond"
+			hint += "  ·  ' pledge the bond"
 		elif Romance.stage_of(Game.romance, npc.npc_id) == "companion":
 			hint += "  ·  your Dao companion"
 		return "E  Talk to %s (%s)%s%s" % [npc.display_name, npc.role, drowsy, hint]
@@ -6601,6 +6620,123 @@ func _romance_child_name(npc_id: String, day: int) -> String:
 	return "%s %s" % [first, String(surnames[rng.randi_range(0, surnames.size() - 1)])]
 
 
+## Party orders, cycled with V: follow, hold, engage.
+func _cycle_party_stance() -> void:
+	if player == null or String(phase) != "play":
+		return
+	match Game.party_stance:
+		"follow":
+			Game.party_stance = "hold"
+		"hold":
+			Game.party_stance = "engage"
+		_:
+			Game.party_stance = "follow"
+	var label := String({"follow": "Follow me", "hold": "Hold your ground", "engage": "Engage at will"}[Game.party_stance])
+	Bus.toast.emit("Party orders: %s." % String(label))
+
+
+func _open_companions(npc: Npc) -> void:
+	companion_focus = npc
+	companions_open = true
+	if player != null:
+		player.set_physics_process(false)
+		player.set_process(false)
+
+
+func _close_companions() -> void:
+	companions_open = false
+	companion_focus = null
+	if player != null:
+		player.set_physics_process(true)
+		player.set_process(true)
+
+
+## What the Companions screen shows: the focused companion's
+## gifts and arts, then the numbered rows - satchel gear to give,
+## arts to teach. Rows are rebuilt per draw, so a gift given is
+## a row changed in the same breath.
+func companion_rows() -> Dictionary:
+	var out := {"title": "", "gear": [], "items": [], "arts": [], "stance": Game.party_stance}
+	if companion_focus == null or not is_instance_valid(companion_focus):
+		return out
+	var npc := companion_focus
+	out["title"] = "%s - %s - realm %d" % [npc.display_name, npc.role, npc.realm]
+	var gear_lines: Array[String] = []
+	for slot in ["weapon", "armor", "ring", "necklace", "talisman", "artifact"]:
+		var piece: Variant = npc.gear.get(slot, {})
+		if typeof(piece) == TYPE_DICTIONARY and not (piece as Dictionary).is_empty():
+			var gifted := (Game.companion_gear.get(npc.npc_id, {}) as Dictionary).has(slot)
+			gear_lines.append("%s: %s%s" % [slot.capitalize(), String((piece as Dictionary).get("name", slot)),
+				" (your gift)" if gifted else ""])
+	out["gear"] = gear_lines
+	out["arts_known"] = npc.technique_labels()
+	var items: Array = []
+	for item in player.inventory:
+		if items.size() >= 9:
+			break
+		if ["weapon", "armor", "ring", "necklace", "talisman", "artifact"].has(String(item.get("slot", ""))):
+			items.append({"index": player.inventory.find(item), "label": Items.label(item)})
+	out["items"] = items
+	var arts: Array = []
+	for id in player.technique_ids:
+		if arts.size() >= 9:
+			break
+		if npc.technique_ids.has(id):
+			continue
+		var art := DB.technique(String(id))
+		var need := int((art.get("requirements", {}) as Dictionary).get("realm", 1))
+		arts.append({"id": String(id), "label": String(art.get("name", String(id))),
+			"ok": npc.realm >= need, "need": need})
+	out["arts"] = arts
+	return out
+
+
+func _give_to_companion(n: int) -> void:
+	var rows := companion_rows()
+	var items: Array = rows.get("items", [])
+	if companion_focus == null or n < 0 or n >= items.size():
+		return
+	var npc := companion_focus
+	var index := int((items[n] as Dictionary).get("index", -1))
+	if index < 0 or index >= player.inventory.size():
+		return
+	var item: Dictionary = player.inventory[index]
+	var slot := String(item.get("slot", ""))
+	player.inventory.remove_at(index)
+	var gifts: Dictionary = Game.companion_gear.get(npc.npc_id, {})
+	var old: Variant = gifts.get(slot, {})
+	if typeof(old) == TYPE_DICTIONARY and not (old as Dictionary).is_empty():
+		player.inventory = Items.add_to_inventory(player.inventory, (old as Dictionary).duplicate(true))
+	gifts[slot] = item.duplicate(true)
+	Game.companion_gear[npc.npc_id] = gifts
+	npc.gear[slot] = item.duplicate(true)
+	npc.party_stats = null
+	npc.build_party_stats()
+	npc.hp = minf(npc.hp, npc.hp_max)
+	Bus.toast.emit("%s takes the %s." % [npc.display_name, String(item.get("name", "gift"))])
+	Bus.player_stats_changed.emit()
+
+
+func _teach_companion(n: int) -> void:
+	var rows := companion_rows()
+	var arts: Array = rows.get("arts", [])
+	if companion_focus == null or n < 0 or n >= arts.size():
+		return
+	var npc := companion_focus
+	var row: Dictionary = arts[n]
+	if not bool(row.get("ok", false)):
+		Bus.toast.emit("%s cannot hold that art yet - it asks realm %d." % [npc.display_name, int(row.get("need", 1))])
+		return
+	var id := String(row.get("id", ""))
+	var taught: Array = Game.companion_arts.get(npc.npc_id, [])
+	if not taught.has(id):
+		taught.append(id)
+	Game.companion_arts[npc.npc_id] = taught
+	if not npc.technique_ids.has(id):
+		npc.technique_ids.append(id)
+	Bus.toast.emit("You teach %s the %s." % [npc.display_name, String(row.get("label", "art"))])
+
+
 func _talk(npc: Npc) -> void:
 	if npc == null:
 		return
@@ -6637,6 +6773,11 @@ func _talk(npc: Npc) -> void:
 	_accept_giver_storylines(npc.npc_id)
 	_report_quests("talk", npc.npc_id)
 	_report_quests("return", npc.npc_id)
+	# A companion's conversation is the party's workbench: what
+	# they wear, what they know, and what you hand them next.
+	if npc.in_party:
+		_open_companions(npc)
+		return
 
 	# A request answered in person: the pill changes hands before the greeting.
 	var story_index := Stories.deliver_index(Game.story_offers, npc.npc_id)

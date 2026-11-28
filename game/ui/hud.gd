@@ -181,6 +181,7 @@ func _draw() -> void:
 	draw_tribulation()
 	draw_inheritance_trial()
 	draw_captive_ledger(player)
+	draw_companion_screen(player)
 	draw_chronicle(player)
 	draw_factions(player)
 	draw_sects(player)
@@ -548,6 +549,55 @@ func draw_captive_ledger(player: Player) -> void:
 
 	_text(Vector2(x + 24.0, y + h - 56.0), "Today the yard yields %d stones; rations take %d." % [labour, upkeep], 12, MUTED)
 	_text(Vector2(x + 24.0, y + h - 30.0), "UP/DOWN select · ENTER hand to the watch · U release · TAB terms · L/E close", 11, Color("#7b8b94"))
+
+
+## The Companions screen: a companion's gifts and arts, and the
+## numbered rows - give from the satchel, teach from your own arts.
+func draw_companion_screen(player: Player) -> void:
+	if not bool(host.companions_open):
+		return
+	var rows: Dictionary = host.companion_rows()
+	var view := get_viewport_rect().size
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#06080a", 0.82))
+	var w := minf(720.0, maxf(320.0, view.x - 32.0))
+	var h := minf(520.0, maxf(240.0, view.y - 32.0))
+	var x := view.x * 0.5 - w * 0.5
+	var y := minf(92.0, maxf(16.0, view.y - h - 16.0))
+	UiFrame.page(self, Rect2(x, y, w, h), Color("#0d1216", 0.96), Color("#7fd3e0", 0.4))
+	_text(Vector2(x + 24.0, y + 34.0), "COMPANION", 22, ACCENT)
+	_text(Vector2(x + 24.0, y + 58.0), String(rows.get("title", "")), 12, INK)
+	_text(Vector2(x + 24.0, y + 76.0), "Party orders: %s - V changes them" % String(rows.get("stance", "follow")).capitalize(), 11, MUTED)
+	var ly := y + 104.0
+	_text(Vector2(x + 24.0, ly), "WORN", 11, ACCENT)
+	ly += 16.0
+	for line in (rows.get("gear", []) as Array):
+		_text(Vector2(x + 24.0, ly), _fit(String(line), 11, w - 48.0), 11, Color("#d0b888"))
+		ly += 15.0
+	ly += 6.0
+	_text(Vector2(x + 24.0, ly), "KNOWS: " + ", ".join(rows.get("arts_known", [])), 11, Color("#d8c070"))
+	ly += 22.0
+	_text(Vector2(x + 24.0, ly), "GIVE FROM YOUR SATCHEL (1-9)", 11, ACCENT)
+	ly += 16.0
+	var items: Array = rows.get("items", [])
+	if items.is_empty():
+		_text(Vector2(x + 24.0, ly), "Nothing equippable in the satchel.", 11, MUTED)
+		ly += 15.0
+	for i in items.size():
+		_text(Vector2(x + 24.0, ly), "%d  %s" % [i + 1, String((items[i] as Dictionary).get("label", ""))], 11, INK)
+		ly += 15.0
+	ly += 6.0
+	_text(Vector2(x + 24.0, ly), "TEACH YOUR ARTS (SHIFT + 1-9)", 11, ACCENT)
+	ly += 16.0
+	var arts: Array = rows.get("arts", [])
+	if arts.is_empty():
+		_text(Vector2(x + 24.0, ly), "Nothing left to teach them.", 11, MUTED)
+		ly += 15.0
+	for i in arts.size():
+		var art: Dictionary = arts[i]
+		var suffix := "" if bool(art.get("ok", false)) else "  (asks realm %d)" % int(art.get("need", 1))
+		_text(Vector2(x + 24.0, ly), "%d  %s%s" % [i + 1, String(art.get("label", "")), suffix], 11, INK)
+		ly += 15.0
+	_text(Vector2(x + 24.0, y + h - 26.0), "E / ESC close", 11, Color("#7b8b94"))
 
 
 ## The chronicle: what the market is saying and what it wants. A frozen reading
