@@ -88,7 +88,14 @@ static func base_realm(id: String) -> int:
 # ------------------------------------------------------------------ state ----
 
 
-static func initial(entry: Dictionary) -> Dictionary:
+static func initial(entry: Dictionary, npc_id: String = "", world_seed: int = 0) -> Dictionary:
+	# A method is dealt once, from the archetype's own roads, and
+	# never changes: it is who taught them, not what the day did.
+	var method_id := ""
+	var pool: Variant = entry.get("methods", [])
+	if typeof(pool) == TYPE_ARRAY and not (pool as Array).is_empty() and npc_id != "":
+		var pick := Rng.stream_from(world_seed, "npc_method", hash(npc_id), 0)
+		method_id = String((pool as Array)[pick.randi_range(0, (pool as Array).size() - 1)])
 	return {
 		"realm": maxi(1, int(entry.get("realm", 1))),
 		"sublevel": 1,
@@ -98,6 +105,9 @@ static func initial(entry: Dictionary) -> Dictionary:
 		"injured_until": 0,
 		"last_event": "",
 		"last_event_day": 0,
+		"learned": [],
+		"physique_stage": 0,
+		"method_id": method_id,
 	}
 
 
@@ -123,12 +133,12 @@ static func state_for(archetype_id: String, npc_id: String, day: int, world_seed
 			if from > target:
 				# Time went backwards (a load). Rebuild the past instead of
 				# handing back a record from a day that no longer happened.
-				state = initial(entry)
+				state = initial(entry, npc_id, world_seed)
 				from = 1
 		else:
-			state = initial(entry)
+			state = initial(entry, npc_id, world_seed)
 	else:
-		state = initial(entry)
+		state = initial(entry, npc_id, world_seed)
 	var block := profile(archetype_id)
 	var cap := realm_cap(archetype_id)
 	for cursor in range(from, target + 1):
@@ -169,6 +179,7 @@ static func _step(state: Dictionary, block: Dictionary, cap: int, npc_id: String
 		state["insight"] = float(state["insight"]) - cost
 		state["last_event"] = "advance"
 		state["last_event_day"] = day
+		_maybe_learn(state, entry, realm, npc_id, day, world_seed)
 		return
 	# At the peak: one roll decides whether a realm is won today.
 	var attempt := int(state.get("attempts", 0)) + 1
@@ -181,6 +192,14 @@ static func _step(state: Dictionary, block: Dictionary, cap: int, npc_id: String
 		state["insight"] = 0.0
 		state["last_event"] = "breakthrough"
 		state["last_event_day"] = day
+		# A realm won can wake the body: stage one from the third
+		# realm, stage two from the sixth, on a fair roll. The body
+		# itself clamps the stage to what its physique allows.
+		var stage := int(state.get("physique_stage", 0))
+		var gate := 3 if stage == 0 else 6
+		if stage < 2 and int(state["realm"]) >= gate \
+				and _roll("npc_physique", world_seed, npc_id, day) < 0.5:
+			state["physique_stage"] = stage + 1
 		return
 	state["failures"] = int(state.get("failures", 0)) + 1
 	state["insight"] = 0.0
@@ -190,6 +209,36 @@ static func _step(state: Dictionary, block: Dictionary, cap: int, npc_id: String
 	var regression := _roll(REGRESSION_DOMAIN, world_seed, npc_id, day)
 	if regression < clampf(float(table.get("regression_chance", 0.15)), 0.0, 1.0) and sublevel > 1:
 		state["sublevel"] = sublevel - 1
+
+
+## Learning is accumulation, not a fresh roll of the sheet: on an
+## advance, a fair chance teaches the next art from the archetype's
+## pool that the body genuinely qualifies for and does not yet know.
+## Once learned, an art is kept for life.
+static func _maybe_learn(state: Dictionary, entry: Dictionary, realm: int, npc_id: String,
+		day: int, world_seed: int) -> void:
+	if entry.is_empty():
+		return
+	if _roll("npc_learn", world_seed, npc_id, day) >= 0.35:
+		return
+	var pool: Variant = entry.get("techniques", [])
+	if typeof(pool) != TYPE_ARRAY:
+		return
+	var learned: Array = state.get("learned", [])
+	var template: Dictionary = entry.get("attrs", {})
+	var growth := maxi(0, int(entry.get("attr_growth", 1)))
+	var attrs := Attributes.new()
+	for key in Attributes.KEYS:
+		attrs.values[key] = maxi(0, int(template.get(key, 10))) + maxi(0, realm - 1) * growth
+	var body: Dictionary = {"realm": realm, "attrs": attrs}
+	for value in (pool as Array):
+		var id := String(value)
+		if learned.has(id) or Techniques.find(id).is_empty():
+			continue
+		if bool(Techniques.can_learn(id, body).get("ok", false)):
+			learned.append(id)
+			state["learned"] = learned
+			return
 
 
 ## Insight gathered in a day: archetype discipline, dragged down by realm and
@@ -320,6 +369,9 @@ static func validate(npc_data: Dictionary) -> Array:
 		for g in entry.get("goals", []):
 			if not goal_ids.has(String(g)):
 				problems.append("npc archetype %s pursues unknown goal %s" % [id, String(g)])
+		for m in entry.get("methods", []):
+			if Methods.find(String(m)).is_empty():
+				problems.append("npc archetype %s walks unknown method %s" % [id, String(m)])
 		var fear_ids: Dictionary = {}
 		for f in npc_data.get("fears", []):
 			fear_ids[String((f as Dictionary).get("id", ""))] = true

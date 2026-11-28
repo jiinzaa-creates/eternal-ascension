@@ -148,6 +148,10 @@
       "fears": [
         "fear.sect_fall",
         "fear.dishonor"
+      ],
+      "methods": [
+        "method.heavenly",
+        "method.traditional"
       ]
     },
     {
@@ -208,6 +212,10 @@
       "fears": [
         "fear.sect_fall",
         "fear.death"
+      ],
+      "methods": [
+        "method.traditional",
+        "method.alchemy"
       ]
     },
     {
@@ -268,6 +276,10 @@
       "fears": [
         "fear.stagnation",
         "fear.dishonor"
+      ],
+      "methods": [
+        "method.sword",
+        "method.traditional"
       ]
     },
     {
@@ -325,6 +337,10 @@
       "fears": [
         "fear.death",
         "fear.stagnation"
+      ],
+      "methods": [
+        "method.traditional",
+        "method.body"
       ]
     },
     {
@@ -382,6 +398,10 @@
       "fears": [
         "fear.poverty",
         "fear.death"
+      ],
+      "methods": [
+        "method.dual",
+        "method.traditional"
       ]
     },
     {
@@ -439,6 +459,10 @@
       "fears": [
         "fear.sect_fall",
         "fear.death"
+      ],
+      "methods": [
+        "method.body",
+        "method.sword"
       ]
     },
     {
@@ -493,6 +517,10 @@
       "fears": [
         "fear.poverty",
         "fear.death"
+      ],
+      "methods": [
+        "method.body",
+        "method.traditional"
       ]
     }
   ],

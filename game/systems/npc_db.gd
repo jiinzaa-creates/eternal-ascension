@@ -20,7 +20,7 @@ const REGARD_MIN := -30
 
 ## The complete record for one person. `realm` overrides the archetype's own
 ## realm for authored characters who outrank their template.
-static func sheet(archetype: Dictionary, npc_id: String, realm: int = 0) -> Dictionary:
+static func sheet(archetype: Dictionary, npc_id: String, realm: int = 0, progress: Dictionary = {}) -> Dictionary:
 	var level: int = int(archetype.get("realm", 1))
 	if realm > 0:
 		level = realm
@@ -30,6 +30,11 @@ static func sheet(archetype: Dictionary, npc_id: String, realm: int = 0) -> Dict
 	var root: Dictionary = _roll_root(archetype, rng)
 	var physique_id: String = _roll_physique(archetype, rng)
 	var techniques: Array = _roll_techniques(archetype, level, attrs, rng)
+	# What the simulation says they have learned across their life
+	# joins what the sheet rolled: an art once learned is kept.
+	for learned_id in (progress.get("learned", []) as Array):
+		if not techniques.has(learned_id):
+			techniques.append(learned_id)
 	var goals: Array = _roll_goals(archetype, rng)
 	return {
 		"id": npc_id,
@@ -40,6 +45,7 @@ static func sheet(archetype: Dictionary, npc_id: String, realm: int = 0) -> Dict
 		"root_tier": int(root.get("tier", 1)),
 		"physique_id": physique_id,
 		"techniques": techniques,
+		"method_id": String(progress.get("method_id", "")),
 		"gear": roll_gear(archetype, npc_id, level, attrs),
 		"goals": goals,
 		"disposition": clampi(int(archetype.get("disposition", 0)), -100, 100),
