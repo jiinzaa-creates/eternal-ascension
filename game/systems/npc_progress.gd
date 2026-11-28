@@ -132,7 +132,7 @@ static func state_for(archetype_id: String, npc_id: String, day: int, world_seed
 	var block := profile(archetype_id)
 	var cap := realm_cap(archetype_id)
 	for cursor in range(from, target + 1):
-		_step(state, block, cap, npc_id, cursor, world_seed, table)
+		_step(state, block, cap, npc_id, cursor, world_seed, table, entry)
 	_cache[key] = {"day": target, "state": state.duplicate(true)}
 	if _cache.size() > CACHE_LIMIT:
 		_cache.clear()
@@ -143,7 +143,7 @@ static func state_for(archetype_id: String, npc_id: String, day: int, world_seed
 ## One day for one person. Mutates the state it is handed; `state_for` owns the
 ## copy, so callers never share a record with the cache.
 static func _step(state: Dictionary, block: Dictionary, cap: int, npc_id: String, day: int,
-		world_seed: int, table: Dictionary) -> void:
+		world_seed: int, table: Dictionary, entry: Dictionary = {}) -> void:
 	var realm := clampi(int(state.get("realm", 1)), 1, cap)
 	var sublevel := clampi(int(state.get("sublevel", 1)), 1, Realms.SUBLEVELS)
 	state["realm"] = realm
@@ -155,7 +155,13 @@ static func _step(state: Dictionary, block: Dictionary, cap: int, npc_id: String
 	if realm >= cap and sublevel >= Realms.SUBLEVELS:
 		return
 	var cost := maxf(1.0, float(table.get("sublevel_cost", 36.0)))
-	state["insight"] = float(state.get("insight", 0.0)) + _daily_insight(block, realm, day, npc_id, world_seed, table)
+	# The day's posture is a decision before it is a number: it is
+	# read from the person's drives and wounds, and it bends how
+	# fast they learn, how hard they reach, and what a fall costs.
+	var goals: Array = entry.get("goals", [])
+	var fears: Array = entry.get("fears", [])
+	var posture := NpcDecisions.posture_for(goals, fears, entry, state, npc_id, day, world_seed)
+	state["insight"] = float(state.get("insight", 0.0)) + _daily_insight(block, realm, day, npc_id, world_seed, table) * NpcDecisions.insight_mult(posture)
 	if float(state["insight"]) < cost:
 		return
 	if sublevel < Realms.SUBLEVELS:
@@ -167,7 +173,7 @@ static func _step(state: Dictionary, block: Dictionary, cap: int, npc_id: String
 	# At the peak: one roll decides whether a realm is won today.
 	var attempt := int(state.get("attempts", 0)) + 1
 	state["attempts"] = attempt
-	var chance := breakthrough_chance(realm, float(block.get("talent", 0.0)), table)
+	var chance := clampf(breakthrough_chance(realm, float(block.get("talent", 0.0)), table) + NpcDecisions.chance_delta(posture), 0.02, 0.95)
 	var roll := _roll(BREAKTHROUGH_DOMAIN, world_seed, npc_id, day * 131 + attempt)
 	if roll < chance:
 		state["realm"] = mini(realm + 1, cap)
@@ -178,7 +184,7 @@ static func _step(state: Dictionary, block: Dictionary, cap: int, npc_id: String
 		return
 	state["failures"] = int(state.get("failures", 0)) + 1
 	state["insight"] = 0.0
-	state["injured_until"] = day + maxi(0, int(table.get("injury_days", 14)))
+	state["injured_until"] = day + int(round(float(maxi(0, int(table.get("injury_days", 14)))) * NpcDecisions.injury_mult(posture)))
 	state["last_event"] = "deviation"
 	state["last_event_day"] = day
 	var regression := _roll(REGRESSION_DOMAIN, world_seed, npc_id, day)
@@ -308,4 +314,18 @@ static func validate(npc_data: Dictionary) -> Array:
 		var talent := float(block.get("talent", 0.0))
 		if talent < -0.5 or talent > 0.5:
 			problems.append("npc archetype %s has talent outside -0.5..0.5" % id)
+		var goal_ids: Dictionary = {}
+		for g in npc_data.get("goals", []):
+			goal_ids[String((g as Dictionary).get("id", ""))] = true
+		for g in entry.get("goals", []):
+			if not goal_ids.has(String(g)):
+				problems.append("npc archetype %s pursues unknown goal %s" % [id, String(g)])
+		var fear_ids: Dictionary = {}
+		for f in npc_data.get("fears", []):
+			fear_ids[String((f as Dictionary).get("id", ""))] = true
+		if fear_ids.is_empty():
+			problems.append("npc data names no fears")
+		for f in entry.get("fears", []):
+			if not fear_ids.has(String(f)):
+				problems.append("npc archetype %s fears unknown fear %s" % [id, String(f)])
 	return problems

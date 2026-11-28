@@ -1,16 +1,78 @@
 {
-  "surnames": ["Bai", "Yun", "Lin", "Shen", "Mo", "Xiao", "Gu", "Han", "Qiu", "Tang", "Su", "Wei"],
-  "given": ["Qing", "Lian", "Zhao", "Fei", "Yan", "Jue", "Rou", "Shan", "Tian", "Xue", "Yi", "Zhu"],
+  "surnames": [
+    "Bai",
+    "Yun",
+    "Lin",
+    "Shen",
+    "Mo",
+    "Xiao",
+    "Gu",
+    "Han",
+    "Qiu",
+    "Tang",
+    "Su",
+    "Wei"
+  ],
+  "given": [
+    "Qing",
+    "Lian",
+    "Zhao",
+    "Fei",
+    "Yan",
+    "Jue",
+    "Rou",
+    "Shan",
+    "Tian",
+    "Xue",
+    "Yi",
+    "Zhu"
+  ],
   "goals": [
-    {"id": "goal.pursue_dao", "label": "Pursue the Dao", "blurb": "Climb the realms, whatever it costs."},
-    {"id": "goal.protect_sect", "label": "Protect the sect", "blurb": "Keep Azure Cloud standing when the stronger houses come."},
-    {"id": "goal.wealth", "label": "Amass spirit stones", "blurb": "A full purse is its own kind of cultivation."},
-    {"id": "goal.status", "label": "Rise in rank", "blurb": "Be addressed by a better title than today's."},
-    {"id": "goal.revenge", "label": "Settle an old grudge", "blurb": "Someone owes a debt that only blood will clear."},
-    {"id": "goal.family", "label": "Raise a family", "blurb": "A quiet house, a full table, a name that continues."},
-    {"id": "goal.wander", "label": "See the world", "blurb": "The province is only the first map."},
-    {"id": "goal.teach", "label": "Pass on the art", "blurb": "What was learned should outlive the one who learned it."},
-    {"id": "goal.survive", "label": "Live another winter", "blurb": "The next season is enough to hope for."}
+    {
+      "id": "goal.pursue_dao",
+      "label": "Pursue the Dao",
+      "blurb": "Climb the realms, whatever it costs."
+    },
+    {
+      "id": "goal.protect_sect",
+      "label": "Protect the sect",
+      "blurb": "Keep Azure Cloud standing when the stronger houses come."
+    },
+    {
+      "id": "goal.wealth",
+      "label": "Amass spirit stones",
+      "blurb": "A full purse is its own kind of cultivation."
+    },
+    {
+      "id": "goal.status",
+      "label": "Rise in rank",
+      "blurb": "Be addressed by a better title than today's."
+    },
+    {
+      "id": "goal.revenge",
+      "label": "Settle an old grudge",
+      "blurb": "Someone owes a debt that only blood will clear."
+    },
+    {
+      "id": "goal.family",
+      "label": "Raise a family",
+      "blurb": "A quiet house, a full table, a name that continues."
+    },
+    {
+      "id": "goal.wander",
+      "label": "See the world",
+      "blurb": "The province is only the first map."
+    },
+    {
+      "id": "goal.teach",
+      "label": "Pass on the art",
+      "blurb": "What was learned should outlive the one who learned it."
+    },
+    {
+      "id": "goal.survive",
+      "label": "Live another winter",
+      "blurb": "The next season is enough to hope for."
+    }
   ],
   "progression": {
     "sublevel_cost": 36.0,
@@ -28,150 +90,752 @@
   },
   "archetypes": [
     {
-      "id": "sect_master", "role": "Sect Master", "realm": 5, "weight": 1, "schedule": "elder", "rest_schedule": "elder_rest", "sect": "sect.azure_cloud",
-      "attrs": {"str": 22, "dex": 20, "agi": 18, "int": 26, "wis": 24, "char": 22},
-      "attr_growth": 2, "root": [8, 10], "disposition": 10, "goal_count": 2,
-      "physiques": ["physique.nine_yin", "physique.sword_bone", "physique.pure_yang"],
-      "techniques": ["tech.formation.sealing_array", "tech.palm.azure_cloud", "tech.body.golden_bell"],
-      "gear": ["base.staff.azure_rod", "base.robe.cloud_silk", "base.ring.spirit_iron", "base.talisman.wind_charm"],
-      "goals": ["goal.protect_sect", "goal.status", "goal.pursue_dao"],
-      "progression": {"rate": 0.95, "cap": 8, "talent": 0.10},
-      "ai": {"nerve": 0.95, "alert_range": 400.0, "response": "confront", "refuge": "sect_hall", "shout": true}
+      "id": "sect_master",
+      "role": "Sect Master",
+      "realm": 5,
+      "weight": 1,
+      "schedule": "elder",
+      "rest_schedule": "elder_rest",
+      "sect": "sect.azure_cloud",
+      "attrs": {
+        "str": 22,
+        "dex": 20,
+        "agi": 18,
+        "int": 26,
+        "wis": 24,
+        "char": 22
+      },
+      "attr_growth": 2,
+      "root": [
+        8,
+        10
+      ],
+      "disposition": 10,
+      "goal_count": 2,
+      "physiques": [
+        "physique.nine_yin",
+        "physique.sword_bone",
+        "physique.pure_yang"
+      ],
+      "techniques": [
+        "tech.formation.sealing_array",
+        "tech.palm.azure_cloud",
+        "tech.body.golden_bell"
+      ],
+      "gear": [
+        "base.staff.azure_rod",
+        "base.robe.cloud_silk",
+        "base.ring.spirit_iron",
+        "base.talisman.wind_charm"
+      ],
+      "goals": [
+        "goal.protect_sect",
+        "goal.status",
+        "goal.pursue_dao"
+      ],
+      "progression": {
+        "rate": 0.95,
+        "cap": 8,
+        "talent": 0.1
+      },
+      "ai": {
+        "nerve": 0.95,
+        "alert_range": 400.0,
+        "response": "confront",
+        "refuge": "sect_hall",
+        "shout": true
+      },
+      "fears": [
+        "fear.sect_fall",
+        "fear.dishonor"
+      ]
     },
     {
-      "id": "elder", "role": "Elder", "realm": 4, "weight": 1, "schedule": "elder", "rest_schedule": "elder_rest", "sect": "sect.azure_cloud",
-      "attrs": {"str": 18, "dex": 18, "agi": 16, "int": 24, "wis": 24, "char": 20},
-      "attr_growth": 2, "root": [7, 9], "disposition": 10, "goal_count": 2,
-      "physiques": ["physique.pure_yang", "physique.nine_yin", "physique.wind_stepping"],
-      "techniques": ["tech.palm.azure_cloud", "tech.sword.azure_cleave", "tech.step.cloud_step"],
-      "gear": ["base.staff.azure_rod", "base.robe.cloud_silk", "base.ring.jade"],
-      "goals": ["goal.teach", "goal.pursue_dao", "goal.protect_sect"],
-      "progression": {"rate": 1.05, "cap": 7, "talent": 0.08},
-      "ai": {"nerve": 0.9, "alert_range": 380.0, "response": "confront", "refuge": "sect_hall", "shout": true}
+      "id": "elder",
+      "role": "Elder",
+      "realm": 4,
+      "weight": 1,
+      "schedule": "elder",
+      "rest_schedule": "elder_rest",
+      "sect": "sect.azure_cloud",
+      "attrs": {
+        "str": 18,
+        "dex": 18,
+        "agi": 16,
+        "int": 24,
+        "wis": 24,
+        "char": 20
+      },
+      "attr_growth": 2,
+      "root": [
+        7,
+        9
+      ],
+      "disposition": 10,
+      "goal_count": 2,
+      "physiques": [
+        "physique.pure_yang",
+        "physique.nine_yin",
+        "physique.wind_stepping"
+      ],
+      "techniques": [
+        "tech.palm.azure_cloud",
+        "tech.sword.azure_cleave",
+        "tech.step.cloud_step"
+      ],
+      "gear": [
+        "base.staff.azure_rod",
+        "base.robe.cloud_silk",
+        "base.ring.jade"
+      ],
+      "goals": [
+        "goal.teach",
+        "goal.pursue_dao",
+        "goal.protect_sect"
+      ],
+      "progression": {
+        "rate": 1.05,
+        "cap": 7,
+        "talent": 0.08
+      },
+      "ai": {
+        "nerve": 0.9,
+        "alert_range": 380.0,
+        "response": "confront",
+        "refuge": "sect_hall",
+        "shout": true
+      },
+      "fears": [
+        "fear.sect_fall",
+        "fear.death"
+      ]
     },
     {
-      "id": "inner_disciple", "role": "Inner Disciple", "realm": 2, "weight": 5, "schedule": "disciple", "rest_schedule": "disciple_rest", "sect": "sect.azure_cloud",
-      "attrs": {"str": 14, "dex": 16, "agi": 14, "int": 14, "wis": 14, "char": 12},
-      "attr_growth": 2, "root": [4, 7], "disposition": 5, "goal_count": 2,
-      "physiques": ["physique.sword_bone", "physique.wind_stepping", "physique.iron_bone"],
-      "techniques": ["tech.sword.azure_cleave", "tech.sword.piercing_thrust", "tech.step.cloud_step"],
-      "gear": ["base.sword.iron_jian", "base.robe.cloud_silk", "base.ring.jade"],
-      "goals": ["goal.pursue_dao", "goal.status", "goal.wander"],
-      "progression": {"rate": 1.60, "cap": 6, "talent": 0.04},
-      "ai": {"nerve": 0.6, "alert_range": 280.0, "response": "confront", "refuge": "training", "shout": true}
+      "id": "inner_disciple",
+      "role": "Inner Disciple",
+      "realm": 2,
+      "weight": 5,
+      "schedule": "disciple",
+      "rest_schedule": "disciple_rest",
+      "sect": "sect.azure_cloud",
+      "attrs": {
+        "str": 14,
+        "dex": 16,
+        "agi": 14,
+        "int": 14,
+        "wis": 14,
+        "char": 12
+      },
+      "attr_growth": 2,
+      "root": [
+        4,
+        7
+      ],
+      "disposition": 5,
+      "goal_count": 2,
+      "physiques": [
+        "physique.sword_bone",
+        "physique.wind_stepping",
+        "physique.iron_bone"
+      ],
+      "techniques": [
+        "tech.sword.azure_cleave",
+        "tech.sword.piercing_thrust",
+        "tech.step.cloud_step"
+      ],
+      "gear": [
+        "base.sword.iron_jian",
+        "base.robe.cloud_silk",
+        "base.ring.jade"
+      ],
+      "goals": [
+        "goal.pursue_dao",
+        "goal.status",
+        "goal.wander"
+      ],
+      "progression": {
+        "rate": 1.6,
+        "cap": 6,
+        "talent": 0.04
+      },
+      "ai": {
+        "nerve": 0.6,
+        "alert_range": 280.0,
+        "response": "confront",
+        "refuge": "training",
+        "shout": true
+      },
+      "fears": [
+        "fear.stagnation",
+        "fear.dishonor"
+      ]
     },
     {
-      "id": "outer_disciple", "role": "Outer Disciple", "realm": 1, "weight": 8, "schedule": "disciple", "rest_schedule": "disciple_rest", "sect": "sect.azure_cloud",
-      "attrs": {"str": 11, "dex": 11, "agi": 11, "int": 10, "wis": 10, "char": 10},
-      "attr_growth": 1, "root": [2, 4], "disposition": 0, "goal_count": 2,
-      "physiques": ["physique.iron_bone", "physique.mortal_frame"],
-      "techniques": ["tech.sword.azure_cleave", "tech.step.cloud_step"],
-      "gear": ["base.sword.iron_jian", "base.robe.cloud_silk"],
-      "goals": ["goal.pursue_dao", "goal.status", "goal.survive"],
-      "progression": {"rate": 1.80, "cap": 4, "talent": 0.0},
-      "ai": {"nerve": 0.4, "alert_range": 240.0, "response": "shelter", "refuge": "dorms", "shout": true}
+      "id": "outer_disciple",
+      "role": "Outer Disciple",
+      "realm": 1,
+      "weight": 8,
+      "schedule": "disciple",
+      "rest_schedule": "disciple_rest",
+      "sect": "sect.azure_cloud",
+      "attrs": {
+        "str": 11,
+        "dex": 11,
+        "agi": 11,
+        "int": 10,
+        "wis": 10,
+        "char": 10
+      },
+      "attr_growth": 1,
+      "root": [
+        2,
+        4
+      ],
+      "disposition": 0,
+      "goal_count": 2,
+      "physiques": [
+        "physique.iron_bone",
+        "physique.mortal_frame"
+      ],
+      "techniques": [
+        "tech.sword.azure_cleave",
+        "tech.step.cloud_step"
+      ],
+      "gear": [
+        "base.sword.iron_jian",
+        "base.robe.cloud_silk"
+      ],
+      "goals": [
+        "goal.pursue_dao",
+        "goal.status",
+        "goal.survive"
+      ],
+      "progression": {
+        "rate": 1.8,
+        "cap": 4,
+        "talent": 0.0
+      },
+      "ai": {
+        "nerve": 0.4,
+        "alert_range": 240.0,
+        "response": "shelter",
+        "refuge": "dorms",
+        "shout": true
+      },
+      "fears": [
+        "fear.death",
+        "fear.stagnation"
+      ]
     },
     {
-      "id": "merchant", "role": "Merchant", "realm": 1, "weight": 3, "schedule": "merchant", "rest_schedule": "merchant_rest", "sect": "",
-      "attrs": {"str": 10, "dex": 12, "agi": 11, "int": 13, "wis": 12, "char": 16},
-      "attr_growth": 1, "root": [1, 3], "disposition": 5, "goal_count": 2,
-      "physiques": ["physique.mortal_frame", "physique.pure_yang"],
-      "techniques": ["tech.step.cloud_step"],
-      "gear": ["base.robe.cloud_silk", "base.ring.jade", "base.talisman.wind_charm"],
-      "goals": ["goal.wealth", "goal.family", "goal.wander"],
-      "progression": {"rate": 0.70, "cap": 2, "talent": 0.0},
-      "ai": {"nerve": 0.25, "alert_range": 220.0, "response": "shelter", "refuge": "tavern", "shout": true}
+      "id": "merchant",
+      "role": "Merchant",
+      "realm": 1,
+      "weight": 3,
+      "schedule": "merchant",
+      "rest_schedule": "merchant_rest",
+      "sect": "",
+      "attrs": {
+        "str": 10,
+        "dex": 12,
+        "agi": 11,
+        "int": 13,
+        "wis": 12,
+        "char": 16
+      },
+      "attr_growth": 1,
+      "root": [
+        1,
+        3
+      ],
+      "disposition": 5,
+      "goal_count": 2,
+      "physiques": [
+        "physique.mortal_frame",
+        "physique.pure_yang"
+      ],
+      "techniques": [
+        "tech.step.cloud_step"
+      ],
+      "gear": [
+        "base.robe.cloud_silk",
+        "base.ring.jade",
+        "base.talisman.wind_charm"
+      ],
+      "goals": [
+        "goal.wealth",
+        "goal.family",
+        "goal.wander"
+      ],
+      "progression": {
+        "rate": 0.7,
+        "cap": 2,
+        "talent": 0.0
+      },
+      "ai": {
+        "nerve": 0.25,
+        "alert_range": 220.0,
+        "response": "shelter",
+        "refuge": "tavern",
+        "shout": true
+      },
+      "fears": [
+        "fear.poverty",
+        "fear.death"
+      ]
     },
     {
-      "id": "guard", "role": "Guard", "realm": 2, "weight": 2, "schedule": "guard", "rest_schedule": "guard_rest", "sect": "sect.azure_cloud",
-      "attrs": {"str": 16, "dex": 13, "agi": 12, "int": 10, "wis": 11, "char": 10},
-      "attr_growth": 2, "root": [3, 5], "disposition": -5, "goal_count": 2,
-      "physiques": ["physique.iron_bone"],
-      "techniques": ["tech.fist.iron_bone", "tech.sword.azure_cleave"],
-      "gear": ["base.sword.heavy_saber", "base.robe.iron_plate", "base.ring.jade"],
-      "goals": ["goal.protect_sect", "goal.survive", "goal.family"],
-      "progression": {"rate": 1.20, "cap": 5, "talent": 0.02},
-      "ai": {"nerve": 0.85, "alert_range": 360.0, "response": "confront", "refuge": "gate", "shout": true}
+      "id": "guard",
+      "role": "Guard",
+      "realm": 2,
+      "weight": 2,
+      "schedule": "guard",
+      "rest_schedule": "guard_rest",
+      "sect": "sect.azure_cloud",
+      "attrs": {
+        "str": 16,
+        "dex": 13,
+        "agi": 12,
+        "int": 10,
+        "wis": 11,
+        "char": 10
+      },
+      "attr_growth": 2,
+      "root": [
+        3,
+        5
+      ],
+      "disposition": -5,
+      "goal_count": 2,
+      "physiques": [
+        "physique.iron_bone"
+      ],
+      "techniques": [
+        "tech.fist.iron_bone",
+        "tech.sword.azure_cleave"
+      ],
+      "gear": [
+        "base.sword.heavy_saber",
+        "base.robe.iron_plate",
+        "base.ring.jade"
+      ],
+      "goals": [
+        "goal.protect_sect",
+        "goal.survive",
+        "goal.family"
+      ],
+      "progression": {
+        "rate": 1.2,
+        "cap": 5,
+        "talent": 0.02
+      },
+      "ai": {
+        "nerve": 0.85,
+        "alert_range": 360.0,
+        "response": "confront",
+        "refuge": "gate",
+        "shout": true
+      },
+      "fears": [
+        "fear.sect_fall",
+        "fear.death"
+      ]
     },
     {
-      "id": "farmer", "role": "Farmer", "realm": 1, "weight": 3, "schedule": "farmer", "rest_schedule": "farmer_rest", "sect": "",
-      "attrs": {"str": 12, "dex": 10, "agi": 10, "int": 9, "wis": 10, "char": 10},
-      "attr_growth": 1, "root": [1, 2], "disposition": 0, "goal_count": 2,
-      "physiques": ["physique.mortal_frame"],
-      "techniques": ["tech.step.cloud_step"],
-      "gear": ["base.robe.cloud_silk"],
-      "goals": ["goal.family", "goal.survive", "goal.wealth"],
-      "progression": {"rate": 0.60, "cap": 2, "talent": 0.0},
-      "ai": {"nerve": 0.2, "alert_range": 200.0, "response": "flee", "refuge": "fields", "shout": true}
+      "id": "farmer",
+      "role": "Farmer",
+      "realm": 1,
+      "weight": 3,
+      "schedule": "farmer",
+      "rest_schedule": "farmer_rest",
+      "sect": "",
+      "attrs": {
+        "str": 12,
+        "dex": 10,
+        "agi": 10,
+        "int": 9,
+        "wis": 10,
+        "char": 10
+      },
+      "attr_growth": 1,
+      "root": [
+        1,
+        2
+      ],
+      "disposition": 0,
+      "goal_count": 2,
+      "physiques": [
+        "physique.mortal_frame"
+      ],
+      "techniques": [
+        "tech.step.cloud_step"
+      ],
+      "gear": [
+        "base.robe.cloud_silk"
+      ],
+      "goals": [
+        "goal.family",
+        "goal.survive",
+        "goal.wealth"
+      ],
+      "progression": {
+        "rate": 0.6,
+        "cap": 2,
+        "talent": 0.0
+      },
+      "ai": {
+        "nerve": 0.2,
+        "alert_range": 200.0,
+        "response": "flee",
+        "refuge": "fields",
+        "shout": true
+      },
+      "fears": [
+        "fear.poverty",
+        "fear.death"
+      ]
     }
   ],
   "schedules": {
     "elder": [
-      {"from": 5, "to": 9, "location": "shrine", "activity": "meditate"},
-      {"from": 9, "to": 17, "location": "sect_hall", "activity": "teach"},
-      {"from": 17, "to": 20, "location": "market", "activity": "socialize"},
-      {"from": 20, "to": 5, "location": "sect_hall", "activity": "sleep"}
+      {
+        "from": 5,
+        "to": 9,
+        "location": "shrine",
+        "activity": "meditate"
+      },
+      {
+        "from": 9,
+        "to": 17,
+        "location": "sect_hall",
+        "activity": "teach"
+      },
+      {
+        "from": 17,
+        "to": 20,
+        "location": "market",
+        "activity": "socialize"
+      },
+      {
+        "from": 20,
+        "to": 5,
+        "location": "sect_hall",
+        "activity": "sleep"
+      }
     ],
     "elder_rest": [
-      {"from": 5, "to": 8, "location": "shrine", "activity": "meditate"},
-      {"from": 8, "to": 12, "location": "market", "activity": "socialize"},
-      {"from": 12, "to": 17, "location": "sect_hall", "activity": "cultivate"},
-      {"from": 17, "to": 21, "location": "tavern", "activity": "socialize"},
-      {"from": 21, "to": 5, "location": "sect_hall", "activity": "sleep"}
+      {
+        "from": 5,
+        "to": 8,
+        "location": "shrine",
+        "activity": "meditate"
+      },
+      {
+        "from": 8,
+        "to": 12,
+        "location": "market",
+        "activity": "socialize"
+      },
+      {
+        "from": 12,
+        "to": 17,
+        "location": "sect_hall",
+        "activity": "cultivate"
+      },
+      {
+        "from": 17,
+        "to": 21,
+        "location": "tavern",
+        "activity": "socialize"
+      },
+      {
+        "from": 21,
+        "to": 5,
+        "location": "sect_hall",
+        "activity": "sleep"
+      }
     ],
     "disciple": [
-      {"from": 5, "to": 8, "location": "shrine", "activity": "meditate"},
-      {"from": 8, "to": 12, "location": "training", "activity": "train"},
-      {"from": 12, "to": 14, "location": "market", "activity": "socialize"},
-      {"from": 14, "to": 18, "location": "sect_hall", "activity": "cultivate"},
-      {"from": 18, "to": 21, "location": "tavern", "activity": "socialize"},
-      {"from": 21, "to": 5, "location": "dorms", "activity": "sleep"}
+      {
+        "from": 5,
+        "to": 8,
+        "location": "shrine",
+        "activity": "meditate"
+      },
+      {
+        "from": 8,
+        "to": 12,
+        "location": "training",
+        "activity": "train"
+      },
+      {
+        "from": 12,
+        "to": 14,
+        "location": "market",
+        "activity": "socialize"
+      },
+      {
+        "from": 14,
+        "to": 18,
+        "location": "sect_hall",
+        "activity": "cultivate"
+      },
+      {
+        "from": 18,
+        "to": 21,
+        "location": "tavern",
+        "activity": "socialize"
+      },
+      {
+        "from": 21,
+        "to": 5,
+        "location": "dorms",
+        "activity": "sleep"
+      }
     ],
     "disciple_rest": [
-      {"from": 6, "to": 9, "location": "dorms", "activity": "sleep"},
-      {"from": 9, "to": 12, "location": "market", "activity": "socialize"},
-      {"from": 12, "to": 15, "location": "tavern", "activity": "socialize"},
-      {"from": 15, "to": 18, "location": "training", "activity": "train"},
-      {"from": 18, "to": 22, "location": "shrine", "activity": "meditate"},
-      {"from": 22, "to": 6, "location": "dorms", "activity": "sleep"}
+      {
+        "from": 6,
+        "to": 9,
+        "location": "dorms",
+        "activity": "sleep"
+      },
+      {
+        "from": 9,
+        "to": 12,
+        "location": "market",
+        "activity": "socialize"
+      },
+      {
+        "from": 12,
+        "to": 15,
+        "location": "tavern",
+        "activity": "socialize"
+      },
+      {
+        "from": 15,
+        "to": 18,
+        "location": "training",
+        "activity": "train"
+      },
+      {
+        "from": 18,
+        "to": 22,
+        "location": "shrine",
+        "activity": "meditate"
+      },
+      {
+        "from": 22,
+        "to": 6,
+        "location": "dorms",
+        "activity": "sleep"
+      }
     ],
     "merchant": [
-      {"from": 6, "to": 9, "location": "fields", "activity": "sell"},
-      {"from": 9, "to": 19, "location": "market", "activity": "sell"},
-      {"from": 19, "to": 22, "location": "tavern", "activity": "socialize"},
-      {"from": 22, "to": 6, "location": "dorms", "activity": "sleep"}
+      {
+        "from": 6,
+        "to": 9,
+        "location": "fields",
+        "activity": "sell"
+      },
+      {
+        "from": 9,
+        "to": 19,
+        "location": "market",
+        "activity": "sell"
+      },
+      {
+        "from": 19,
+        "to": 22,
+        "location": "tavern",
+        "activity": "socialize"
+      },
+      {
+        "from": 22,
+        "to": 6,
+        "location": "dorms",
+        "activity": "sleep"
+      }
     ],
     "merchant_rest": [
-      {"from": 5, "to": 8, "location": "fields", "activity": "work"},
-      {"from": 8, "to": 18, "location": "market", "activity": "sell"},
-      {"from": 18, "to": 21, "location": "tavern", "activity": "socialize"},
-      {"from": 21, "to": 5, "location": "dorms", "activity": "sleep"}
+      {
+        "from": 5,
+        "to": 8,
+        "location": "fields",
+        "activity": "work"
+      },
+      {
+        "from": 8,
+        "to": 18,
+        "location": "market",
+        "activity": "sell"
+      },
+      {
+        "from": 18,
+        "to": 21,
+        "location": "tavern",
+        "activity": "socialize"
+      },
+      {
+        "from": 21,
+        "to": 5,
+        "location": "dorms",
+        "activity": "sleep"
+      }
     ],
     "guard": [
-      {"from": 6, "to": 12, "location": "gate", "activity": "patrol"},
-      {"from": 12, "to": 18, "location": "plaza", "activity": "patrol", "days": [0, 1, 2, 3, 4, 6]},
-      {"from": 12, "to": 18, "location": "training", "activity": "train", "days": [5]},
-      {"from": 18, "to": 22, "location": "training", "activity": "train"},
-      {"from": 22, "to": 6, "location": "dorms", "activity": "sleep"}
+      {
+        "from": 6,
+        "to": 12,
+        "location": "gate",
+        "activity": "patrol"
+      },
+      {
+        "from": 12,
+        "to": 18,
+        "location": "plaza",
+        "activity": "patrol",
+        "days": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          6
+        ]
+      },
+      {
+        "from": 12,
+        "to": 18,
+        "location": "training",
+        "activity": "train",
+        "days": [
+          5
+        ]
+      },
+      {
+        "from": 18,
+        "to": 22,
+        "location": "training",
+        "activity": "train"
+      },
+      {
+        "from": 22,
+        "to": 6,
+        "location": "dorms",
+        "activity": "sleep"
+      }
     ],
     "guard_rest": [
-      {"from": 6, "to": 12, "location": "gate", "activity": "patrol"},
-      {"from": 12, "to": 17, "location": "market", "activity": "socialize"},
-      {"from": 17, "to": 21, "location": "tavern", "activity": "socialize"},
-      {"from": 21, "to": 6, "location": "dorms", "activity": "sleep"}
+      {
+        "from": 6,
+        "to": 12,
+        "location": "gate",
+        "activity": "patrol"
+      },
+      {
+        "from": 12,
+        "to": 17,
+        "location": "market",
+        "activity": "socialize"
+      },
+      {
+        "from": 17,
+        "to": 21,
+        "location": "tavern",
+        "activity": "socialize"
+      },
+      {
+        "from": 21,
+        "to": 6,
+        "location": "dorms",
+        "activity": "sleep"
+      }
     ],
     "farmer": [
-      {"from": 5, "to": 12, "location": "fields", "activity": "work"},
-      {"from": 12, "to": 15, "location": "market", "activity": "sell"},
-      {"from": 15, "to": 19, "location": "fields", "activity": "work"},
-      {"from": 19, "to": 5, "location": "dorms", "activity": "sleep"}
+      {
+        "from": 5,
+        "to": 12,
+        "location": "fields",
+        "activity": "work"
+      },
+      {
+        "from": 12,
+        "to": 15,
+        "location": "market",
+        "activity": "sell"
+      },
+      {
+        "from": 15,
+        "to": 19,
+        "location": "fields",
+        "activity": "work"
+      },
+      {
+        "from": 19,
+        "to": 5,
+        "location": "dorms",
+        "activity": "sleep"
+      }
     ],
     "farmer_rest": [
-      {"from": 6, "to": 9, "location": "market", "activity": "sell"},
-      {"from": 9, "to": 13, "location": "tavern", "activity": "socialize"},
-      {"from": 13, "to": 17, "location": "shrine", "activity": "meditate"},
-      {"from": 17, "to": 21, "location": "market", "activity": "socialize"},
-      {"from": 21, "to": 6, "location": "dorms", "activity": "sleep"}
+      {
+        "from": 6,
+        "to": 9,
+        "location": "market",
+        "activity": "sell"
+      },
+      {
+        "from": 9,
+        "to": 13,
+        "location": "tavern",
+        "activity": "socialize"
+      },
+      {
+        "from": 13,
+        "to": 17,
+        "location": "shrine",
+        "activity": "meditate"
+      },
+      {
+        "from": 17,
+        "to": 21,
+        "location": "market",
+        "activity": "socialize"
+      },
+      {
+        "from": 21,
+        "to": 6,
+        "location": "dorms",
+        "activity": "sleep"
+      }
     ]
-  }
+  },
+  "fears": [
+    {
+      "id": "fear.death",
+      "label": "Death",
+      "blurb": "The road ends, and everything unlived with it."
+    },
+    {
+      "id": "fear.poverty",
+      "label": "Poverty",
+      "blurb": "An empty purse makes beggars of the proud."
+    },
+    {
+      "id": "fear.dishonor",
+      "label": "Dishonor",
+      "blurb": "A ruined name outlives the body that earned it."
+    },
+    {
+      "id": "fear.stagnation",
+      "label": "Stagnation",
+      "blurb": "To stop climbing is to start rotting."
+    },
+    {
+      "id": "fear.sect_fall",
+      "label": "The sect's fall",
+      "blurb": "The house that raised them, ash and memory."
+    }
+  ]
 }
