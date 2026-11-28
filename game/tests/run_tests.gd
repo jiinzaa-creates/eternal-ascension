@@ -1674,6 +1674,26 @@ func _realm_tests() -> void:
 		if int((entry as Dictionary).get("rarity", 0)) < 1:
 			fence_floor_ok = false
 	check(fence_floor_ok, "the black market stocks nothing common")
+	var inner := NpcProgress.archetype("inner_disciple")
+	var farmer := NpcProgress.archetype("farmer")
+	var fresh_state := {"realm": 2, "sublevel": 1, "insight": 0.0, "injured_until": 0}
+	var inner_needs := NpcDecisions.needs_for(inner.get("goals", []), inner.get("fears", []), inner, fresh_state, 10)
+	check(float(inner_needs.get("cultivation", 0.0)) > 0.5, "a driven disciple's loudest need is the climb")
+	var hurt_state := {"realm": 2, "sublevel": 1, "insight": 0.0, "injured_until": 99}
+	check(NpcDecisions.posture_for(inner.get("goals", []), inner.get("fears", []), inner, hurt_state, "npc.test.a", 10, 777) == "cautious",
+		"a wounded cultivator turns cautious whatever their temperament")
+	check(NpcDecisions.posture_for(farmer.get("goals", []), farmer.get("fears", []), farmer, fresh_state, "npc.test.b", 10, 777) != "gamble",
+		"a farmer with no Dao hunger never gambles on realms")
+	var decision := NpcDecisions.decision_for(inner.get("goals", []), inner.get("fears", []), inner, fresh_state, "npc.test.a", 10, 777)
+	check(String(decision.get("note", "")) != "", "a decision comes with its reason")
+	var hurt_decision := NpcDecisions.decision_for(inner.get("goals", []), inner.get("fears", []), inner, hurt_state, "npc.test.a", 10, 777)
+	check(String(hurt_decision.get("action", "")) == "recover", "the injured decide to recover")
+	NpcProgress.reset_cache()
+	var lived_a := NpcProgress.state_for("inner_disciple", "npc.decision.a", 300, 777)
+	NpcProgress.reset_cache()
+	var lived_b := NpcProgress.state_for("inner_disciple", "npc.decision.a", 300, 777)
+	check(str(lived_a) == str(lived_b), "decisions keep the record deterministic")
+	check(int(lived_a.get("realm", 1)) >= NpcProgress.base_realm("inner_disciple"), "three hundred decided days still climb")
 	var sitter := Player.new()
 	sitter.attrs = Attributes.new()
 	sitter.stats = StatBlock.new(sitter.attrs)

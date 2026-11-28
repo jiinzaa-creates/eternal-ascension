@@ -1964,6 +1964,10 @@ func draw_npc_dossier(_player: Player) -> void:
 	var ambition: Array[String] = npc.goal_labels()
 	_text(Vector2(x, y), _fit("Goals: " + (", ".join(ambition) if not ambition.is_empty() else "none"), 11, 408.0), 11, Color("#d8c070"))
 	y += 17.0
+	var lately := npc.decision_line()
+	if lately != "":
+		_text(Vector2(x, y), _fit("Lately: " + lately, 11, 408.0), 11, Color("#a8c8b8"))
+		y += 17.0
 	var memory: Dictionary = NpcDb.memory_entry(Game.npc_memory, npc.npc_id)
 	var bond: Dictionary = npc.bond_to_player()
 	var relation := "A stranger (%+d). E — talk." % int(bond.get("score", 0))

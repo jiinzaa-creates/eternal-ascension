@@ -237,6 +237,19 @@ func technique_names() -> Array[String]:
 	return out
 
 
+## What this person has decided lately, in their own terms: the
+## decision engine reads their goals, their archetype's fears,
+## their simulated state and what the world knows of the player.
+func decision_line() -> String:
+	var entry := NpcProgress.archetype(archetype_id)
+	if entry.is_empty():
+		return ""
+	var state := NpcProgress.state_for(archetype_id, npc_id, Clock.day, Game.world_seed)
+	var decision := NpcDecisions.decision_for(goals, entry.get("fears", []), entry, state,
+		npc_id, Clock.day, Game.world_seed, {"notoriety": Game.notoriety})
+	return String(decision.get("note", ""))
+
+
 func goal_labels() -> Array[String]:
 	var out: Array[String] = []
 	for id in goals:
