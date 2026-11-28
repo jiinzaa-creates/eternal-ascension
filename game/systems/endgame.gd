@@ -18,8 +18,10 @@ extends RefCounted
 ## draws the page; nothing here reads a node or a screen.
 
 const SAVE_VERSION := 1
-const ENDING_COUNT := 4
-const PROOF_KINDS: Array[String] = ["altars", "hall", "regard", "none"]
+const ENDING_COUNT := 8
+const PROOF_KINDS: Array[String] = ["altars", "hall", "regard", "dominance", "forbidden", "craft", "civilization", "none"]
+## The methods the book was copied to bury.
+const DARK_METHODS: Array[String] = ["method.forbidden", "method.blood", "method.slaughter"]
 
 ## The ending id this save has committed to, or "" while the page is unwritten.
 var chosen_id := ""
@@ -152,6 +154,14 @@ func proof_text(entry: Dictionary) -> String:
 			return "%d regard with %s" % [
 				int(block.get("amount", 0)),
 				_storyline_title(String(block.get("storyline", "")))]
+		"dominance":
+			return "a hall with %d disciples, at the ninth realm" % int(block.get("amount", 0))
+		"forbidden":
+			return "a dark method walked to the eighth realm"
+		"craft":
+			return "%d works from your hands, and a Master smith's rank" % int(block.get("amount", 0))
+		"civilization":
+			return "a hall with three buildings and a branch beyond its valley"
 		"none":
 			return "nothing but the reading"
 	return "an unreadable condition"
@@ -168,6 +178,20 @@ func proof_met(entry: Dictionary, context: Dictionary = {}) -> bool:
 			var have_value: Variant = context.get("regard", {})
 			var have: Dictionary = have_value if typeof(have_value) == TYPE_DICTIONARY else {}
 			return int(have.get(String(block.get("storyline", "")), 0)) >= int(block.get("amount", 0))
+		"dominance":
+			return bool(context.get("founded_sect", false)) \
+				and int(context.get("sect_members", 0)) >= int(block.get("amount", 0)) \
+				and int(context.get("realm", 0)) >= 9
+		"forbidden":
+			return DARK_METHODS.has(String(context.get("method_id", ""))) \
+				and int(context.get("realm", 0)) >= 8
+		"craft":
+			return int(context.get("crafts", 0)) >= int(block.get("amount", 0)) \
+				and int(context.get("smith_level", 0)) >= 3
+		"civilization":
+			return bool(context.get("founded_sect", false)) \
+				and int(context.get("sect_buildings", 0)) >= 3 \
+				and bool(context.get("sect_branch", false))
 		"none":
 			return true
 	return false
@@ -258,7 +282,7 @@ func from_dict(data: Dictionary, narrative: MainNarrative = null) -> void:
 
 
 ## Boot safety for `data/endgame.json`: one threshold naming the last record of
-## each thread, four distinct resolutions, real prose, valid colours, and a
+## each thread, eight distinct resolutions, real prose, valid colours, and a
 ## proof vocabulary this class actually understands.
 static func validate(data: Dictionary) -> Array:
 	var problems: Array = []
@@ -372,6 +396,17 @@ static func _validate_proof(entry: Dictionary, id: String, seen: Dictionary, pro
 		"hall":
 			if block.has("amount") and int(block.get("amount", 0)) != 0:
 				problems.append("ending %s gives a hall a number" % id)
+		"dominance":
+			var host := int(block.get("amount", 0))
+			if host < 1 or host > 600:
+				problems.append("ending %s asks an impossible host" % id)
+		"craft":
+			var works := int(block.get("amount", 0))
+			if works < 1 or works > 100000:
+				problems.append("ending %s asks an impossible body of work" % id)
+		"forbidden", "civilization":
+			if block.has("amount") and int(block.get("amount", 0)) != 0:
+				problems.append("ending %s gives a road a number" % id)
 		"none":
 			pass
 

@@ -61,6 +61,56 @@
       "proof": {
         "kind": "none"
       }
+    },
+    {
+      "id": "ending.rule_the_province",
+      "title": "Rule the Province",
+      "colour": "#e8b8a0",
+      "approach": "Take the blank page as a throne: one hall, one host, one voice the province answers to.",
+      "promise": "No road mends and no door closes; instead the province gets a sovereign, and peace becomes a policy with your name on it.",
+      "cost": "Every house keeps its vein and its pride, and pays for both in obedience. Sovereigns are remembered; few are forgiven.",
+      "epilogue": "You write your hall's name where the chosen one's should be, and the page does not argue. Twenty disciples become two hundred; the roads are patrolled, the markets taxed in grain and quiet, and the twelve houses send their regards in the order of their fear. The ladder still ends where it ended - you simply own the ground beneath it now. Climbers will curse your tolls and bless your peace in the same breath, sometimes in the same sentence. The province asked for a saviour or a refusal. It got a government.",
+      "proof": {
+        "kind": "dominance",
+        "amount": 20
+      }
+    },
+    {
+      "id": "ending.take_the_dark_road",
+      "title": "Take the Dark Road",
+      "colour": "#c86a7a",
+      "approach": "Write the page in the ink the book forbids: the methods it was copied to bury.",
+      "promise": "The buried roads run under the ladder, and they do not end at the ninth rung either. What climbs by blood and slaughter climbs fast, and climbs alone.",
+      "cost": "The province will call it a calamity with a biography. Every house that sheltered you strikes your name from its rolls.",
+      "epilogue": "You write the page in a hand the copyists were executed for knowing. The dark road takes the ink like it was thirsty. Below the ladder there is another ladder, older, cut by people the book was written to erase, and it goes down exactly as far as the other goes up - which is to say, further than anyone living has measured. The houses close their gates behind you with genuine relief. Some nights the province still sees your weather on the horizon and locks its doors early. The book's last page is no longer blank. It is a warning, and warnings are also a kind of scripture.",
+      "proof": {
+        "kind": "forbidden"
+      }
+    },
+    {
+      "id": "ending.sign_the_work",
+      "title": "Sign the Work",
+      "colour": "#a8d8b8",
+      "approach": "Decline heaven's argument entirely and answer with the only scripture you trust: things made well.",
+      "promise": "Realms rot and roads are cut, but a blade that holds its edge outlives the argument about who should climb. The province inherits tools instead of orders.",
+      "cost": "No one ascends on your account. The ladder stays broken, and the strong will call your life's work a beautiful evasion.",
+      "epilogue": "On the blank page you do not write a doctrine. You write a maker's mark - the small sign your hands have cut into sixty works and more. The page accepts it the way hot metal accepts a stamp. Afterward there is no revelation, only distribution: your anvils in nine towns, your measures copied into apprentices' primers, your edge geometry argued over by smiths not yet born. Climbers still break on the ladder's missing rungs, and some of them, falling past your workshops, are caught by hands holding your tools. It is not salvation. The province decides, slowly, that it might be better: salvation was always promised. This was delivered.",
+      "proof": {
+        "kind": "craft",
+        "amount": 60
+      }
+    },
+    {
+      "id": "ending.found_the_new_country",
+      "title": "Found the New Country",
+      "colour": "#8fc8e8",
+      "approach": "Stop arguing with the old province's book. Start a settlement that writes its own.",
+      "promise": "A hall, three roofs and a branch beyond the valley become a country in embryo - one where the road is a road, not a rumour, because your people maintain it.",
+      "cost": "The old houses will call it a village with pretensions for a generation. Founders do not live to see the argument settled.",
+      "epilogue": "You write the page as a charter, because that is what it was always going to be in your hands. The hall keeps its accounts in daylight. The branch beyond the valley stops being an outpost the year its children outnumber its founders, and starts being a place letters are addressed to. Your laws are short enough to carve over the gate, which your grandchildren do, arguing about the wording. The old province's book closes on a stump of a ladder; yours opens on a road crew. A hundred years on, travellers will ask why this country maintains its roads like scripture. The answer is a name they will have to look up. It is yours.",
+      "proof": {
+        "kind": "civilization"
+      }
     }
   ]
 }
