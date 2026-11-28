@@ -2,19 +2,184 @@
   "start_regard": 10,
   "stakes": [
     {
-      "id": "stake.welcome",
-      "name": "The Welcome",
-      "blurb": "A house tests the stranger before it shows the fault."
+      "id": "stake.azure_cloud.seam",
+      "name": "The Seam",
+      "blurb": "What the mountain gives, and who has been quietly taking it."
     },
     {
-      "id": "stake.fault",
-      "name": "The Fault Line",
-      "blurb": "Every house carries a crack it has learned to call tradition."
+      "id": "stake.azure_cloud.silence",
+      "name": "The Silence",
+      "blurb": "What the council knows, and has agreed never to say."
     },
     {
-      "id": "stake.future",
-      "name": "The Reckoning",
-      "blurb": "The crack opens, and someone must decide what the house becomes."
+      "id": "stake.azure_cloud.answer",
+      "name": "The Answer",
+      "blurb": "Whether the vein feeds the whole mountain, or only the few who found it."
+    },
+    {
+      "id": "stake.heavenly_sword.challenge",
+      "name": "The Challenge",
+      "blurb": "A sword house opens its gate to exactly one kind of argument."
+    },
+    {
+      "id": "stake.heavenly_sword.promise",
+      "name": "The Promise",
+      "blurb": "A blade was sworn to a hand. The house keeps its oaths the way it keeps its edges."
+    },
+    {
+      "id": "stake.heavenly_sword.gate",
+      "name": "The Gate",
+      "blurb": "Whether the sword serves the house, or the house the sword."
+    },
+    {
+      "id": "stake.crimson_lotus.debt",
+      "name": "The Debt",
+      "blurb": "At Lotus Lake every kindness is entered in a ledger."
+    },
+    {
+      "id": "stake.crimson_lotus.taste",
+      "name": "The Taste",
+      "blurb": "What is served in the cup is never all that is served."
+    },
+    {
+      "id": "stake.crimson_lotus.inheritance",
+      "name": "The Inheritance",
+      "blurb": "Two heirs, one cup: the house must choose what it is passing down."
+    },
+    {
+      "id": "stake.thousand_beast.tracks",
+      "name": "The Tracks",
+      "blurb": "Something crosses the plain that the herd did not send."
+    },
+    {
+      "id": "stake.thousand_beast.pens",
+      "name": "The Pens",
+      "blurb": "Ten thousand hooves behind fences the beasts did not build."
+    },
+    {
+      "id": "stake.thousand_beast.voice",
+      "name": "The Voice",
+      "blurb": "Who speaks for the herd decides what the herd is for."
+    },
+    {
+      "id": "stake.celestial_formation.line",
+      "name": "The Line",
+      "blurb": "A formation is a promise geometry makes. One line refuses to keep it."
+    },
+    {
+      "id": "stake.celestial_formation.diagram",
+      "name": "The Diagram",
+      "blurb": "Broken light, read correctly, is a map of the breaking."
+    },
+    {
+      "id": "stake.celestial_formation.plateau",
+      "name": "The Plateau",
+      "blurb": "The array is finished. What it answers is the question."
+    },
+    {
+      "id": "stake.blood_moon.court",
+      "name": "The Court",
+      "blurb": "In the swamp, judgment is rendered in the old currency."
+    },
+    {
+      "id": "stake.blood_moon.cup",
+      "name": "The Cup",
+      "blurb": "The old master drinks what his house has become."
+    },
+    {
+      "id": "stake.blood_moon.rite",
+      "name": "The Rite",
+      "blurb": "Under a crimson moon the house renews itself - or repeats itself."
+    },
+    {
+      "id": "stake.eternal_medicine.village",
+      "name": "The Village",
+      "blurb": "A place too sick to keep its own name."
+    },
+    {
+      "id": "stake.eternal_medicine.price",
+      "name": "The Price",
+      "blurb": "Every cure costs someone something. The valley decides who pays."
+    },
+    {
+      "id": "stake.eternal_medicine.author",
+      "name": "The Author",
+      "blurb": "A plague has a handwriting. Someone wrote this one."
+    },
+    {
+      "id": "stake.shadow_veil.name",
+      "name": "The Name",
+      "blurb": "In the undermarket, a name is the most expensive thing sold."
+    },
+    {
+      "id": "stake.shadow_veil.ledger",
+      "name": "The Ledger",
+      "blurb": "Every face the Veil has worn, written down somewhere."
+    },
+    {
+      "id": "stake.shadow_veil.lifting",
+      "name": "The Lifting",
+      "blurb": "What the Veil shows, it shows once."
+    },
+    {
+      "id": "stake.thunder_sovereign.price",
+      "name": "The Price",
+      "blurb": "Even heaven's anger is metered in this house."
+    },
+    {
+      "id": "stake.thunder_sovereign.hour",
+      "name": "The Hour",
+      "blurb": "They rent the storm by the hour. The rent is coming due."
+    },
+    {
+      "id": "stake.thunder_sovereign.judgment",
+      "name": "The Judgment",
+      "blurb": "Some verdicts the house delivers in person."
+    },
+    {
+      "id": "stake.frozen_heaven.vault",
+      "name": "The Vault",
+      "blurb": "Something in the ice is still breathing."
+    },
+    {
+      "id": "stake.frozen_heaven.heart",
+      "name": "The Heart",
+      "blurb": "Frozen for a century, and not done beating."
+    },
+    {
+      "id": "stake.frozen_heaven.cost",
+      "name": "The Cost",
+      "blurb": "Feeling is the one currency this house refuses. The bill arrives anyway."
+    },
+    {
+      "id": "stake.golden_cauldron.commission",
+      "name": "The Commission",
+      "blurb": "A buyer who will not be named, a price that needs no name."
+    },
+    {
+      "id": "stake.golden_cauldron.metal",
+      "name": "The Metal",
+      "blurb": "Some alloys remember every fire they have survived."
+    },
+    {
+      "id": "stake.golden_cauldron.refinement",
+      "name": "The Refinement",
+      "blurb": "Ten thousand refinements make a masterpiece - or a confession."
+    },
+    {
+      "id": "stake.void_scripture.library",
+      "name": "The Library",
+      "blurb": "The archive moves. Only its readers pretend otherwise."
+    },
+    {
+      "id": "stake.void_scripture.page",
+      "name": "The Page",
+      "blurb": "Some texts read the one who reads them."
+    },
+    {
+      "id": "stake.void_scripture.reader",
+      "name": "The Reader",
+      "blurb": "Finish the book, and the book finishes you."
     }
   ],
   "storylines": [
@@ -34,7 +199,7 @@
         {
           "id": "storyline.azure_cloud.1",
           "title": "The Seam in the Terraces",
-          "stake": "stake.welcome",
+          "stake": "stake.azure_cloud.seam",
           "brief": "Elder Bai wants the herb terraces walked before the council meets. The earth under the third terrace glows where no lamp was hung.",
           "test": {
             "kind": "collect",
@@ -70,7 +235,7 @@
         {
           "id": "storyline.azure_cloud.2",
           "title": "The Council's Silence",
-          "stake": "stake.fault",
+          "stake": "stake.azure_cloud.silence",
           "brief": "The Traditionalists want the vein sealed and forgotten. The Reformists want it opened to the outer hall. Both blocs have stopped speaking to each other.",
           "test": {
             "kind": "channel",
@@ -106,7 +271,7 @@
         {
           "id": "storyline.azure_cloud.3",
           "title": "The Mountain's Answer",
-          "stake": "stake.future",
+          "stake": "stake.azure_cloud.answer",
           "brief": "The council has stalled long enough for the vein to reach the roots of the pill terraces. One furnace-load will decide whether the mountain feeds its children or its vaults.",
           "test": {
             "kind": "craft",
@@ -178,7 +343,7 @@
         {
           "id": "storyline.heavenly_sword.1",
           "title": "A Duel at the Eastern Pass",
-          "stake": "stake.welcome",
+          "stake": "stake.heavenly_sword.challenge",
           "brief": "A letter stamped with a sword asks whether your edge is honest. The hardliners will read the answer in how you fight.",
           "test": {
             "kind": "kill",
@@ -211,7 +376,7 @@
         {
           "id": "storyline.heavenly_sword.2",
           "title": "The Blade That Was Promised",
-          "stake": "stake.fault",
+          "stake": "stake.heavenly_sword.promise",
           "brief": "The hardliners commissioned a blade for the gate captain. The outer yard was promised the same steel a decade ago.",
           "test": {
             "kind": "craft",
@@ -243,7 +408,7 @@
         {
           "id": "storyline.heavenly_sword.3",
           "title": "The Gate and the World",
-          "stake": "stake.future",
+          "stake": "stake.heavenly_sword.gate",
           "brief": "The sect master is old, the hardliners are loud, and the outer yard has learned to make its own blades. Cliffspire will be one thing or the other by winter.",
           "test": {
             "kind": "return",
@@ -310,7 +475,7 @@
         {
           "id": "storyline.crimson_lotus.1",
           "title": "A Debt at Lotus Lake",
-          "stake": "stake.welcome",
+          "stake": "stake.crimson_lotus.debt",
           "brief": "A painted letter asks for fresh herbs, no questions. Half the lake already knows which heir sent it.",
           "test": {
             "kind": "collect",
@@ -342,7 +507,7 @@
         {
           "id": "storyline.crimson_lotus.2",
           "title": "The Taste of the Tea",
-          "stake": "stake.fault",
+          "stake": "stake.crimson_lotus.taste",
           "brief": "The house's tea is famous. The house's tea is also the reason no rival ever dines twice at Lotus Lake.",
           "test": {
             "kind": "trade",
@@ -376,7 +541,7 @@
         {
           "id": "storyline.crimson_lotus.3",
           "title": "Two Heirs, One Cup",
-          "stake": "stake.future",
+          "stake": "stake.crimson_lotus.inheritance",
           "brief": "The younger heir is failing. The elder heir has already ordered the funeral wine, and the cauldron is waiting.",
           "test": {
             "kind": "craft",
@@ -444,7 +609,7 @@
         {
           "id": "storyline.thousand_beast.1",
           "title": "Tracks on the Plain",
-          "stake": "stake.welcome",
+          "stake": "stake.thousand_beast.tracks",
           "brief": "The herders have lost three nights of sleep to a herd that will not stay off the road. The communion faction says it is asking for something.",
           "test": {
             "kind": "kill",
@@ -477,7 +642,7 @@
         {
           "id": "storyline.thousand_beast.2",
           "title": "The Pens at Ten Thousand Hoof",
-          "stake": "stake.fault",
+          "stake": "stake.thousand_beast.pens",
           "brief": "The slave-beast faction has bought new chains. The communion faction has stopped buying anything at all.",
           "test": {
             "kind": "collect",
@@ -510,7 +675,7 @@
         {
           "id": "storyline.thousand_beast.3",
           "title": "Who Speaks for the Herd",
-          "stake": "stake.future",
+          "stake": "stake.thousand_beast.voice",
           "brief": "The plain's council will hear one voice from outside the house. The herds have no vote, so someone has to lend them one.",
           "test": {
             "kind": "channel",
@@ -577,7 +742,7 @@
         {
           "id": "storyline.celestial_formation.1",
           "title": "The Line That Should Not Bend",
-          "stake": "stake.welcome",
+          "stake": "stake.celestial_formation.line",
           "brief": "A ward-stone on the southern rim has gone warm. The house's letter calls it routine maintenance and pays too well for routine.",
           "test": {
             "kind": "craft",
@@ -609,7 +774,7 @@
         {
           "id": "storyline.celestial_formation.2",
           "title": "A Diagram of Broken Light",
-          "stake": "stake.fault",
+          "stake": "stake.celestial_formation.diagram",
           "brief": "At the shrine the array's light bends the wrong way. Something under the plateau is drawing back.",
           "test": {
             "kind": "channel",
@@ -641,7 +806,7 @@
         {
           "id": "storyline.celestial_formation.3",
           "title": "The Plateau Answers",
-          "stake": "stake.future",
+          "stake": "stake.celestial_formation.plateau",
           "brief": "The grand array is one bad night from taking the plateau with it. The house's elders have called a closed session and invited you to the door.",
           "test": {
             "kind": "inheritance",
@@ -711,7 +876,7 @@
         {
           "id": "storyline.blood_moon.1",
           "title": "The Blood-Swamp Court",
-          "stake": "stake.welcome",
+          "stake": "stake.blood_moon.court",
           "brief": "The letter is written on red paper and smells of iron. The new heir wants the marsh road cleared before the funeral.",
           "test": {
             "kind": "kill",
@@ -745,7 +910,7 @@
         {
           "id": "storyline.blood_moon.2",
           "title": "A Cup for the Old Master",
-          "stake": "stake.fault",
+          "stake": "stake.blood_moon.cup",
           "brief": "The funeral cup is being prepared. The heir wants it to taste of remembrance, and the old master's rivals want it to taste of nothing at all.",
           "test": {
             "kind": "craft",
@@ -779,7 +944,7 @@
         {
           "id": "storyline.blood_moon.3",
           "title": "The Crimson Moon Rite",
-          "stake": "stake.future",
+          "stake": "stake.blood_moon.rite",
           "brief": "The rite needs a body that has walked a hidden realm and come back with something the swamp can drink.",
           "test": {
             "kind": "inheritance",
@@ -847,7 +1012,7 @@
         {
           "id": "storyline.eternal_medicine.1",
           "title": "A Village Without a Name",
-          "stake": "stake.welcome",
+          "stake": "stake.eternal_medicine.village",
           "brief": "A valley letter asks for herbs in quantities that suggest a clinic, not a garden. The villages east of the market have started burning their dead.",
           "test": {
             "kind": "collect",
@@ -880,7 +1045,7 @@
         {
           "id": "storyline.eternal_medicine.2",
           "title": "The Price of a Cure",
-          "stake": "stake.fault",
+          "stake": "stake.eternal_medicine.price",
           "brief": "The cure works. The valley has priced it by the patient's village, and the eastern villages have started paying in land.",
           "test": {
             "kind": "craft",
@@ -914,7 +1079,7 @@
         {
           "id": "storyline.eternal_medicine.3",
           "title": "The Plague's Author",
-          "stake": "stake.future",
+          "stake": "stake.eternal_medicine.author",
           "brief": "The plague's strain matches a valley recipe book, and the page has an elder's seal. The valley wants the book back.",
           "test": {
             "kind": "return",
@@ -981,7 +1146,7 @@
         {
           "id": "storyline.shadow_veil.1",
           "title": "A Name in the Undermarket",
-          "stake": "stake.welcome",
+          "stake": "stake.shadow_veil.name",
           "brief": "A note under the stall door offers a secret about the stall next door. The price is three ordinary purchases and one unusual question.",
           "test": {
             "kind": "trade",
@@ -1013,7 +1178,7 @@
         {
           "id": "storyline.shadow_veil.2",
           "title": "The Ledger of Faces",
-          "stake": "stake.fault",
+          "stake": "stake.shadow_veil.ledger",
           "brief": "The seller's ledger names a market clerk, two gate guards, and someone who signs letters for the Azure Cloud.",
           "test": {
             "kind": "talk",
@@ -1047,7 +1212,7 @@
         {
           "id": "storyline.shadow_veil.3",
           "title": "The Veil Lifts",
-          "stake": "stake.future",
+          "stake": "stake.shadow_veil.lifting",
           "brief": "The seller is ready to leave the province with twelve houses' secrets. Shadow Veil wants the seller stopped, and the ledger.",
           "test": {
             "kind": "kill",
@@ -1115,7 +1280,7 @@
         {
           "id": "storyline.thunder_sovereign.1",
           "title": "A Storm With a Price",
-          "stake": "stake.welcome",
+          "stake": "stake.thunder_sovereign.price",
           "brief": "The peak's letter quotes a fee for a guided tribulation and a discount for silence. The shrine has been crackling for three nights.",
           "test": {
             "kind": "channel",
@@ -1147,7 +1312,7 @@
         {
           "id": "storyline.thunder_sovereign.2",
           "title": "The Hour They Rent",
-          "stake": "stake.fault",
+          "stake": "stake.thunder_sovereign.hour",
           "brief": "A village has paid the peak to aim a tribulation at a rival village. The invoice is signed and the cloud is already forming.",
           "test": {
             "kind": "kill",
@@ -1181,7 +1346,7 @@
         {
           "id": "storyline.thunder_sovereign.3",
           "title": "Judgment, Personally",
-          "stake": "stake.future",
+          "stake": "stake.thunder_sovereign.judgment",
           "brief": "The Sovereign will hear one petition before the storm season. Every village on the plain has sent someone, and the peak has sent a price list.",
           "test": {
             "kind": "inheritance",
@@ -1251,7 +1416,7 @@
         {
           "id": "storyline.frozen_heaven.1",
           "title": "A Vault That Breathes",
-          "stake": "stake.welcome",
+          "stake": "stake.frozen_heaven.vault",
           "brief": "The glacier vaults have kept a hundred years of stores at perfect stillness. One vault has started to breathe.",
           "test": {
             "kind": "collect",
@@ -1283,7 +1448,7 @@
         {
           "id": "storyline.frozen_heaven.2",
           "title": "The Sound of a Heart",
-          "stake": "stake.fault",
+          "stake": "stake.frozen_heaven.heart",
           "brief": "The elder remembers a student, a season, and a name the sect has spent a century erasing. The ice is thinner every morning.",
           "test": {
             "kind": "channel",
@@ -1316,7 +1481,7 @@
         {
           "id": "storyline.frozen_heaven.3",
           "title": "What Emotion Costs",
-          "stake": "stake.future",
+          "stake": "stake.frozen_heaven.cost",
           "brief": "The elder will either wake or be ice by dawn. Frozen Heaven has sent no instruction, which is its own instruction.",
           "test": {
             "kind": "craft",
@@ -1383,7 +1548,7 @@
         {
           "id": "storyline.golden_cauldron.1",
           "title": "A Commission With No Name",
-          "stake": "stake.welcome",
+          "stake": "stake.golden_cauldron.commission",
           "brief": "The order is for a blade with no wielder named and no purpose written. The gold is real and the client is not.",
           "test": {
             "kind": "craft",
@@ -1416,7 +1581,7 @@
         {
           "id": "storyline.golden_cauldron.2",
           "title": "The Metal That Remembers",
-          "stake": "stake.fault",
+          "stake": "stake.golden_cauldron.metal",
           "brief": "The ore came from a ruin older than the houses. It rings when no one strikes it, and the forge master has stopped sleeping.",
           "test": {
             "kind": "kill",
@@ -1448,7 +1613,7 @@
         {
           "id": "storyline.golden_cauldron.3",
           "title": "Ten Thousand Refinements",
-          "stake": "stake.future",
+          "stake": "stake.golden_cauldron.refinement",
           "brief": "The blade is one fold from finished. The forge master has left the final strike to you, and the client has arrived without a face.",
           "test": {
             "kind": "inheritance",
@@ -1516,7 +1681,7 @@
         {
           "id": "storyline.void_scripture.1",
           "title": "A Library That Drifts",
-          "stake": "stake.welcome",
+          "stake": "stake.void_scripture.library",
           "brief": "The archive's letter is a copying commission with a page count and no title. The Pavilion pays by the character and asks for a steady hand.",
           "test": {
             "kind": "talk",
@@ -1548,7 +1713,7 @@
         {
           "id": "storyline.void_scripture.2",
           "title": "The Page That Reads Back",
-          "stake": "stake.fault",
+          "stake": "stake.void_scripture.page",
           "brief": "The page has no author and no ink. It is warm to the touch, and the copy you have not made yet is already on it.",
           "test": {
             "kind": "channel",
@@ -1581,7 +1746,7 @@
         {
           "id": "storyline.void_scripture.3",
           "title": "The Reader Rewritten",
-          "stake": "stake.future",
+          "stake": "stake.void_scripture.reader",
           "brief": "The book has begun to write back. The Pavilion's archivist has not been seen for nine days, and the archive has drifted closer to the market.",
           "test": {
             "kind": "inheritance",

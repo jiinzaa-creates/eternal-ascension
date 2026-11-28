@@ -7,10 +7,13 @@ extends RefCounted
 ## between two stances. The choice moves that house's regard, pays the effects it
 ## names and decides which ending the arc reaches.
 ##
-## The structure of stakes is shared — welcome, fault line, reckoning — but the
-## work is not: a sword house asks for duels and forge-work, a medicine valley for
-## herbs and brews, an archive for a copied page. The class is pure; the scene
-## owns the purse, the standing and the satchel.
+## No two houses' stories share a shape: each arc is framed by
+## its own three stakes, written from its own matter - the
+## Azure Cloud's seam, silence and answer; the Void
+## Scripture's library, page and reader. The work differs
+## too: a sword house asks for duels and forge-work, a
+## medicine valley for herbs and brews. The class is pure;
+## the scene owns the purse, the standing and the satchel.
 ##
 ## Every house's arc begins in conversation at its own seat: Elder Bai for
 ## the Azure Cloud, the senior elder at the gate for the other eleven. Only
@@ -563,8 +566,8 @@ static func _choice_exists(chapter: Dictionary, choice_id: String) -> bool:
 # ------------------------------------------------------------- validation ----
 
 
-## Boot safety for `data/sect_storylines.json`: one arc per house, three shared
-## stakes used once each, resolvable gates, symmetric refusals, real tests,
+## Boot safety for `data/sect_storylines.json`: one arc per house, each
+## arc's own stakes used once each, resolvable gates, symmetric refusals, real tests,
 ## exactly two stances with real effects, and endings that always resolve.
 static func validate(data: Dictionary) -> Array:
 	var problems: Array = []
@@ -596,8 +599,8 @@ static func validate(data: Dictionary) -> Array:
 				problems.append("sect storyline stake %s has no name" % id)
 			if String(stake.get("blurb", "")).strip_edges() == "":
 				problems.append("sect storyline stake %s has no blurb" % id)
-		if stake_ids.size() != CHAPTERS_PER_STORYLINE:
-			problems.append("expected %d shared stakes, found %d" % [CHAPTERS_PER_STORYLINE, stake_ids.size()])
+		if stake_ids.size() < CHAPTERS_PER_STORYLINE:
+			problems.append("expected at least %d stakes, found %d" % [CHAPTERS_PER_STORYLINE, stake_ids.size()])
 
 	var list: Variant = data.get("storylines", null)
 	if typeof(list) != TYPE_ARRAY or (list as Array).is_empty():
