@@ -164,11 +164,8 @@ var narrative_revelation_index := 0
 ## rules and the authored pages live in Endgame.
 var endgame: Endgame
 var endgame_open := false
-var cultivation_open := false
-var library_open := false
-var journal_open := false
-var passives_open := false
-var realms_open := false
+var record_open := false
+var record_tab := 0
 var dialogue_open := false
 var dialogue_npc: Npc = null
 var dialogue_voice := "townsfolk"
@@ -1137,7 +1134,7 @@ func _process(delta: float) -> void:
 			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sects_open or hierarchy_open \
 			or sect_ledger_open or council_open or player_sect_open or storylines_open or narrative_open \
 			or sect_seat_open or _name_edit != null \
-			or endgame_open or cultivation_open or library_open or journal_open or passives_open or realms_open or dialogue_open or character_open or settings_open or menu_open:
+			or endgame_open or record_open or dialogue_open or character_open or settings_open or menu_open:
 		return
 
 	_tick_inheritance_trial(delta)
@@ -1269,16 +1266,8 @@ func _process(delta: float) -> void:
 		toggle_narrative()
 	if Input.is_action_just_pressed("open_endgame"):
 		toggle_endgame()
-	if Input.is_action_just_pressed("open_cultivation"):
-		toggle_cultivation()
-	if Input.is_action_just_pressed("open_library"):
-		toggle_library()
-	if Input.is_action_just_pressed("open_journal"):
-		toggle_journal()
-	if Input.is_action_just_pressed("open_passives"):
-		toggle_passives()
-	if Input.is_action_just_pressed("open_realms"):
-		toggle_realms()
+	if Input.is_action_just_pressed("open_record"):
+		toggle_record()
 	if Input.is_action_just_pressed("open_character"):
 		toggle_character()
 	if Input.is_action_just_pressed("open_settings"):
@@ -2912,29 +2901,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		return
 
-	if realms_open:
-		if event.is_action_pressed("open_realms") or event.is_action_pressed("interact") \
+	if record_open:
+		for tab_i in 5:
+			if event.is_action_pressed("skill_%d" % (tab_i + 1)):
+				record_tab = tab_i
+				return
+		if event.is_action_pressed("open_record") or event.is_action_pressed("interact") \
 				or event.is_action_pressed("ui_cancel"):
-			_close_realms()
+			_close_record()
 		return
 
-	if passives_open:
-		if event.is_action_pressed("open_passives") or event.is_action_pressed("interact") \
-				or event.is_action_pressed("ui_cancel"):
-			_close_passives()
-		return
-
-	if journal_open:
-		if event.is_action_pressed("open_journal") or event.is_action_pressed("interact") \
-				or event.is_action_pressed("ui_cancel"):
-			_close_journal()
-		return
-
-	if library_open:
-		if event.is_action_pressed("open_library") or event.is_action_pressed("interact") \
-				or event.is_action_pressed("ui_cancel"):
-			_close_library()
-		return
 
 	if dialogue_open:
 		if event.is_action_pressed("skill_1"):
@@ -2951,11 +2927,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		return
 
-	if cultivation_open:
-		if event.is_action_pressed("open_cultivation") or event.is_action_pressed("interact") \
-				or event.is_action_pressed("ui_cancel"):
-			_close_cultivation()
-		return
 
 	if endgame_open:
 		if event.is_action_pressed("open_endgame") or event.is_action_pressed("interact") \
@@ -5363,21 +5334,52 @@ func _dialogue_choose(index: int) -> void:
 		dialogue_text = Dialogue.kind_line(dialogue_voice, success)
 
 
-func toggle_realms() -> void:
-	if realms_open:
-		_close_realms()
+
+
+
+
+
+
+
+
+
+## The Cultivator's Record: the five read screens as one tabbed window
+## (review phase 3). One key, one flag, one draw - the tabs share the
+## chrome and each keeps its own rows.
+const RECORD_TAB_COUNT := 5
+
+
+func toggle_record() -> void:
+	if record_open:
+		_close_record()
 	else:
-		_open_realms()
+		_open_record()
 
 
-func _open_realms() -> void:
+func _open_record(tab: int = -1) -> void:
 	if player == null or String(phase) != "play":
 		return
-	realms_open = true
+	if tab >= 0:
+		record_tab = clampi(tab, 0, RECORD_TAB_COUNT - 1)
+	record_open = true
 
 
-func _close_realms() -> void:
-	realms_open = false
+func _close_record() -> void:
+	record_open = false
+
+
+func record_rows() -> Array:
+	match record_tab:
+		0:
+			return cultivation_rows()
+		1:
+			return realms_rows()
+		2:
+			return library_rows()
+		3:
+			return journal_rows()
+		_:
+			return passives_rows()
 
 
 ## The realm ladder's rows: every gate, and where the walker stands.
@@ -5400,21 +5402,13 @@ func realms_rows() -> Array:
 	return rows
 
 
-func toggle_passives() -> void:
-	if passives_open:
-		_close_passives()
-	else:
-		_open_passives()
 
 
-func _open_passives() -> void:
-	if player == null or String(phase) != "play":
-		return
-	passives_open = true
 
 
-func _close_passives() -> void:
-	passives_open = false
+
+
+
 
 
 ## The passive collection's rows: what is held, and whether it is awake.
@@ -5442,21 +5436,13 @@ func passives_rows() -> Array:
 	return rows
 
 
-func toggle_journal() -> void:
-	if journal_open:
-		_close_journal()
-	else:
-		_open_journal()
 
 
-func _open_journal() -> void:
-	if player == null or String(phase) != "play":
-		return
-	journal_open = true
 
 
-func _close_journal() -> void:
-	journal_open = false
+
+
+
 
 
 ## The quest journal's rows: the road underway, then the road behind.
@@ -5488,21 +5474,13 @@ func journal_rows() -> Array:
 	return rows
 
 
-func toggle_library() -> void:
-	if library_open:
-		_close_library()
-	else:
-		_open_library()
 
 
-func _open_library() -> void:
-	if player == null or String(phase) != "play":
-		return
-	library_open = true
 
 
-func _close_library() -> void:
-	library_open = false
+
+
+
 
 
 ## The technique library's rows: every known art, read live.
@@ -5535,21 +5513,13 @@ func library_rows() -> Array:
 	return rows
 
 
-func toggle_cultivation() -> void:
-	if cultivation_open:
-		_close_cultivation()
-	else:
-		_open_cultivation()
 
 
-func _open_cultivation() -> void:
-	if player == null or String(phase) != "play":
-		return
-	cultivation_open = true
 
 
-func _close_cultivation() -> void:
-	cultivation_open = false
+
+
+
 
 
 ## The cultivation screen's rows: the core system's whole state, read live.
