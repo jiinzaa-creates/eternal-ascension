@@ -1732,6 +1732,45 @@
           "max": 19
         }
       ]
+    },
+    {
+      "id": "prefix.seeker",
+      "name": "Seeker's",
+      "kind": "prefix",
+      "stat": "item_rarity",
+      "stat_label": "item rarity",
+      "family": "utility",
+      "group": "item_rarity",
+      "description": "The seeker's eye turns up what others walk past.",
+      "unit": "%",
+      "ilvl": 1,
+      "slots": [
+        "ring",
+        "necklace",
+        "bracelet",
+        "talisman",
+        "artifact"
+      ],
+      "weight": 6,
+      "min": 4,
+      "max": 8,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 4,
+          "max": 8
+        },
+        {
+          "ilvl": 5,
+          "min": 7,
+          "max": 13
+        },
+        {
+          "ilvl": 9,
+          "min": 11,
+          "max": 18
+        }
+      ]
     }
   ],
   "suffixes": [
@@ -2792,6 +2831,45 @@
           "ilvl": 9,
           "min": 24,
           "max": 56
+        }
+      ]
+    },
+    {
+      "id": "suffix.plenty",
+      "name": "of Plenty",
+      "kind": "suffix",
+      "stat": "item_quantity",
+      "stat_label": "item quantity",
+      "family": "utility",
+      "group": "item_quantity",
+      "description": "Where this passes, the world provides twice over.",
+      "unit": "%",
+      "ilvl": 1,
+      "slots": [
+        "ring",
+        "necklace",
+        "bracelet",
+        "talisman",
+        "artifact"
+      ],
+      "weight": 6,
+      "min": 3,
+      "max": 6,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 3,
+          "max": 6
+        },
+        {
+          "ilvl": 5,
+          "min": 5,
+          "max": 10
+        },
+        {
+          "ilvl": 9,
+          "min": 8,
+          "max": 14
         }
       ]
     }

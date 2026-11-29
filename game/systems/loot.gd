@@ -64,20 +64,36 @@ func table(source: String, context: Dictionary = {}) -> Dictionary:
 	return db.loot_table(DEFAULT_TABLE)
 
 
+## The reward profile's diminishing returns (directive §12, Phase G):
+## a nominal bonus in percent points is worth
+##     effective = bonus / (1 + bonus / 100)
+## — +100 nominal pays +50, +300 pays +75, and no stack of gear can
+## ever pass +100 on either axis. Quantity and rarity are independent
+## systems: quantity scales only how many rolls happen, rarity only
+## the weights each roll draws from, and neither touches the other.
+static func effective_bonus(bonus: float) -> float:
+	if bonus <= 0.0:
+		return 0.0
+	return bonus / (1.0 + bonus / 100.0)
+
+
 ## Rolls a named source. `key` and `counter` are the same coordinates ItemGen
 ## takes: the same kill yields the same drops.
-func roll(source: String, ilvl: int, key: int = 0, counter: int = 0, context: Dictionary = {}) -> Dictionary:
+func roll(source: String, ilvl: int, key: int = 0, counter: int = 0, context: Dictionary = {}, profile: Dictionary = {}) -> Dictionary:
 	var entry := table(source, context)
 	if entry.is_empty():
 		return {"table": source, "resolved_table": source, "items": [], "stones": 0, "materials": []}
-	var rolled := roll_with(entry, ilvl, key, counter)
+	var rolled := roll_with(entry, ilvl, key, counter, profile)
 	rolled["table"] = source
 	rolled["resolved_table"] = String(entry.get("id", source))
 	return rolled
 
 
 ## Rolls an explicit table, for tests and for content outside the registry.
-func roll_with(entry: Dictionary, ilvl: int, key: int = 0, counter: int = 0) -> Dictionary:
+## `profile` carries the roller-owner's fortune stats in nominal percent
+## points ({"item_quantity": x, "item_rarity": y}); an empty profile is
+## the legacy roll, stream for stream.
+func roll_with(entry: Dictionary, ilvl: int, key: int = 0, counter: int = 0, profile: Dictionary = {}) -> Dictionary:
 	var out := {"table": String(entry.get("id", DEFAULT_TABLE)), "items": [], "stones": 0, "materials": []}
 	if entry.is_empty():
 		return out
@@ -87,13 +103,36 @@ func roll_with(entry: Dictionary, ilvl: int, key: int = 0, counter: int = 0) -> 
 	var generator := ItemGen.new(db, rng)
 	var bounds := rolls_of(entry)
 	var count := r.randi_range(bounds.x, bounds.y)
+	# Quantity: more rolls, never better ones. The fractional part of
+	# the scaled count is one extra draw for one extra roll. Drawn only
+	# when a bonus exists, so a zero profile keeps the legacy stream.
+	var eff_quantity := effective_bonus(float(profile.get("item_quantity", 0.0)))
+	if eff_quantity > 0.0:
+		var scaled := float(count) * (1.0 + eff_quantity / 100.0)
+		var whole := int(scaled)
+		if r.randf() < scaled - float(whole):
+			whole += 1
+		# MAX_ROLLS bounds one kill's drops whoever asks — a fortune
+		# stat fills a table toward its cap, never past it.
+		count = mini(whole, MAX_ROLLS)
+	# Rarity: heavier weights the higher the grade, on a working copy —
+	# the authored table is never mutated, and the count above is never
+	# revisited. min_rarity still clamps after the draw.
+	var rarity_entry: Dictionary = entry
+	var eff_rarity := effective_bonus(float(profile.get("item_rarity", 0.0)))
+	if eff_rarity > 0.0:
+		rarity_entry = entry.duplicate(true)
+		var weights: Array = (entry.get("rarity_weights", []) as Array).duplicate()
+		for wi in weights.size():
+			weights[wi] = float(weights[wi]) * (1.0 + (eff_rarity / 100.0) * float(wi))
+		rarity_entry["rarity_weights"] = weights
 	var minimum := int(entry.get("min_rarity", 0))
 	var bonus := int(entry.get("ilvl_bonus", 0))
 	for i in count:
 		var slot := pick_slot(entry, r)
 		if slot == "":
 			continue
-		var rarity := maxi(minimum, pick_rarity(entry, r))
+		var rarity := maxi(minimum, pick_rarity(rarity_entry, r))
 		var item := generator.generate(maxi(1, ilvl + bonus), key, counter + i, rarity, slot)
 		if item.is_empty():
 			continue

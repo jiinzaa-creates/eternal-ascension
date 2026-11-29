@@ -1019,6 +1019,23 @@
           "value": 2
         }
       ]
+    },
+    {
+      "id": "passive.fortunes_eye",
+      "name": "Fortune's Eye",
+      "category": "Spiritual",
+      "source": "Rare encounter",
+      "desc": "You notice the glint others miss. The world leaves more in your path, and better.",
+      "mods": [
+        {
+          "stat": "item_rarity",
+          "value": 10
+        },
+        {
+          "stat": "item_quantity",
+          "value": 5
+        }
+      ]
     }
   ]
 }

@@ -8102,7 +8102,7 @@ func _mark_spent(node: Interactable) -> void:
 ## again after a reload is impossible.
 func _loot(node: Interactable, ilvl: int, verb: String, table_id: String = "chest.common") -> void:
 	_mark_spent(node)
-	var result := Loot.new(DB, Rng).roll(table_id, maxi(1, ilvl), hash(node.id), ground_items.size())
+	var result := Loot.new(DB, Rng).roll(table_id, maxi(1, ilvl), hash(node.id), Game.next_loot_counter(table_id), {}, _reward_profile())
 	# The purse is part of the roll: a table that names stones pays them
 	# here as surely as the kill path does (the cave caches' purses were
 	# defined for years and never paid — this path never read them).
@@ -8571,7 +8571,7 @@ func _finish_inheritance(site: Dictionary, entry: Dictionary) -> void:
 	# mundane, rolled from the realm seed so the same altar gives the same thing.
 	var spoils := Loot.new(DB, Rng).roll(
 		"inheritance.altar", maxi(1, player.cultivation.realm + 2 + int(entry.get("rarity", 0))),
-		active_realm_seed + 91, ground_items.size())
+		active_realm_seed + 91, Game.next_loot_counter("inheritance.altar"))
 	var items: Array = spoils.get("items", [])
 	for item in items:
 		var piece: Dictionary = (item as Dictionary).duplicate()
@@ -8853,7 +8853,7 @@ func _on_beast_slain(at: Vector2, species_id: String, ilvl: int, rank: int = 1, 
 		return
 	var species := Beasts.profile(entry)
 	var bonus := int(Beasts.rank_of(rank).get("core_bonus", 0)) + (1 if bloodline else 0)
-	var core := Beasts.core_item(species, ilvl, ground_items.size(), bonus)
+	var core := Beasts.core_item(species, ilvl, Game.next_loot_counter("beast.core"), bonus)
 	core["source"] = "beast." + species_id
 	ground_items.append({"x": at.x - 18.0, "y": at.y + 10.0, "item": core})
 	Bus.item_dropped.emit(core, at)
@@ -8996,7 +8996,7 @@ func _on_boss_defeated(id: String, at: Vector2) -> void:
 		"kill.boss",
 		maxi(1, player.cultivation.realm + int(entry.get("ilvl_bonus", 0))),
 		Game.kills + 7000,
-		ground_items.size())
+		Game.next_loot_counter("kill.boss"), {}, _reward_profile())
 	var items: Array = spoils.get("items", [])
 	for item in items:
 		var piece: Dictionary = (item as Dictionary).duplicate()
@@ -9196,6 +9196,18 @@ func _found_item(item: Dictionary) -> Dictionary:
 	return item
 
 
+## The player's fortune as a loot reward profile (Itemization Phase G,
+## directive §12): nominal percent points off the character sheet.
+## Loot applies diminishing returns; call sites just report the sheet.
+func _reward_profile() -> Dictionary:
+	if player == null:
+		return {}
+	return {
+		"item_quantity": player.stats.pct("item_quantity"),
+		"item_rarity": player.stats.pct("item_rarity"),
+	}
+
+
 func _drop_loot(source: String, at: Vector2, ilvl: int, key: int, offset: float = 0.0) -> Dictionary:
 	# The ground the spoils fall on flavours them (Itemization Phase E):
 	# a kill in the Ancient Forest rolls its forest table, one in the
@@ -9205,7 +9217,7 @@ func _drop_loot(source: String, at: Vector2, ilvl: int, key: int, offset: float 
 	var context: Dictionary = {}
 	if realm_instance == null:
 		context["biome"] = String(DB.biome(Biome.for_chunk(chunks.world_to_chunk(at), Game.world_seed)).get("id", ""))
-	var result := Loot.new(DB, Rng).roll(source, maxi(1, ilvl), key, ground_items.size(), context)
+	var result := Loot.new(DB, Rng).roll(source, maxi(1, ilvl), key, Game.next_loot_counter(source), context, _reward_profile())
 	var resolved := String(result.get("resolved_table", source))
 	var items: Array = result.get("items", [])
 	for i in items.size():

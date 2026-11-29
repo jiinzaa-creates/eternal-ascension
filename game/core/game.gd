@@ -180,6 +180,7 @@ func new_run(seed_value: int = 0) -> void:
 	Rng.set_world_seed(world_seed)
 	kills = 0
 	species_kills = {}
+	loot_counters = {}
 	karma = 0
 	spirit_stones = 0
 	discovered.clear()
@@ -279,11 +280,29 @@ func record_species_kill(key: String) -> bool:
 	return count == 0
 
 
+## Per-source loot counters (Itemization Phase G, §21 hardening).
+## A roll's counter used to be ground_items.size(), so picking a
+## drop up reshuffled every future drop and the same (key, counter)
+## pair could recur for a different kill — identical streams,
+## duplicate items. These counters only ever climb, per source,
+## and persist with the run.
+var loot_counters: Dictionary = {}
+
+
+## The next counter for a loot source: returns the current value
+## and advances it. Two rolls of one source never share a counter.
+func next_loot_counter(source: String) -> int:
+	var count := int(loot_counters.get(source, 0))
+	loot_counters[source] = count + 1
+	return count
+
+
 func to_dict() -> Dictionary:
 	return {
 		"world_seed": world_seed,
 		"kills": kills,
 		"species_kills": species_kills.duplicate(true),
+		"loot_counters": loot_counters.duplicate(true),
 		"karma": karma,
 		"spirit_stones": spirit_stones,
 		"discovered": discovered.duplicate(),
@@ -353,6 +372,13 @@ func from_dict(data: Dictionary) -> void:
 			var count := int((species_value as Dictionary)[key])
 			if count > 0:
 				species_kills[String(key)] = count
+	loot_counters = {}
+	var counters_value: Variant = data.get("loot_counters", {})
+	if typeof(counters_value) == TYPE_DICTIONARY:
+		for key in (counters_value as Dictionary).keys():
+			var count := int((counters_value as Dictionary)[key])
+			if count > 0:
+				loot_counters[String(key)] = count
 	karma = int(data.get("karma", 0))
 	spirit_stones = int(data.get("spirit_stones", 0))
 	discovered = data.get("discovered", {}).duplicate()

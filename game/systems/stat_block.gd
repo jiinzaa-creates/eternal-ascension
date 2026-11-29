@@ -17,6 +17,10 @@ const PERCENT_STATS: Array[String] = [
 	"lightning_damage_pct",
 	# Secondary stats. Percent values are points, not fractions: +8 means 8%.
 	"evasion", "penetration", "cooldown_reduction", "crit_damage",
+	# Fortune stats (Itemization Phase G, directive §12): how much the
+	# world drops for this cultivator, and how good. They feed the loot
+	# reward profile; diminishing returns in Loot are their only cap.
+	"item_quantity", "item_rarity",
 ]
 const FLAT_STATS: Array[String] = [
 	"qi_regen_flat", "qi_max_flat", "armor", "weapon_damage", "lifesteal",
