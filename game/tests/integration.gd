@@ -3707,7 +3707,13 @@ func _run() -> void:
 	for entry in player.inventory:
 		if String((entry as Dictionary).get("base", "")) == "base.pill.qi_gathering":
 			m45_pills_after += int((entry as Dictionary).get("count", 1))
-	check(m45_pills_after == m45_pills_before + 1, "the cauldron produces a pill")
+	# The brew's stream is seeded by the global craft counter, so its
+	# furnace event drifts with everything crafted earlier in the run:
+	# a resonance legitimately doubles the brew. The recipe cannot
+	# fail (failure_chance 0), so the honest outcomes are one pill, or
+	# two on a resonance - never none, never a flood.
+	var m45_brewed := m45_pills_after - m45_pills_before
+	check(m45_brewed >= 1 and m45_brewed <= 2, "the cauldron produces a pill")
 	check(int(Crafting.material_counts(player.inventory).get("herb", 0)) == m45_herbs - 2, "brewing spends its herbs")
 	check(Game.spirit_stones == m45_stones - 30, "brewing charges its stones")
 	main.close_alchemy()
