@@ -47,6 +47,14 @@
       "quality_bonus": 0.0,
       "failure_reduction": 0.0,
       "desc": "Raw is a promise, not a product: the processor's craft is turning harvest and kill into what brewers actually need."
+    },
+    {
+      "id": "profession.artificer",
+      "name": "Artificer",
+      "station": "station.forge",
+      "quality_bonus": 0.08,
+      "failure_reduction": 0.06,
+      "desc": "An artifact is an argument that outlives its maker: bead, lantern and compass, each tuned until it answers."
     }
   ]
 }

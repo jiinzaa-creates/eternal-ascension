@@ -397,6 +397,48 @@
       "implicit": "+5 years lifespan"
     },
     {
+      "id": "base.talisman.ember_bead",
+      "name": "Ember Bead",
+      "slot": "talisman",
+      "ilvl": 2,
+      "weight": 12,
+      "value": 22,
+      "tags": [
+        "fire"
+      ],
+      "implicit": "+4% fire damage"
+    },
+    {
+      "id": "base.artifact.void_lantern",
+      "name": "Void Lantern",
+      "slot": "artifact",
+      "ilvl": 4,
+      "weight": 7,
+      "value": 44,
+      "tags": [
+        "void"
+      ],
+      "requires": {
+        "wis": 13
+      },
+      "implicit": "+6% spirit damage"
+    },
+    {
+      "id": "base.artifact.star_compass",
+      "name": "Star Compass",
+      "slot": "artifact",
+      "ilvl": 6,
+      "weight": 4,
+      "value": 62,
+      "tags": [
+        "star"
+      ],
+      "requires": {
+        "realm": 4
+      },
+      "implicit": "+5% cooldown reduction"
+    },
+    {
       "id": "base.manual.ancient_scroll",
       "name": "Ancient Scroll",
       "slot": "consumable",

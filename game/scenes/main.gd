@@ -1934,8 +1934,12 @@ func _forge_make(recipe: Dictionary) -> void:
 	# new stream or a failed recipe would fail forever.
 	var attempt := Game.crafts_made
 	Game.crafts_made += 1
-	var smith: Dictionary = DB.profession("profession.smith")
-	var rank := Professions.level_of(Game.professions, "profession.smith")
+	# The recipe's own profession sets the hand: a formation or
+	# artifice piece answers to its maker's rank in THAT craft,
+	# as the alchemy path already does - not to the smith's.
+	var profession_id := String(recipe.get("profession", "profession.smith"))
+	var smith: Dictionary = DB.profession(profession_id)
+	var rank := Professions.level_of(Game.professions, profession_id)
 	var quality := player.stats.crafting_quality_mult() + Professions.quality_bonus(smith, rank)
 	var result := crafting.craft(
 		recipe, ilvl, 50000 + attempt, 0, quality, Professions.failure_mult(smith, rank))
@@ -1952,7 +1956,6 @@ func _forge_make(recipe: Dictionary) -> void:
 	_report_quests("craft", "forge", 1)
 	var flourish := " (exceptional work)" if bool(result.get("quality", false)) else ""
 	Bus.toast.emit("Forged %s%s." % [String(item.get("name", "a piece")), flourish])
-	var profession_id := String(recipe.get("profession", "profession.smith"))
 	var practice := Professions.award(Game.professions, profession_id)
 	if bool(practice.get("leveled", false)):
 		Bus.toast.emit("%s rank: %s." % [String(DB.profession(profession_id).get("name", "Craft")),

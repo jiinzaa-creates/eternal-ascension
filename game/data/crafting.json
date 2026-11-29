@@ -207,6 +207,89 @@
       "realm": 3,
       "failure_chance": 0.1,
       "desc": "A seal that is a formation folded small enough to carry: what it stamps, stays."
+    },
+    {
+      "id": "recipe.artifice.ember_bead",
+      "name": "Ember Bead",
+      "station": "station.forge",
+      "profession": "profession.artificer",
+      "level": 0,
+      "output": {
+        "base": "base.talisman.ember_bead",
+        "rarity": 1
+      },
+      "materials": [
+        {
+          "material": "ore",
+          "count": 2
+        },
+        {
+          "material": "essence",
+          "count": 1
+        }
+      ],
+      "stones": 70,
+      "realm": 1,
+      "failure_chance": 0.05,
+      "desc": "A bead that holds a coal's patience: it has never gone out, and does not intend to."
+    },
+    {
+      "id": "recipe.artifice.void_lantern",
+      "name": "Void Lantern",
+      "station": "station.forge",
+      "profession": "profession.artificer",
+      "level": 1,
+      "output": {
+        "base": "base.artifact.void_lantern",
+        "rarity": 2
+      },
+      "materials": [
+        {
+          "material": "ore",
+          "count": 3
+        },
+        {
+          "material": "core",
+          "count": 1
+        },
+        {
+          "material": "marrow",
+          "count": 1
+        }
+      ],
+      "stones": 140,
+      "realm": 3,
+      "failure_chance": 0.08,
+      "desc": "A lantern lit with nothing, for seeing what the dark keeps for itself."
+    },
+    {
+      "id": "recipe.artifice.star_compass",
+      "name": "Star Compass",
+      "station": "station.forge",
+      "profession": "profession.artificer",
+      "level": 2,
+      "output": {
+        "base": "base.artifact.star_compass",
+        "rarity": 2
+      },
+      "materials": [
+        {
+          "material": "ore",
+          "count": 4
+        },
+        {
+          "material": "core",
+          "count": 2
+        },
+        {
+          "material": "essence",
+          "count": 2
+        }
+      ],
+      "stones": 220,
+      "realm": 4,
+      "failure_chance": 0.1,
+      "desc": "Its needle answers a star that rises only for the lost: point it, and the road remembers you."
     }
   ],
   "actions": [
