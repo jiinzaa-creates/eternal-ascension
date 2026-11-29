@@ -182,11 +182,7 @@ func _draw() -> void:
 	draw_inheritance_trial()
 	draw_captive_ledger(player)
 	draw_companion_screen(player)
-	draw_cultivation_screen(player)
-	draw_library_screen(player)
-	draw_journal_screen(player)
-	draw_passives_screen(player)
-	draw_realms_screen(player)
+	draw_record_screen(player)
 	draw_dialogue_panel(player)
 	draw_chronicle(player)
 	draw_factions(player)
@@ -1262,134 +1258,176 @@ func draw_dialogue_panel(player: Player) -> void:
 	_text(Vector2(x + 24.0, y + h - 18.0), "    ".join(labels), 11, ACCENT)
 
 
-func draw_realms_screen(player: Player) -> void:
-	if host == null or not bool(host.realms_open):
+## The Cultivator's Record (review phase 3): one window, five tabs. The
+## tab strip is drawn from the same numbers the keys use - 1 to 5 select,
+## the record key, E, or Esc closes. Each tab keeps its own rows and its
+## own hand on the page; only the chrome is shared.
+func draw_record_screen(player: Player) -> void:
+	if host == null or not bool(host.record_open):
 		return
 	var view := get_viewport_rect().size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
-	var rows: Array = host.realms_rows()
-	var w := minf(720.0, maxf(320.0, view.x - 32.0))
-	var h := minf(120.0 + rows.size() * 21.0, view.y - 32.0)
-	var x := view.x * 0.5 - w * 0.5
-	var y := minf(64.0, maxf(16.0, view.y - h - 16.0))
-	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), Color("#d8c878", 0.4))
-	_text(Vector2(x + 24.0, y + 34.0), "THE TWELVE REALMS", 22, Color("#ecdfa8"))
-	_text(Vector2(x + 24.0, y + 56.0), "The ladder entire - every gate, its years, and what it opens.", 11, MUTED)
-	var ly := y + 88.0
-	for value in rows:
-		var row: Dictionary = value
-		var here := String(row.get("detail", "")).contains("YOU STAND HERE")
-		_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, 210.0), 11, Color("#f0e2b0") if here else Color("#d8d2bc"))
-		_text(Vector2(x + 244.0, ly), _fit(String(row.get("detail", "")), 11, w - 268.0), 11, Color("#c8e0a8") if here else MUTED)
-		ly += 21.0
-
-
-func draw_passives_screen(player: Player) -> void:
-	if host == null or not bool(host.passives_open):
-		return
-	var view := get_viewport_rect().size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
-	var rows: Array = host.passives_rows()
-	var total := Passives.all().size()
-	var shown: Array = rows.slice(0, 26)
+	var tab: int = clampi(int(host.record_tab), 0, 4)
+	var rows: Array = host.record_rows()
+	var frames: Array = [Color("#8fd8c0", 0.4), Color("#d8c878", 0.4), Color("#d8b878", 0.4), Color("#a8c898", 0.4), Color("#c898d8", 0.4)]
+	var inks: Array = [Color("#b8e8d8"), Color("#ecdfa8"), Color("#ecd9a8"), Color("#cfe8b8"), Color("#e0c8f0")]
+	var subtitle := ""
+	match tab:
+		0:
+			subtitle = "The road as it stands - nothing here is spent or risked by reading."
+		1:
+			subtitle = "The ladder entire - every gate, its years, and what it opens."
+		2:
+			subtitle = "%d arts known - B arranges them on the bar." % rows.size()
+		3:
+			subtitle = "Everything undertaken, and everything finished."
+		_:
+			var total := Passives.all().size()
+			subtitle = "%d of %d held - %d still unfound." % [rows.size(), total, maxi(0, total - rows.size())]
+	var shown: Array = rows
+	if tab == 2 or tab == 4:
+		shown = rows.slice(0, 26)
+	elif tab == 3:
+		shown = rows.slice(0, 28)
 	var w := minf(760.0, maxf(320.0, view.x - 32.0))
-	var h := minf(120.0 + shown.size() * 19.0 + (20.0 if rows.size() > shown.size() else 0.0), view.y - 32.0)
-	var x := view.x * 0.5 - w * 0.5
-	var y := minf(64.0, maxf(16.0, view.y - h - 16.0))
-	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), Color("#c898d8", 0.4))
-	_text(Vector2(x + 24.0, y + 34.0), "PASSIVE COLLECTION", 22, Color("#e0c8f0"))
-	_text(Vector2(x + 24.0, y + 56.0), "%d of %d held - %d still unfound." % [rows.size(), total, maxi(0, total - rows.size())], 11, MUTED)
-	var ly := y + 86.0
-	if rows.is_empty():
-		_text(Vector2(x + 24.0, ly), "None yet. Roots, methods, manuals, and training all grant them.", 11, MUTED)
-	for value in shown:
-		var row: Dictionary = value
-		_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, 200.0), 11, Color("#e8dcf0"))
-		_text(Vector2(x + 234.0, ly), _fit(String(row.get("detail", "")), 10, w - 258.0), 10, MUTED)
-		ly += 19.0
-	if rows.size() > shown.size():
-		_text(Vector2(x + 24.0, ly + 4.0), "... and %d more held." % (rows.size() - shown.size()), 11, MUTED)
-
-
-func draw_journal_screen(player: Player) -> void:
-	if host == null or not bool(host.journal_open):
-		return
-	var view := get_viewport_rect().size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
-	var rows: Array = host.journal_rows()
-	var shown: Array = rows.slice(0, 28)
-	var w := minf(760.0, maxf(320.0, view.x - 32.0))
-	var needed := 110.0
-	for value in shown:
-		var rk := String((value as Dictionary).get("kind", "quest"))
-		needed += 23.0 if rk == "header" else (34.0 if rk == "quest" else 19.0)
+	var needed := 150.0
+	if tab == 3:
+		for value in shown:
+			var rk := String((value as Dictionary).get("kind", "quest"))
+			needed += 23.0 if rk == "header" else (34.0 if rk == "quest" else 19.0)
+	elif tab == 0 or tab == 1:
+		needed += shown.size() * 21.0
+	else:
+		needed += shown.size() * 19.0 + (20.0 if rows.size() > shown.size() else 0.0)
 	var h := minf(needed, view.y - 32.0)
 	var x := view.x * 0.5 - w * 0.5
 	var y := minf(64.0, maxf(16.0, view.y - h - 16.0))
-	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), Color("#a8c898", 0.4))
-	_text(Vector2(x + 24.0, y + 34.0), "QUEST JOURNAL", 22, Color("#cfe8b8"))
-	_text(Vector2(x + 24.0, y + 56.0), "Everything undertaken, and everything finished.", 11, MUTED)
-	var ly := y + 84.0
-	for value in shown:
-		var row: Dictionary = value
-		var kind := String(row.get("kind", "quest"))
-		if kind == "header":
-			ly += 4.0
-			_text(Vector2(x + 24.0, ly), String(row.get("label", "")), 11, ACCENT)
-		elif kind == "done":
-			_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, w - 48.0), 11, Color("#8a9a80"))
+	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), frames[tab])
+	_text(Vector2(x + 24.0, y + 34.0), "THE CULTIVATOR'S RECORD", 22, inks[tab])
+	_text(Vector2(x + 24.0, y + 56.0), subtitle, 11, MUTED)
+	var tab_names: Array = ["1 CULTIVATION", "2 REALMS", "3 ARTS", "4 JOURNAL", "5 PASSIVES"]
+	var tx := x + 24.0
+	var font := ThemeDB.fallback_font
+	for i in tab_names.size():
+		var label := String(tab_names[i])
+		var tw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		_text(Vector2(tx, y + 80.0), label, 11, inks[i] if i == tab else MUTED)
+		if i == tab:
+			draw_rect(Rect2(tx, y + 86.0, tw, 2.0), inks[i])
+		tx += tw + 18.0
+	var mouse := get_global_mouse_position()
+	var tip: Array = []
+	var ly := y + 114.0
+	match tab:
+		0:
+			for value in rows:
+				var row: Dictionary = value
+				_text(Vector2(x + 24.0, ly), String(row.get("label", "")).to_upper(), 10, ACCENT)
+				_text(Vector2(x + 150.0, ly), _fit(String(row.get("detail", "")), 11, w - 174.0), 11, INK)
+				if tip.is_empty() and Rect2(x + 16.0, ly - 15.0, w - 32.0, 21.0).has_point(mouse) \
+						and _fit(String(row.get("detail", "")), 11, w - 174.0) != String(row.get("detail", "")):
+					tip = tooltip_lines(String(row.get("label", "")), String(row.get("detail", "")))
+				ly += 21.0
+		1:
+			for value in rows:
+				var row: Dictionary = value
+				var here := String(row.get("detail", "")).contains("YOU STAND HERE")
+				_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, 210.0), 11, Color("#f0e2b0") if here else Color("#d8d2bc"))
+				_text(Vector2(x + 244.0, ly), _fit(String(row.get("detail", "")), 11, w - 268.0), 11, Color("#c8e0a8") if here else MUTED)
+				if tip.is_empty() and Rect2(x + 16.0, ly - 15.0, w - 32.0, 21.0).has_point(mouse) \
+						and (_fit(String(row.get("label", "")), 11, 210.0) != String(row.get("label", "")) \
+						or _fit(String(row.get("detail", "")), 11, w - 268.0) != String(row.get("detail", ""))):
+					tip = tooltip_lines(String(row.get("label", "")), String(row.get("detail", "")))
+				ly += 21.0
+		2:
+			if rows.is_empty():
+				_text(Vector2(x + 24.0, ly), "No arts yet. Sects, teachers, manuals, and watching masters all teach.", 11, MUTED)
+			for value in shown:
+				var row: Dictionary = value
+				_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, 190.0), 11, Color("#e8dcc0"))
+				_text(Vector2(x + 224.0, ly), _fit(String(row.get("detail", "")), 11, w - 248.0), 11, MUTED)
+				if tip.is_empty() and Rect2(x + 16.0, ly - 14.0, w - 32.0, 19.0).has_point(mouse) \
+						and (_fit(String(row.get("label", "")), 11, 190.0) != String(row.get("label", "")) \
+						or _fit(String(row.get("detail", "")), 11, w - 248.0) != String(row.get("detail", ""))):
+					tip = tooltip_lines(String(row.get("label", "")), String(row.get("detail", "")))
+				ly += 19.0
+			if rows.size() > shown.size():
+				_text(Vector2(x + 24.0, ly + 4.0), "... and %d more arts." % (rows.size() - shown.size()), 11, MUTED)
+		3:
+			for value in shown:
+				var row: Dictionary = value
+				var kind := String(row.get("kind", "quest"))
+				var row_h := 23.0 if kind == "header" else (34.0 if kind == "quest" else 19.0)
+				if tip.is_empty() and Rect2(x + 16.0, ly - 11.0, w - 32.0, row_h).has_point(mouse) \
+						and (_fit(String(row.get("label", "")), 11, w - 48.0) != String(row.get("label", "")) \
+						or (String(row.get("detail", "")) != "" and _fit(String(row.get("detail", "")), 10, w - 64.0) != String(row.get("detail", "")))):
+					tip = tooltip_lines(String(row.get("label", "")), String(row.get("detail", "")))
+				if kind == "header":
+					ly += 4.0
+					_text(Vector2(x + 24.0, ly), String(row.get("label", "")), 11, ACCENT)
+				elif kind == "done":
+					_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, w - 48.0), 11, Color("#8a9a80"))
+				else:
+					_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, w - 48.0), 11, Color("#e8e4d0"))
+					ly += 15.0
+					_text(Vector2(x + 40.0, ly), _fit(String(row.get("detail", "")), 10, w - 64.0), 10, MUTED)
+				ly += 19.0
+		_:
+			if rows.is_empty():
+				_text(Vector2(x + 24.0, ly), "None yet. Roots, methods, manuals, and training all grant them.", 11, MUTED)
+			for value in shown:
+				var row: Dictionary = value
+				_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, 200.0), 11, Color("#e8dcf0"))
+				_text(Vector2(x + 234.0, ly), _fit(String(row.get("detail", "")), 10, w - 258.0), 10, MUTED)
+				if tip.is_empty() and Rect2(x + 16.0, ly - 14.0, w - 32.0, 19.0).has_point(mouse) \
+						and (_fit(String(row.get("label", "")), 11, 200.0) != String(row.get("label", "")) \
+						or _fit(String(row.get("detail", "")), 10, w - 258.0) != String(row.get("detail", ""))):
+					tip = tooltip_lines(String(row.get("label", "")), String(row.get("detail", "")))
+				ly += 19.0
+			if rows.size() > shown.size():
+				_text(Vector2(x + 24.0, ly + 4.0), "... and %d more held." % (rows.size() - shown.size()), 11, MUTED)
+	if not tip.is_empty():
+		draw_tooltip(tip, mouse + Vector2(14.0, 12.0))
+
+
+## A hover card (M71 tooltips): the full text of a row the page had to
+## truncate, wrapped and kept inside the view. First line is the label.
+func draw_tooltip(lines: Array, anchor: Vector2) -> void:
+	if lines.is_empty():
+		return
+	var font := ThemeDB.fallback_font
+	var w := 0.0
+	for value in lines:
+		w = maxf(w, font.get_string_size(String(value), HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x)
+	w += 20.0
+	var h := 12.0 + lines.size() * 15.0
+	var view := get_viewport_rect().size
+	var pos := Vector2(maxf(8.0, minf(anchor.x, view.x - w - 8.0)), maxf(8.0, minf(anchor.y, view.y - h - 8.0)))
+	UiFrame.page(self, Rect2(pos, Vector2(w, h)), Color("#0c1012", 0.97), Color("#c8b070", 0.55))
+	var ly := pos.y + 20.0
+	for i in lines.size():
+		_text(Vector2(pos.x + 10.0, ly), String(lines[i]), 11, ACCENT if i == 0 else INK)
+		ly += 15.0
+
+
+## Label first, then the detail wrapped at `width` characters; a word
+## longer than the width stays whole on its own line.
+static func tooltip_lines(label: String, detail: String, width: int = 58) -> Array:
+	var out: Array = []
+	if label != "":
+		out.append(label)
+	var line := ""
+	for word in detail.split(" "):
+		if word == "":
+			continue
+		if line != "" and line.length() + 1 + word.length() > width:
+			out.append(line)
+			line = word
 		else:
-			_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, w - 48.0), 11, Color("#e8e4d0"))
-			ly += 15.0
-			_text(Vector2(x + 40.0, ly), _fit(String(row.get("detail", "")), 10, w - 64.0), 10, MUTED)
-		ly += 19.0
-
-
-func draw_library_screen(player: Player) -> void:
-	if host == null or not bool(host.library_open):
-		return
-	var view := get_viewport_rect().size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
-	var rows: Array = host.library_rows()
-	var shown: Array = rows.slice(0, 26)
-	var w := minf(760.0, maxf(320.0, view.x - 32.0))
-	var h := minf(120.0 + shown.size() * 19.0 + (20.0 if rows.size() > shown.size() else 0.0), view.y - 32.0)
-	var x := view.x * 0.5 - w * 0.5
-	var y := minf(64.0, maxf(16.0, view.y - h - 16.0))
-	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), Color("#d8b878", 0.4))
-	_text(Vector2(x + 24.0, y + 34.0), "TECHNIQUE LIBRARY", 22, Color("#ecd9a8"))
-	_text(Vector2(x + 24.0, y + 56.0), "%d arts known - B arranges them on the bar." % rows.size(), 11, MUTED)
-	var ly := y + 86.0
-	if rows.is_empty():
-		_text(Vector2(x + 24.0, ly), "No arts yet. Sects, teachers, manuals, and watching masters all teach.", 11, MUTED)
-	for value in shown:
-		var row: Dictionary = value
-		_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, 190.0), 11, Color("#e8dcc0"))
-		_text(Vector2(x + 224.0, ly), _fit(String(row.get("detail", "")), 11, w - 248.0), 11, MUTED)
-		ly += 19.0
-	if rows.size() > shown.size():
-		_text(Vector2(x + 24.0, ly + 4.0), "... and %d more arts." % (rows.size() - shown.size()), 11, MUTED)
-
-
-func draw_cultivation_screen(player: Player) -> void:
-	if host == null or not bool(host.cultivation_open):
-		return
-	var view := get_viewport_rect().size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
-	var rows: Array = host.cultivation_rows()
-	var w := minf(680.0, maxf(320.0, view.x - 32.0))
-	var h := minf(120.0 + rows.size() * 21.0, view.y - 32.0)
-	var x := view.x * 0.5 - w * 0.5
-	var y := minf(72.0, maxf(16.0, view.y - h - 16.0))
-	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), Color("#8fd8c0", 0.4))
-	_text(Vector2(x + 24.0, y + 34.0), "CULTIVATION", 22, Color("#b8e8d8"))
-	_text(Vector2(x + 24.0, y + 56.0), "The road as it stands - nothing here is spent or risked by reading.", 11, MUTED)
-	var ly := y + 88.0
-	for value in rows:
-		var row: Dictionary = value
-		_text(Vector2(x + 24.0, ly), String(row.get("label", "")).to_upper(), 10, ACCENT)
-		_text(Vector2(x + 150.0, ly), _fit(String(row.get("detail", "")), 11, w - 174.0), 11, INK)
-		ly += 21.0
+			line = word if line == "" else line + " " + word
+	if line != "":
+		out.append(line)
+	return out
 
 
 func draw_endgame(_player: Player) -> void:
