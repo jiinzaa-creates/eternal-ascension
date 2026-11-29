@@ -1757,6 +1757,10 @@ func _realm_tests() -> void:
 	var lived_b := NpcProgress.state_for("inner_disciple", "npc.decision.a", 300, 777)
 	check(str(lived_a) == str(lived_b), "decisions keep the record deterministic")
 	check(int(lived_a.get("realm", 1)) >= NpcProgress.base_realm("inner_disciple"), "three hundred decided days still climb")
+	check(NpcProgress.dao_id(lived_a) == String(Daos.METHOD_ROADS.get(String(lived_a.get("method_id", "")), "")), "a record's road is its method's own")
+	check(float(lived_a.get("dao_points", 0.0)) > 0.0, "three hundred days of cultivation deepen the road")
+	check(NpcProgress.dao_stage({"method_id": "method.sword", "dao_points": 200.0}) == 2, "two hundred points walk the second stage")
+	check(NpcProgress.dao_id({"method_id": "", "dao_points": 500.0}) == "" and NpcProgress.dao_stage({"method_id": "", "dao_points": 500.0}) == 0, "no method, no road, however deep the points")
 	var heart: Dictionary = {}
 	check(Romance.prompt_action(heart, "npc.heart.a", 49, 10) == "", "courtship needs a warmer bond than +49")
 	check(Romance.prompt_action(heart, "npc.heart.a", 50, 10) == "court", "at +50 the heart can be asked")

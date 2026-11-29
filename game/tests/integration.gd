@@ -373,7 +373,7 @@ func _run() -> void:
 	Input.action_release("sprint")
 	Input.action_release("move_right")
 	player.velocity = Vector2.ZERO
-	await frames(3)
+	await until(func() -> bool: return player.animator.state == "idle", 600)
 	check(player.animator.state == "idle", "stopping returns the player to idle")
 	player.global_position = main.settlement.position_for("plaza")
 
@@ -388,14 +388,29 @@ func _run() -> void:
 	var hp_before := dummy.hp
 	check(dummy.animator != null, "enemies own an animator")
 	player.try_attack()
+	# The attack machine ticks on physics frames, so the
+	# wind-up is sampled on its own clock: an idle-frame
+	# check can arrive after a batched catch-up has already
+	# carried the swing past startup (CI failed this twice
+	# against local passes).
+	var saw_windup := false
+	for i in 90:
+		await get_tree().physics_frame
+		if player._attack_state == "startup":
+			saw_windup = player._attack_swing() <= 0.0
+			break
+		if player._attack_state == "idle":
+			break
 	await until(func() -> bool: return player.animator.state == "attack")
 	check(player.animator.state == "attack", "attacking switches to the attack clip")
-	check(player._attack_swing() <= 0.0, "the wind-up pose is drawn back before the strike")
+	check(saw_windup, "the wind-up pose is drawn back before the strike")
 	var aim: Vector2 = player._facing.normalized()
 	dummy.global_position = player.global_position + aim * 36.0
-	await frames(30)
+	await until(func() -> bool: return not is_instance_valid(dummy) or dummy.hp < hp_before, 600)
 	check(is_instance_valid(dummy) and dummy.hp < hp_before, "an attack damages an enemy through the frame machine")
+	await until(func() -> bool: return player._attack_state == "idle", 600)
 	check(player._attack_state == "idle", "the attack state machine returns to idle")
+	await until(func() -> bool: return player.animator.state == "idle", 600)
 	check(player.animator.state == "idle", "the player returns to an idle clip after the attack")
 
 	# --- questline -----------------------------------------------------------
@@ -848,6 +863,34 @@ func _run() -> void:
 	Game.spirit_stones = cq_stones
 	Game.sect_contribution = cq_contribution
 	main.quests.from_dict(cq_log)
+
+	# NPC Dao (M53): a far-day record walks its method's road,
+	# the sheet carries it, and the road's mods reach a
+	# companion's party stats.
+	var dao_npc: Npc = null
+	for candidate in main.npcs:
+		if candidate.archetype_id != "" and NpcProgress.dao_id(candidate.progress) != "":
+			dao_npc = candidate as Npc
+			break
+	check(dao_npc != null, "a road-walker stands among the town's people")
+	if dao_npc != null:
+		var dao_state := NpcProgress.state_for(dao_npc.archetype_id, dao_npc.npc_id, 900, Game.world_seed)
+		check(float(dao_state.get("dao_points", 0.0)) > 60.0, "nine hundred days glimpse the road")
+		var dao_sheet := NpcDb.sheet(NpcProgress.archetype(dao_npc.archetype_id), dao_npc.npc_id, int(dao_state.get("realm", 1)), dao_state)
+		check(String(dao_sheet.get("dao_id", "")) == NpcProgress.dao_id(dao_state), "the sheet carries the road")
+		var dao_prev_id := dao_npc.dao_id
+		var dao_prev_points := dao_npc.dao_points
+		dao_npc.dao_id = NpcProgress.dao_id(dao_state)
+		dao_npc.dao_points = 500.0
+		dao_npc.build_party_stats()
+		var dao_walked: Dictionary = dao_npc.party_stats.add_pct.duplicate()
+		dao_npc.dao_points = 0.0
+		dao_npc.build_party_stats()
+		var dao_unwalked: Dictionary = dao_npc.party_stats.add_pct.duplicate()
+		check(dao_walked != dao_unwalked, "the road's mods reach the party pipeline")
+		dao_npc.dao_id = dao_prev_id
+		dao_npc.dao_points = dao_prev_points
+		dao_npc.build_party_stats()
 
 	var herbs := 0
 	for node in main.interactables:
@@ -1834,11 +1877,19 @@ func _run() -> void:
 	player.cultivation.sublevel = 10
 	player.cultivation.method_id = "method.sword"
 	player.rebuild_stats()
+	# The estimate clamps at 0.97, and at the suite's natural
+	# state the calm reading already sits on the ceiling -
+	# the intent delta had nowhere to show. A heavier
+	# tribulation (a killer's ledger) pulls both readings
+	# into the open range where the delta lives.
+	var sword_kills := Game.kills
+	Game.kills = 500
 	player._combat_timer = 0.0
 	var sword_calm: float = player.breakthrough_chance_estimate()
 	player._combat_timer = 6.0
 	var sword_hot: float = player.breakthrough_chance_estimate()
 	check(sword_hot > sword_calm, "sword intent changes the tribulation chance")
+	Game.kills = sword_kills
 	player.cultivation.method_id = "method.traditional"
 	player._combat_timer = 0.0
 
@@ -2781,7 +2832,7 @@ func _run() -> void:
 	ai_archer._cooldown = 0.0
 	ai_archer.memory = 5.0
 	ai_archer._last_seen = player.global_position
-	await frames(3)
+	await until(func() -> bool: return ai_archer.state == "windup", 600)
 	check(ai_archer.state == "windup", "an archer winds up a bolt at range")
 	player.hp = player.hp_max
 	player._iframes = 0.0
