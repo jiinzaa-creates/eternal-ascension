@@ -169,6 +169,7 @@ static func normalize_item(value: Variant) -> Dictionary:
 	out["value"] = maxi(0, int(data.get("value", 0)))
 	out["unique"] = bool(data.get("unique", false))
 	out["named"] = bool(data.get("named", false))
+	out["unidentified"] = bool(data.get("unidentified", false))
 	out["lore"] = String(data.get("lore", ""))
 	out["set"] = String(data.get("set", ""))
 	out["teaches_passive"] = String(data.get("teaches_passive", ""))
@@ -357,11 +358,36 @@ static func material_key(item: Dictionary) -> String:
 	return ""
 
 
+# --- appraisal (Directive 12.2: Identify) --------------------------------------
+
+## Found gear of any real make arrives unread: the record keeps its true
+## name and mods, but displays mask them and the stat pipeline lets the
+## mods sleep until an appraisal wakes them.
+static func is_unidentified(item: Dictionary) -> bool:
+	return bool(item.get("unidentified", false))
+
+
+## What an appraisal costs: deeper work and rarer makes take a keener eye.
+static func identify_cost(item: Dictionary) -> int:
+	return 8 + maxi(1, int(item.get("ilvl", 1))) * 2 + maxi(0, int(item.get("rarity", 0))) * 12
+
+
+## The same piece, read: one flag flips, nothing is re-rolled.
+static func identified(item: Dictionary) -> Dictionary:
+	var out := normalize_item(item)
+	out["unidentified"] = false
+	return out
+
+
 ## "Spirit Herb x3" for a stack, the plain name for a single item, and a diamond
-## for an authored relic so it reads as unique in every list.
+## for an authored relic so it reads as unique in every list. An unread piece
+## shows only what its shape gives away: "Unidentified Iron Jian".
 static func label(item: Dictionary) -> String:
 	var name := String(item.get("name", "?"))
-	if bool(item.get("unique", false)):
+	if is_unidentified(item):
+		var base_name := String(item.get("base_name", ""))
+		name = "Unidentified " + (base_name if base_name != "" else name)
+	elif bool(item.get("unique", false)):
 		name = "◆ " + name
 	var count := int(item.get("count", 1))
 	return name if count <= 1 else "%s x%d" % [name, count]

@@ -1735,6 +1735,9 @@ func forge_act() -> void:
 	var chosen := forge_selected()
 	if chosen.is_empty():
 		return
+	if FORGE_MODES[forge_mode] != "forge" and Items.is_unidentified(chosen):
+		Bus.toast.emit("The forge will not work an unread piece. Appraise %s first." % Items.label(chosen))
+		return
 	match FORGE_MODES[forge_mode]:
 		"forge":
 			_forge_make(chosen)
@@ -2315,6 +2318,24 @@ func _consume_inventory_item(item_id: String) -> void:
 		return
 
 
+## Reads a found piece in the satchel (Directive 12.2, Identify): the
+## stones buy a keen eye, and the piece's true name and mods wake in
+## place. Nothing is re-rolled; a short purse is told the price.
+func _appraise(item: Dictionary) -> void:
+	var cost := Items.identify_cost(item)
+	if Game.spirit_stones < cost:
+		Bus.toast.emit("Appraisal costs %d spirit stones. You have %d." % [cost, Game.spirit_stones])
+		return
+	Game.spirit_stones -= cost
+	var revealed := Items.identified(item)
+	for i in player.inventory.size():
+		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
+			player.inventory[i] = revealed
+			break
+	Bus.toast.emit("Appraised — %s." % String(revealed.get("name", "a found piece")))
+	Bus.player_stats_changed.emit()
+
+
 func use_selected_item() -> void:
 	if player == null or alchemy == null:
 		return
@@ -2322,6 +2343,9 @@ func use_selected_item() -> void:
 	if gear_index < 0 or gear_index >= rows.size():
 		return
 	var item: Dictionary = rows[gear_index]
+	if Items.is_unidentified(item):
+		_appraise(item)
+		return
 	if String(item.get("slot", "")) != "consumable":
 		Bus.toast.emit("%s is not a pill." % String(item.get("name", "item")))
 		return
@@ -7431,14 +7455,14 @@ func _loot(node: Interactable, ilvl: int, verb: String, table_id: String = "ches
 		return
 	var names: Array[String] = []
 	for i in items.size():
-		var item: Dictionary = items[i]
+		var item: Dictionary = _found_item(items[i])
 		ground_items.append({
 			"x": node.global_position.x + float(i) * 10.0,
 			"y": node.global_position.y + 30.0,
 			"item": item,
 		})
 		Bus.item_dropped.emit(item, node.global_position)
-		names.append(String(item.get("name", "?")))
+		names.append(Items.label(item))
 	Bus.toast.emit("The %s holds %s." % [verb, ", ".join(names)])
 
 
@@ -8121,7 +8145,7 @@ func _try_pickup() -> void:
 	var picked: Dictionary = ground_items[best_index]
 	ground_items.remove_at(best_index)
 	player.pick_up(picked["item"])
-	Bus.toast.emit("Picked up %s." % String(picked["item"].get("name", "item")))
+	Bus.toast.emit("Picked up %s." % Items.label(picked["item"]))
 
 
 func _on_weather_changed(weather: Dictionary) -> void:
@@ -8260,11 +8284,24 @@ func _after_kill(ilvl: int) -> void:
 
 ## Rolls one table and lays its pieces on the ground. The counter advances by
 ## what is laid down, so two kills in one frame cannot share an item id.
+## Found gear of any real make arrives unread (Directive 12.2, Identify):
+## loot-table equipment of rarity 1 or better, unless it is an authored
+## piece — those carry their names openly. Bought, forged, brewed and
+## issued gear never passes through here and is known on sight.
+func _found_item(item: Dictionary) -> Dictionary:
+	if Items.is_equipment(String(item.get("slot", ""))) and int(item.get("rarity", 0)) >= 1 \
+			and not bool(item.get("unique", false)) and not bool(item.get("named", false)):
+		var marked := item.duplicate()
+		marked["unidentified"] = true
+		return Items.normalize_item(marked)
+	return item
+
+
 func _drop_loot(source: String, at: Vector2, ilvl: int, key: int, offset: float = 0.0) -> Dictionary:
 	var result := Loot.new(DB, Rng).roll(source, maxi(1, ilvl), key, ground_items.size())
 	var items: Array = result.get("items", [])
 	for i in items.size():
-		var item: Dictionary = items[i]
+		var item: Dictionary = _found_item(items[i])
 		ground_items.append({
 			"x": at.x + offset + float(i) * 9.0,
 			"y": at.y + 10.0,

@@ -1871,8 +1871,10 @@ func draw_gear(player: Player) -> void:
 		return
 	var chosen: Dictionary = rows[selected]
 	var worn_slot: Dictionary = player.equipment.get(String(chosen.get("slot", "")), {})
-	var against := "no piece worn there" if worn_slot.is_empty() else "against %s" % String(worn_slot.get("name", "?"))
-	_text(Vector2(cx, cy), _fit("%s  (ilvl %d)  — %s" % [String(chosen.get("name", "?")), int(chosen.get("ilvl", 1)), against], 13, 358.0), 13, _item_color(chosen))
+	var against := "no piece worn there" if worn_slot.is_empty() else "against %s" % (
+		Items.label(worn_slot) if Items.is_unidentified(worn_slot) else String(worn_slot.get("name", "?")))
+	var shown_name := Items.label(chosen) if Items.is_unidentified(chosen) else String(chosen.get("name", "?"))
+	_text(Vector2(cx, cy), _fit("%s  (ilvl %d)  — %s" % [shown_name, int(chosen.get("ilvl", 1)), against], 13, 358.0), 13, _item_color(chosen))
 	cy += 22.0
 	_text(Vector2(cx, cy), "%s · value %d · sells for %d" % [Inventory.slot_label(chosen), int(chosen.get("value", 0)), Economy.sell_value(chosen)], 11, MUTED)
 	cy += 18.0
@@ -1898,6 +1900,11 @@ func draw_gear(player: Player) -> void:
 
 	if not Items.is_equipment(String(chosen.get("slot", ""))):
 		_text(Vector2(cx, cy), "Not wearable. Keep it, sell it, or store it.", 11, MUTED)
+		return
+	if Items.is_unidentified(chosen):
+		_text(Vector2(cx, cy), "Its make is unread. Its gifts sleep.", 12, MUTED)
+		cy += 19.0
+		_text(Vector2(cx, cy), "U appraises it for %d spirit stones." % Items.identify_cost(chosen), 12, ACCENT)
 		return
 	var info: Dictionary = host.gear_compare(chosen)
 	var check: Dictionary = info.get("check", {})

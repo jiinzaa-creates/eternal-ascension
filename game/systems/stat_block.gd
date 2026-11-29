@@ -81,7 +81,9 @@ func rebuild(equipment: Dictionary, passive_ids: Array, realm_number: int, realm
 			continue
 		flat_stats["weapon_damage"] = flat("weapon_damage") + float(item.get("base_damage", 0.0))
 		flat_stats["armor"] = flat("armor") + float(item.get("armor", 0.0))
-		apply_mods(item.get("mods", []), String(item.get("name", "item")))
+		# An unread piece fights as its base: its mods sleep until appraised.
+		if not bool(item.get("unidentified", false)):
+			apply_mods(item.get("mods", []), String(item.get("name", "item")))
 
 	if physique_id != "":
 		var physique: Dictionary = DB.physique(physique_id)
