@@ -4035,6 +4035,17 @@ func _run() -> void:
 	check(not main.sects_open, "the sect codex closes")
 	check(player.is_physics_processing(), "closing the codex resumes play")
 
+	# The seven sect screens are one window: a tab switch moves the single
+	# open state without dropping the freeze, and the flags follow the tab.
+	main.toggle_sects()
+	main._switch_sect_tab(main.SECT_TAB_COUNCIL)
+	check(main.sect_open and main.council_open and not main.sects_open,
+		"a tab switch moves the sect window, flags and all")
+	check(not player.is_physics_processing(), "a tab switch keeps play frozen")
+	main.toggle_council()
+	check(not main.sect_open and player.is_physics_processing(),
+		"closing the window from a switched tab resumes play")
+
 	# --- hierarchy: a place in the hall ---------------------------------------
 	check(Hierarchy.ladder().size() == 7 and Hierarchy.offices().size() == 2,
 		"the ladder and its offices are loaded")

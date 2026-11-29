@@ -186,13 +186,7 @@ func _draw() -> void:
 	draw_dialogue_panel(player)
 	draw_chronicle(player)
 	draw_factions(player)
-	draw_sects(player)
-	draw_hierarchy(player)
-	draw_sect_ledger(player)
-	draw_council(player)
-	draw_player_sect(player)
-	draw_sect_seat(player)
-	draw_storylines(player)
+	draw_sect_window(player)
 	draw_narrative(player)
 	draw_endgame(player)
 	draw_character(player)
@@ -706,6 +700,51 @@ func draw_factions(player: Player) -> void:
 		11, Color("#7b8b94"))
 
 
+## The Sect window: one tabbed frame for the family's seven screens. The
+## bodies still draw their own pages exactly as they did standalone; the
+## window adds only the strip that names the tabs and marks the open one,
+## laid in the dim margin above every page the family draws.
+const SECT_TAB_LABELS := ["CODEX", "HIERARCHY", "LEDGER", "SEAT", "COUNCIL", "HALL", "STORIES"]
+
+
+func draw_sect_window(player: Player) -> void:
+	if not bool(host.sect_open):
+		return
+	match int(host.sect_tab):
+		0:
+			draw_sects(player)
+		1:
+			draw_hierarchy(player)
+		2:
+			draw_sect_ledger(player)
+		3:
+			draw_sect_seat(player)
+		4:
+			draw_council(player)
+		5:
+			draw_player_sect(player)
+		6:
+			draw_storylines(player)
+	var view := get_viewport_rect().size
+	var font := ThemeDB.fallback_font
+	var labels: Array = []
+	for i in SECT_TAB_LABELS.size():
+		labels.append("%d %s" % [i + 1, SECT_TAB_LABELS[i]])
+	var total := 0.0
+	for label in labels:
+		total += font.get_string_size(String(label), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12).x + 26.0
+	var cx := (view.x - total) * 0.5
+	var cy := 30.0
+	for i in labels.size():
+		var label := String(labels[i])
+		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12).x
+		var active := i == int(host.sect_tab)
+		_text(Vector2(cx, cy), label, 12, ACCENT if active else MUTED)
+		if active:
+			draw_line(Vector2(cx, cy + 5.0), Vector2(cx + w, cy + 5.0), ACCENT, 2.0)
+		cx += w + 26.0
+
+
 ## The sect codex: twelve houses, their seats and economies, their fault lines,
 ## and the method and technique that make each of them a distinct answer.
 func draw_sects(player: Player) -> void:
@@ -751,7 +790,7 @@ func draw_sects(player: Player) -> void:
 		_text(Vector2(cx, cy + 59.0), _fit("Fault: " + String(row.get("fault_line", "")), 9, 448.0), 9,
 			Color("#a08a8a"))
 
-	_text(Vector2(x + 24.0, y + h - 22.0), "Y / E / ESC — close   ·   the twelve are content, not yet a simulation: hierarchy, economy and politics come later",
+	_text(Vector2(x + 24.0, y + h - 22.0), "1-7 — tabs   ·   E / ESC — close",
 		10, Color("#7b8b94"))
 
 
@@ -825,7 +864,7 @@ func draw_hierarchy(player: Player) -> void:
 		_text(Vector2(right, office_y + 28.0), _fit("Held by: " + (", ".join(holders) if not holders.is_empty() else "nobody"), 9, 348.0), 9, MUTED)
 		office_y += 48.0
 
-	_text(Vector2(x + 24.0, y + h - 22.0), "N / E / ESC — close   ·   rank follows Azure Cloud standing and realm; no rank counter is saved",
+	_text(Vector2(x + 24.0, y + h - 22.0), "1-7 — tabs   ·   E / ESC — close   ·   rank follows Azure Cloud standing and realm; no rank counter is saved",
 		10, Color("#7b8b94"))
 
 
@@ -870,7 +909,7 @@ func draw_sect_ledger(player: Player) -> void:
 			MUTED if enabled else Color("#8a7070"))
 		row_y += 50.0
 
-	_text(Vector2(x + 24.0, y + h - 22.0), "↑/↓ choose   ·   ENTER transact   ·   O / E / ESC — close",
+	_text(Vector2(x + 24.0, y + h - 22.0), "↑/↓ choose   ·   ENTER transact   ·   1-7 tabs   ·   E / ESC — close",
 		10, Color("#7b8b94"))
 
 
@@ -916,7 +955,7 @@ func draw_sect_seat(player: Player) -> void:
 			MUTED if enabled else Color("#8a7070"))
 		row_y += 50.0
 
-	_text(Vector2(x + 24.0, y + h - 22.0), "↑/↓ choose   ·   ENTER decide   ·   E / ESC — close",
+	_text(Vector2(x + 24.0, y + h - 22.0), "↑/↓ choose   ·   ENTER decide   ·   1-7 tabs   ·   E / ESC — close",
 		10, Color("#7b8b94"))
 
 
@@ -972,7 +1011,7 @@ func draw_council(player: Player) -> void:
 			MUTED if enabled else Color("#8a7070"))
 		row_y += 68.0
 
-	_text(Vector2(x + 24.0, y + h - 22.0), "↑/↓ choose   ·   ENTER lobby / call the vote   ·   F3 / E / ESC — close",
+	_text(Vector2(x + 24.0, y + h - 22.0), "↑/↓ choose   ·   ENTER lobby / call the vote   ·   1-7 tabs   ·   E / ESC — close",
 		10, Color("#7b8b94"))
 
 
@@ -1058,7 +1097,7 @@ func draw_player_sect(player: Player) -> void:
 			_text(Vector2(x + 576.0, log_y), _fit(String(log_lines[log_lines.size() - 1 - i]), 9, 270.0), 9, MUTED)
 			log_y += 15.0
 
-	_text(Vector2(x + 24.0, y + h - 22.0), "↑/↓ choose   ·   ENTER found / recruit   ·   the hall levies and pays itself   ·   F4 / E / ESC — close",
+	_text(Vector2(x + 24.0, y + h - 22.0), "↑/↓ choose   ·   ENTER found / recruit   ·   the hall levies and pays itself   ·   1-7 tabs   ·   E / ESC — close",
 		10, Color("#7b8b94"))
 
 
@@ -1128,7 +1167,7 @@ func draw_storylines(_player: Player) -> void:
 				Color("#d8c898") if bool(row.get("local", false)) else Color("#7f9098"))
 		row_y += 36.0
 
-	_text(Vector2(x + 24.0, y + h - 22.0), "↑/↓ choose   ·   ENTER take a stance   ·   F6 / E / ESC — close",
+	_text(Vector2(x + 24.0, y + h - 22.0), "↑/↓ choose   ·   ENTER take a stance   ·   1-7 tabs   ·   E / ESC — close",
 		10, Color("#7b8b94"))
 
 
