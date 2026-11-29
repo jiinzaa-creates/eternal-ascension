@@ -1399,6 +1399,48 @@ func _on_window_resized() -> void:
 
 # --------------------------------------------------------------- services ----
 
+## One window at a time: opening a screen closes the others through
+## their own closers, so every substate settles the way its own close
+## path settles it - the shop's gavel settles auctions, the sect
+## window restores the player's processes, the bars panel closes.
+## Dialogue and the pause menu are not windows and keep their rules.
+func _close_modals(except: String = "") -> void:
+	if except != "shop" and shop_open:
+		_close_shop()
+	if except != "storage" and storage_open:
+		close_storage()
+	if except != "forge" and forge_open:
+		close_forge()
+	if except != "alchemy" and alchemy_open:
+		close_alchemy()
+	if except != "gear" and gear_open:
+		close_gear()
+	if except != "bars" and bars_open:
+		_close_bars()
+	if except != "travel" and travel_open:
+		_close_travel()
+	if except != "captives" and captives_open:
+		_close_captives()
+	if except != "companions" and companions_open:
+		_close_companions()
+	if except != "chronicle" and chronicle_open:
+		_close_chronicle()
+	if except != "factions" and factions_open:
+		_close_factions()
+	if except != "sect" and sect_open:
+		_close_sect_window()
+	if except != "narrative" and narrative_open:
+		_close_narrative()
+	if except != "record" and record_open:
+		_close_record()
+	if except != "endgame" and endgame_open:
+		_close_endgame()
+	if except != "character" and character_open:
+		_close_character()
+	if except != "map" and world_map != null and world_map.visible:
+		toggle_map()
+
+
 func _open_shop(site_id: String = "shop.market") -> void:
 	if shop_panel == null or player == null:
 		return
@@ -1406,6 +1448,7 @@ func _open_shop(site_id: String = "shop.market") -> void:
 	if shop_kind == "market" and Captivity.wanted(Game.notoriety):
 		Bus.toast.emit("The merchant will not deal with a wanted slaver.")
 		return
+	_close_modals("shop")
 	if shop_kind == "black":
 		black_merchant.refresh(DB, Rng, Clock.day, 1, 3)
 	else:
@@ -1712,8 +1755,7 @@ func toggle_gear() -> void:
 	if gear_open:
 		close_gear()
 		return
-	if bars_open or travel_open or shop_open or storage_open or forge_open or alchemy_open or (world_map != null and world_map.visible):
-		return
+	_close_modals("gear")
 	gear_open = true
 	gear_index = 0
 	player.set_physics_process(false)
@@ -1784,8 +1826,7 @@ func storage_move() -> void:
 func _open_storage() -> void:
 	if player == null or phase == "creation" or String(phase) == "ended":
 		return
-	if gear_open or forge_open or alchemy_open or bars_open or travel_open or shop_open or (world_map != null and world_map.visible):
-		return
+	_close_modals("storage")
 	storage_open = true
 	storage_side = 0
 	storage_index = 0
@@ -2254,8 +2295,7 @@ func _forge_disassemble(item: Dictionary) -> void:
 func _open_forge() -> void:
 	if player == null or phase == "creation" or String(phase) == "ended":
 		return
-	if gear_open or storage_open or alchemy_open or bars_open or travel_open or shop_open or (world_map != null and world_map.visible):
-		return
+	_close_modals("forge")
 	forge_open = true
 	forge_mode = 0
 	forge_index = 0
@@ -2504,8 +2544,7 @@ func _experiment(row: Dictionary) -> void:
 func _open_alchemy() -> void:
 	if player == null or phase == "creation" or String(phase) == "ended":
 		return
-	if gear_open or storage_open or forge_open or bars_open or travel_open or shop_open or (world_map != null and world_map.visible):
-		return
+	_close_modals("alchemy")
 	alchemy_open = true
 	alchemy_index = 0
 	player.set_physics_process(false)
@@ -2871,6 +2910,7 @@ func _open_travel() -> void:
 	if realm_instance != null:
 		Bus.toast.emit("No route can be charted inside a hidden realm.")
 		return
+	_close_modals("travel")
 	travel_index = 0
 	travel_open = true
 	player.set_physics_process(false)
@@ -3014,10 +3054,7 @@ func toggle_bars() -> void:
 	if player == null or phase == "creation" or String(phase) == "ended":
 		return
 	# The overlays are mutually exclusive: one screen at a time owns the mouse.
-	if shop_open or travel_open:
-		return
-	if world_map != null and world_map.visible:
-		toggle_map()
+	_close_modals("bars")
 	bars_open = true
 	if skill_bar_panel != null:
 		skill_bar_panel.open(player)
@@ -3041,6 +3078,7 @@ func toggle_map() -> void:
 		return
 	world_map.toggle()
 	if world_map.visible:
+		_close_modals("map")
 		world_map.setup(continent, Continent.region_for_world_position(player.global_position), _realm_map_marks(), _map_extras())
 	# Freeze both loops, so an open map is not a blind walk.
 	player.set_physics_process(not world_map.visible)
@@ -3923,6 +3961,7 @@ func toggle_chronicle() -> void:
 func _open_chronicle() -> void:
 	if player == null or String(phase) != "play":
 		return
+	_close_modals("chronicle")
 	chronicle_open = true
 	player.set_physics_process(false)
 	player.set_process(false)
@@ -3964,6 +4003,7 @@ func toggle_factions() -> void:
 func _open_factions() -> void:
 	if player == null or String(phase) != "play":
 		return
+	_close_modals("factions")
 	factions_open = true
 	player.set_physics_process(false)
 	player.set_process(false)
@@ -4029,6 +4069,7 @@ func faction_rows() -> Array:
 func _open_sect_window(tab: int) -> void:
 	if player == null or String(phase) != "play":
 		return
+	_close_modals("sect")
 	sect_tab = clampi(tab, 0, SECT_TAB_COUNT - 1)
 	sect_open = true
 	_clamp_sect_cursor()
@@ -5460,6 +5501,7 @@ func _open_narrative() -> void:
 	if player == null or String(phase) != "play":
 		return
 	_evaluate_narrative()
+	_close_modals("narrative")
 	narrative_open = true
 	narrative_thread_index = clampi(narrative_thread_index, 0, maxi(0, narrative_threads().size() - 1))
 	var next := _narrative_next_index(narrative_thread_index)
@@ -5705,6 +5747,7 @@ func toggle_record() -> void:
 func _open_record(tab: int = -1) -> void:
 	if player == null or String(phase) != "play":
 		return
+	_close_modals("record")
 	if tab >= 0:
 		record_tab = clampi(tab, 0, RECORD_TAB_COUNT - 1)
 	record_open = true
@@ -5939,6 +5982,7 @@ func _open_endgame() -> void:
 	if player == null or String(phase) != "play":
 		return
 	_evaluate_narrative()
+	_close_modals("endgame")
 	endgame_open = true
 	endgame_confirm_index = -1
 	endgame_index = clampi(endgame_index, 0, maxi(0, endgame_rows().size() - 1))
@@ -6173,6 +6217,7 @@ func toggle_character() -> void:
 func _open_character() -> void:
 	if player == null or String(phase) != "play":
 		return
+	_close_modals("character")
 	character_open = true
 	player.set_physics_process(false)
 	player.set_process(false)
@@ -6897,6 +6942,7 @@ func _open_captives() -> void:
 	if Game.captives.is_empty():
 		Bus.toast.emit("The holding yard is empty. (H binds a beaten cultivator.)")
 		return
+	_close_modals("captives")
 	captives_open = true
 	captive_index = clampi(captive_index, 0, Game.captives.size() - 1)
 	player.set_physics_process(false)
@@ -7392,6 +7438,7 @@ func _cycle_party_stance() -> void:
 
 
 func _open_companions(npc: Npc) -> void:
+	_close_modals("companions")
 	companion_focus = npc
 	companions_open = true
 	if player != null:
