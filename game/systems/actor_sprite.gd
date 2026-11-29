@@ -87,9 +87,13 @@ func is_active() -> bool:
 	return _active
 
 
-## Called by the owning entity once per physics tick, right after its
-## Animator update. A zero facing keeps the last real one.
-func present(facing: Vector2, anim: Animator, speed_ratio: float) -> void:
+## Called by the owning entity on its presentation tick, right after
+## its Animator update. A zero facing keeps the last real one.
+## `attack_phase` is the caller's real combat phase (startup /
+## active / recovery): an attack with anticipation and follow-through
+## frames shows them, sequenced by the same frame data that decides
+## when the blow lands; a set without them keeps the strike frame.
+func present(facing: Vector2, anim: Animator, speed_ratio: float, attack_phase: String = "") -> void:
 	if not _active:
 		return
 	if facing.length() > 0.01:
@@ -101,7 +105,14 @@ func present(facing: Vector2, anim: Animator, speed_ratio: float) -> void:
 	scale = (pose["squash"] as Vector2) * _scale_base
 	match anim.state:
 		"attack":
-			_apply("attack", dir, "")
+			var suffix := ""
+			if attack_phase == "startup":
+				suffix = "windup"
+			elif attack_phase == "recovery":
+				suffix = "recover"
+			if suffix != "" and _frame(_base, "attack_" + dir + "_" + suffix) == null:
+				suffix = ""
+			_apply("attack", dir, suffix)
 		"walk", "run", "sprint":
 			var swing := sin(anim.time * float(RATES[anim.state]))
 			if _stride[0] == "a":
@@ -111,7 +122,15 @@ func present(facing: Vector2, anim: Animator, speed_ratio: float) -> void:
 			elif swing < -0.5:
 				_apply("walk", dir, "right")
 			else:
-				_apply("idle", dir, "")
+				_apply("walk", dir, "pass")
+		"hurt", "stagger":
+			_apply("hurt", dir, "")
+		"cast":
+			_apply("cast", dir, "")
+		"block":
+			_apply("block", dir, "")
+		"dodge":
+			_apply("dodge", dir, "")
 		_:
 			_apply("idle", dir, "")
 

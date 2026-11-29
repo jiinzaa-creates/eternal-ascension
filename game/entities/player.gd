@@ -598,7 +598,7 @@ func _present_sprite() -> void:
 			root + "colourways/skin_%d/overlay/player_founder" % appearance.skin
 		_sprite.configure(base, 64.0, ["left", "right"], 1.0, Color.WHITE,
 			false, hair_base, skin_base)
-	_sprite.present(_facing, animator, _move_ratio())
+	_sprite.present(_facing, animator, _move_ratio(), _attack_state)
 
 
 func _attack_swing() -> float:
