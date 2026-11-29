@@ -30,7 +30,8 @@
       "requires": {
         "str": 12
       },
-      "implicit": "+12 poise damage"
+      "implicit": "+12 poise damage",
+      "implicits": [{"stat": "poise_damage", "value": 12}]
     },
     {
       "id": "base.staff.azure_rod",
@@ -50,7 +51,8 @@
       "requires": {
         "int": 14
       },
-      "implicit": "+1.5 Qi per second"
+      "implicit": "+1.5 Qi per second",
+      "implicits": [{"stat": "qi_regen_flat", "value": 1.5}]
     },
     {
       "id": "base.whip.spirit_silk",
@@ -83,7 +85,8 @@
       "tags": [
         "light"
       ],
-      "implicit": "+15 maximum Qi"
+      "implicit": "+15 maximum Qi",
+      "implicits": [{"stat": "qi_max_flat", "value": 15}]
     },
     {
       "id": "base.robe.iron_plate",
@@ -99,7 +102,8 @@
       "requires": {
         "str": 12
       },
-      "implicit": "+8% physical resistance"
+      "implicit": "+8% physical resistance",
+      "implicits": [{"stat": "physical_resist", "value": 8}]
     },
     {
       "id": "base.ring.jade",
@@ -111,7 +115,8 @@
       "tags": [
         "jade"
       ],
-      "implicit": "+2% critical chance"
+      "implicit": "+2% critical chance",
+      "implicits": [{"stat": "crit_chance", "value": 2}]
     },
     {
       "id": "base.ring.spirit_iron",
@@ -126,7 +131,8 @@
       "requires": {
         "realm": 2
       },
-      "implicit": "+6% cultivation speed"
+      "implicit": "+6% cultivation speed",
+      "implicits": [{"stat": "cult_speed_pct", "value": 6}]
     },
     {
       "id": "base.talisman.wind_charm",
@@ -141,7 +147,8 @@
       "conflicts": [
         "heavy"
       ],
-      "implicit": "+4% movement speed"
+      "implicit": "+4% movement speed",
+      "implicits": [{"stat": "move_speed_pct", "value": 4}]
     },
     {
       "id": "base.pill.qi_gathering",
@@ -235,7 +242,8 @@
       "requires": {
         "dex": 13
       },
-      "implicit": "+8 penetration"
+      "implicit": "+8 penetration",
+      "implicits": [{"stat": "penetration", "value": 8}]
     },
     {
       "id": "base.heavy.iron_maul",
@@ -252,7 +260,8 @@
       "requires": {
         "str": 14
       },
-      "implicit": "+18 poise damage"
+      "implicit": "+18 poise damage",
+      "implicits": [{"stat": "poise_damage", "value": 18}]
     },
     {
       "id": "base.heavy.stone_hammer",
@@ -269,7 +278,8 @@
       "requires": {
         "str": 18
       },
-      "implicit": "+24 poise damage"
+      "implicit": "+24 poise damage",
+      "implicits": [{"stat": "poise_damage", "value": 24}]
     },
     {
       "id": "base.bow.hunting_bow",
@@ -286,7 +296,8 @@
       "requires": {
         "dex": 11
       },
-      "implicit": "+6% attack speed"
+      "implicit": "+6% attack speed",
+      "implicits": [{"stat": "attack_speed_pct", "value": 6}]
     },
     {
       "id": "base.bow.cloudpiercer",
@@ -303,7 +314,8 @@
       "requires": {
         "dex": 15
       },
-      "implicit": "+10 penetration"
+      "implicit": "+10 penetration",
+      "implicits": [{"stat": "penetration", "value": 10}]
     },
     {
       "id": "base.spirit.wraith_fang",
@@ -320,7 +332,8 @@
       "requires": {
         "int": 13
       },
-      "implicit": "+8% lightning damage"
+      "implicit": "+8% lightning damage",
+      "implicits": [{"stat": "lightning_damage_pct", "value": 8}]
     },
     {
       "id": "base.spirit.heaven_brand",
@@ -337,7 +350,8 @@
       "requires": {
         "int": 17
       },
-      "implicit": "+14% lightning damage"
+      "implicit": "+14% lightning damage",
+      "implicits": [{"stat": "lightning_damage_pct", "value": 14}]
     },
     {
       "id": "base.necklace.jade_pendant",
@@ -349,7 +363,8 @@
       "tags": [
         "jade"
       ],
-      "implicit": "+6% maximum Qi"
+      "implicit": "+6% maximum Qi",
+      "implicits": [{"stat": "qi_max_pct", "value": 6}]
     },
     {
       "id": "base.necklace.spirit_chain",
@@ -364,7 +379,8 @@
       "requires": {
         "wis": 14
       },
-      "implicit": "+8% cultivation speed"
+      "implicit": "+8% cultivation speed",
+      "implicits": [{"stat": "cult_speed_pct", "value": 8}]
     },
     {
       "id": "base.artifact.bronze_mirror",
@@ -379,7 +395,8 @@
       "requires": {
         "int": 13
       },
-      "implicit": "+5% cooldown reduction"
+      "implicit": "+5% cooldown reduction",
+      "implicits": [{"stat": "cooldown_reduction", "value": 5}]
     },
     {
       "id": "base.artifact.jade_seal",
@@ -394,7 +411,8 @@
       "requires": {
         "realm": 3
       },
-      "implicit": "+5 years lifespan"
+      "implicit": "+5 years lifespan",
+      "implicits": [{"stat": "lifespan", "value": 5}]
     },
     {
       "id": "base.talisman.ember_bead",
@@ -436,7 +454,8 @@
       "requires": {
         "realm": 4
       },
-      "implicit": "+5% cooldown reduction"
+      "implicit": "+5% cooldown reduction",
+      "implicits": [{"stat": "cooldown_reduction", "value": 5}]
     },
     {
       "id": "base.manual.ancient_scroll",

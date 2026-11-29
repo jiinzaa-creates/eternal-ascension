@@ -70,7 +70,10 @@ static func spirit_split(raw: float, lightning_pct: float) -> Dictionary:
 
 static func poise_damage(technique: Dictionary, stats: StatBlock) -> float:
 	var base := float(technique.get("poise_damage", 10.0))
-	return base * (0.7 + Attributes.soft(float(stats.get_attr("str")), 22.0) / 30.0)
+	# A heavy base's nature adds its own weight after the body's curve:
+	# the flat is the implicit the saber, maul and hammer always promised.
+	return base * (0.7 + Attributes.soft(float(stats.get_attr("str")), 22.0) / 30.0) \
+		+ stats.flat("poise_damage")
 
 
 static func knockback(technique: Dictionary, stats: StatBlock) -> float:

@@ -217,6 +217,9 @@ func refine(item: Dictionary, key: int, counter: int, quality_mult: float = 1.0,
 		out["reason"] = "the piece cannot be reforged"
 		return out
 	refined["durability"] = Items.durability_of(item)
+	# Provenance survives the reroll: where the piece was found is a
+	# fact about the piece, not about its affixes.
+	refined["source"] = String(item.get("source", ""))
 	# A name the player gave the piece is theirs, not the roll's.
 	if bool(item.get("named", false)):
 		refined["named"] = true

@@ -20,7 +20,7 @@ const PERCENT_STATS: Array[String] = [
 ]
 const FLAT_STATS: Array[String] = [
 	"qi_regen_flat", "qi_max_flat", "armor", "weapon_damage", "lifesteal",
-	"health_regen", "lifespan",
+	"health_regen", "lifespan", "poise_damage",
 ]
 
 # Secondary stat caps. They exist so a stack of affixes cannot make a character
@@ -81,6 +81,13 @@ func rebuild(equipment: Dictionary, passive_ids: Array, realm_number: int, realm
 			continue
 		flat_stats["weapon_damage"] = flat("weapon_damage") + float(item.get("base_damage", 0.0))
 		flat_stats["armor"] = flat("armor") + float(item.get("armor", 0.0))
+		# The base's own nature. Implicits are part of what the piece is,
+		# known on sight: they never sleep — an unread piece still cuts
+		# with its own edge, and a broken one keeps its nature too (the
+		# broken rule zeroes only the flat base values, in the caller).
+		var implicits: Array = item.get("implicits", [])
+		if not implicits.is_empty():
+			apply_mods(implicits, String(item.get("name", "item")))
 		# An unread piece fights as its base: its mods sleep until appraised.
 		if not bool(item.get("unidentified", false)):
 			apply_mods(item.get("mods", []), String(item.get("name", "item")))

@@ -33,6 +33,7 @@ const STAT_LABELS := {
 	"evasion": "evasion",
 	"health_regen": "health regeneration",
 	"lifespan": "lifespan",
+	"poise_damage": "poise damage",
 	"str": "STR", "dex": "DEX", "agi": "AGI",
 	"int": "INT", "wis": "WIS", "char": "CHA",
 }
@@ -63,20 +64,15 @@ func requirements(item: Dictionary) -> Dictionary:
 	return req if typeof(req) == TYPE_DICTIONARY else {}
 
 
-## Tags the piece carries. An instance may override its base (uniques will),
-## otherwise the base's tags are the truth.
+## Tags the piece carries. The base is the only truth: the canonical
+## record carries no tags of its own (normalize drops them), so an
+## instance can never override its base, whatever a caller hands in.
 func tags(item: Dictionary) -> Array:
-	var own: Variant = item.get("tags", null)
-	if typeof(own) == TYPE_ARRAY:
-		return own
 	var tags_value: Variant = base_of(item).get("tags", [])
 	return tags_value if typeof(tags_value) == TYPE_ARRAY else []
 
 
 func conflicts(item: Dictionary) -> Array:
-	var own: Variant = item.get("conflicts", null)
-	if typeof(own) == TYPE_ARRAY:
-		return own
 	var conflicts_value: Variant = base_of(item).get("conflicts", [])
 	return conflicts_value if typeof(conflicts_value) == TYPE_ARRAY else []
 
@@ -160,17 +156,31 @@ static func unit_for(stat: String) -> String:
 	return String(STAT_UNITS.get(stat, ""))
 
 
-## Flat contribution of one item: its base power plus every affix, summed per
-## stat. This is the same shape StatBlock reads, so a comparison cannot claim a
-## gain the pipeline will not deliver.
+## Flat contribution of one item, summed per stat in the pipeline's own
+## terms, so a comparison cannot claim a gain the pipeline will not
+## deliver: base damage and armour from any slot (StatBlock sums them
+## from every worn piece), scaled by condition — a broken piece's base
+## contributes nothing; the base's implicits always count, being part
+## of what the piece is; rolled mods count only once the piece has
+## been appraised, exactly as they sleep in the pipeline until then.
 func stat_map(item: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	if item.is_empty():
 		return out
-	if String(item.get("slot", "")) == "weapon" and float(item.get("base_damage", 0.0)) != 0.0:
-		out["weapon_damage"] = float(item.get("base_damage", 0.0))
+	var condition := Items.condition_mult(item)
+	if float(item.get("base_damage", 0.0)) != 0.0:
+		out["weapon_damage"] = float(item.get("base_damage", 0.0)) * condition
 	if float(item.get("armor", 0.0)) != 0.0:
-		out["armor"] = float(item.get("armor", 0.0))
+		out["armor"] = float(item.get("armor", 0.0)) * condition
+	for implicit in item.get("implicits", []):
+		if typeof(implicit) != TYPE_DICTIONARY:
+			continue
+		var istat := String((implicit as Dictionary).get("stat", ""))
+		if istat == "":
+			continue
+		out[istat] = float(out.get(istat, 0.0)) + float((implicit as Dictionary).get("value", 0.0))
+	if Items.is_unidentified(item):
+		return out
 	for mod in item.get("mods", []):
 		if typeof(mod) != TYPE_DICTIONARY:
 			continue

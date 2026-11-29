@@ -8083,6 +8083,14 @@ func _mark_spent(node: Interactable) -> void:
 func _loot(node: Interactable, ilvl: int, verb: String, table_id: String = "chest.common") -> void:
 	_mark_spent(node)
 	var result := Loot.new(DB, Rng).roll(table_id, maxi(1, ilvl), hash(node.id), ground_items.size())
+	# The purse is part of the roll: a table that names stones pays them
+	# here as surely as the kill path does (the cave caches' purses were
+	# defined for years and never paid — this path never read them).
+	var purse := int(result.get("stones", 0))
+	if purse > 0:
+		Game.spirit_stones += purse
+		Bus.player_stats_changed.emit()
+		Bus.toast.emit("The %s holds %d spirit stones." % [verb, purse])
 	var items: Array = result.get("items", [])
 	if items.is_empty():
 		Bus.toast.emit("The %s is empty." % verb)
@@ -8090,6 +8098,7 @@ func _loot(node: Interactable, ilvl: int, verb: String, table_id: String = "ches
 	var names: Array[String] = []
 	for i in items.size():
 		var item: Dictionary = _found_item(items[i])
+		item["source"] = table_id
 		ground_items.append({
 			"x": node.global_position.x + float(i) * 10.0,
 			"y": node.global_position.y + 30.0,
@@ -8545,7 +8554,9 @@ func _finish_inheritance(site: Dictionary, entry: Dictionary) -> void:
 		active_realm_seed + 91, ground_items.size())
 	var items: Array = spoils.get("items", [])
 	for item in items:
-		player.pick_up(item as Dictionary)
+		var piece: Dictionary = (item as Dictionary).duplicate()
+		piece["source"] = "inheritance.altar"
+		player.pick_up(piece)
 	if not items.is_empty():
 		Bus.toast.emit("Inheritance: %s." % String((items[0] as Dictionary).get("name", "a piece of the altar")))
 	Bus.cultivation_changed.emit()
@@ -8823,6 +8834,7 @@ func _on_beast_slain(at: Vector2, species_id: String, ilvl: int, rank: int = 1, 
 	var species := Beasts.profile(entry)
 	var bonus := int(Beasts.rank_of(rank).get("core_bonus", 0)) + (1 if bloodline else 0)
 	var core := Beasts.core_item(species, ilvl, ground_items.size(), bonus)
+	core["source"] = "beast." + species_id
 	ground_items.append({"x": at.x - 18.0, "y": at.y + 10.0, "item": core})
 	Bus.item_dropped.emit(core, at)
 	Bus.toast.emit("The %s leaves a %s." % [String(species.get("name", "beast")), String(core.get("name", "core"))])
@@ -8967,7 +8979,9 @@ func _on_boss_defeated(id: String, _at: Vector2) -> void:
 		ground_items.size())
 	var items: Array = spoils.get("items", [])
 	for item in items:
-		player.pick_up(item as Dictionary)
+		var piece: Dictionary = (item as Dictionary).duplicate()
+		piece["source"] = "kill.boss"
+		player.pick_up(piece)
 	if items.is_empty():
 		Bus.toast.emit("%s falls. The altar is open." % name)
 	else:
@@ -9144,6 +9158,7 @@ func _drop_loot(source: String, at: Vector2, ilvl: int, key: int, offset: float 
 	var items: Array = result.get("items", [])
 	for i in items.size():
 		var item: Dictionary = _found_item(items[i])
+		item["source"] = source
 		ground_items.append({
 			"x": at.x + offset + float(i) * 9.0,
 			"y": at.y + 10.0,

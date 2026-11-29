@@ -33,12 +33,16 @@ const BROKEN_MULT := 0.0
 ## Stones charged per point of missing durability, before rarity.
 const REPAIR_RATE := 0.18
 ## Keys a saved item may carry, in the order they are written. Anything else is
-## dropped, which is what makes a save canonical.
+## dropped, which is what makes a save canonical. Record v2 (Itemization
+## Phase A) added source, gen_version, category, quality and the structured
+## implicits; `unidentified` was already written by normalize and is listed
+## now — the list and the writer agree again.
 const FIELDS: Array[String] = [
-	"id", "seed", "base", "base_name", "slot", "weapon_type", "ilvl", "rarity",
-	"rarity_name", "name", "implicit", "base_damage", "armor", "mods", "value",
-	"unique", "lore", "material", "potency", "count", "durability", "enchant", "named",
-	"set", "teaches_passive",
+	"id", "seed", "source", "gen_version", "base", "base_name", "slot", "weapon_type",
+	"category", "ilvl", "rarity", "rarity_name", "name", "quality", "implicit",
+	"implicits", "base_damage", "armor", "mods", "value", "unique", "named",
+	"unidentified", "lore", "set", "teaches_passive", "material", "potency", "count",
+	"enchant", "durability",
 ]
 
 
@@ -154,15 +158,29 @@ static func normalize_item(value: Variant) -> Dictionary:
 	var out: Dictionary = {}
 	out["id"] = String(data.get("id", ""))
 	out["seed"] = int(data.get("seed", 0))
+	out["source"] = String(data.get("source", ""))
+	out["gen_version"] = maxi(0, int(data.get("gen_version", 0)))
 	out["base"] = String(data.get("base", ""))
 	out["base_name"] = String(data.get("base_name", data.get("name", "")))
 	out["slot"] = String(data.get("slot", ""))
 	out["weapon_type"] = String(data.get("weapon_type", ""))
+	var given_category := String(data.get("category", ""))
+	out["category"] = given_category if given_category != "" \
+		else ItemGen.category_for(String(out["slot"]), String(out["weapon_type"]))
 	out["ilvl"] = maxi(1, int(data.get("ilvl", 1)))
 	out["rarity"] = clampi(int(data.get("rarity", 0)), 0, ItemGen.RARITY_NAMES.size() - 1)
 	out["rarity_name"] = ItemGen.RARITY_NAMES[int(out["rarity"])]
 	out["name"] = String(data.get("name", out["base_name"]))
+	out["quality"] = clampi(int(data.get("quality", 0)), 0, 20)
 	out["implicit"] = String(data.get("implicit", ""))
+	out["implicits"] = _normalize_implicits(data.get("implicits", []))
+	# The record wins; the base fills only the void. A record carrying no
+	# structured implicits — every legacy save — takes its base's nature
+	# from the data, so old gear gains what its card always promised.
+	if (out["implicits"] as Array).is_empty() and String(out["base"]) != "":
+		var base_data: Dictionary = DB.by_id("base", String(out["base"]))
+		if not base_data.is_empty():
+			out["implicits"] = _normalize_implicits(base_data.get("implicits", []))
 	out["base_damage"] = maxf(0.0, float(data.get("base_damage", 0.0)))
 	out["armor"] = maxf(0.0, float(data.get("armor", 0.0)))
 	out["mods"] = _normalize_mods(data.get("mods", []))
@@ -188,6 +206,29 @@ static func normalize_item(value: Variant) -> Dictionary:
 	if DURABLE_SLOTS.has(String(out["slot"])):
 		var maximum := max_durability(String(out["slot"]))
 		out["durability"] = clampf(float(data.get("durability", maximum)), 0.0, maximum)
+	return out
+
+
+## Structured implicits: the base's inherent modifiers as {stat, value}
+## pairs. Only stats the pipeline consumes may ride here — an implicit
+## naming anything else would be a promise nothing keeps, so it is
+## dropped at the gate rather than warned about at every rebuild.
+static func _normalize_implicits(value: Variant) -> Array:
+	var out: Array = []
+	if typeof(value) != TYPE_ARRAY:
+		return out
+	for entry in (value as Array):
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var stat := String((entry as Dictionary).get("stat", ""))
+		if stat == "":
+			continue
+		if not (Attributes.KEYS.has(stat) or StatBlock.PERCENT_STATS.has(stat) or StatBlock.FLAT_STATS.has(stat)):
+			continue
+		out.append({
+			"stat": stat,
+			"value": float((entry as Dictionary).get("value", 0.0)),
+		})
 	return out
 
 

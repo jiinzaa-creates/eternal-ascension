@@ -38,6 +38,7 @@ func make(id: String) -> Dictionary:
 	var item := {
 		"id": String(entry.get("id", "")),
 		"seed": 0,
+		"source": String(entry.get("source", "")),
 		"base": String(base.get("id", "")),
 		"base_name": String(base.get("name", "")),
 		"slot": String(base.get("slot", entry.get("slot", ""))),
@@ -46,6 +47,7 @@ func make(id: String) -> Dictionary:
 		"rarity": clampi(int(entry.get("rarity", ItemGen.RARITY_NAMES.size() - 1)), 0, ItemGen.RARITY_NAMES.size() - 1),
 		"name": String(entry.get("name", "Relic")),
 		"implicit": String(base.get("implicit", "")),
+		"implicits": (base.get("implicits", []) as Array).duplicate(true),
 		"base_damage": float(base.get("damage", 0.0)),
 		"armor": float(base.get("armor", 0.0)),
 		"mods": entry.get("mods", []),

@@ -10,6 +10,11 @@ extends RefCounted
 const RARITY_NAMES: Array[String] = ["Mortal", "Refined", "Spirit", "Treasure"]
 const RARITY_MULT: Array[float] = [1.0, 1.6, 2.6, 4.5]
 const RARITY_COLORS: Array[String] = ["#9aa0a6", "#7fc7a3", "#7aa7f0", "#e0b24d"]
+## Generation version stamped on every item this generator makes. Items
+## from before versioning carry 0. Bump when a generation change means
+## old and new items must be told apart; the stamp consumes no rolls,
+## so raising it never reshuffles an existing item.
+const GEN_VERSION := 1
 
 var db: Node
 var rng: Node
@@ -23,6 +28,15 @@ func _init(database: Node, rng_node: Node) -> void:
 ## Non-equipment items never roll affixes: a pill is a payload, not a build.
 static func is_equipment_slot(slot: String) -> bool:
 	return slot == "weapon" or slot == "armor" or slot == "ring" or slot == "necklace" or slot == "talisman" or slot == "artifact"
+
+
+## The item's category: a weapon is its kind (sword, saber, spear), and
+## everything else is its slot. Derived, never authored per item, so a
+## record and its base can never disagree about what a thing is.
+static func category_for(slot: String, weapon_type: String) -> String:
+	if slot == "weapon" and weapon_type != "":
+		return weapon_type
+	return slot
 
 
 ## `force_base` pins the authored base a recipe names; loot leaves it empty and
@@ -61,18 +75,32 @@ func generate(ilvl: int = 1, key: int = 0, counter: int = 0, force_rarity: int =
 	mods.append_array(_pick_affixes(r, slot, "prefix", count, ilvl))
 	mods.append_array(_pick_affixes(r, slot, "suffix", count, ilvl))
 
+	var implicits: Array = []
+	for entry in (base.get("implicits", []) as Array):
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		implicits.append({
+			"stat": String((entry as Dictionary).get("stat", "")),
+			"value": float((entry as Dictionary).get("value", 0.0)),
+		})
+
 	return {
 		"id": "item.%d.%d" % [key, counter],
 		"seed": key,
+		"source": "",
+		"gen_version": GEN_VERSION,
 		"base": String(base.get("id", "")),
 		"base_name": String(base.get("name", "Unknown")),
 		"slot": slot,
 		"weapon_type": String(base.get("weapon_type", "")),
+		"category": category_for(slot, String(base.get("weapon_type", ""))),
 		"ilvl": ilvl,
 		"rarity": rarity,
 		"rarity_name": RARITY_NAMES[rarity],
 		"name": _name_for(base, mods, rarity),
+		"quality": 0,
 		"implicit": String(base.get("implicit", "")),
+		"implicits": implicits,
 		"base_damage": float(base.get("damage", 0.0)),
 		"armor": float(base.get("armor", 0.0)),
 		"mods": mods,
