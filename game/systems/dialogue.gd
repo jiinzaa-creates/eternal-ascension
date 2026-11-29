@@ -56,6 +56,13 @@ static func kind_line(voice: String, success: bool) -> String:
 	return String(entry.get("kind_success" if success else "kind_fail", ""))
 
 
+## What a lifted purse looks like from the victim's side of the counter:
+## oblivion on a success, outrage on a catch.
+static func steal_line(voice: String, success: bool) -> String:
+	var entry: Dictionary = voices().get(voice, voices().get("townsfolk", {}))
+	return String(entry.get("steal_success" if success else "steal_caught", ""))
+
+
 ## A social check on charisma: an average speaker lands a kind word a little
 ## under half the time; a silver tongue almost always does.
 static func kind_chance(char_value: int) -> float:
@@ -73,7 +80,7 @@ static func validate() -> Array:
 		for key in ["greet_cold", "greet_neutral", "greet_warm", "road"]:
 			if typeof(entry.get(key)) != TYPE_ARRAY or (entry[key] as Array).is_empty():
 				problems.append(voice + " has no " + key + " lines")
-		for key in ["kind_success", "kind_fail"]:
+		for key in ["kind_success", "kind_fail", "steal_success", "steal_caught"]:
 			if String(entry.get(key, "")) == "":
 				problems.append(voice + " has no " + key + " line")
 	return problems

@@ -243,8 +243,23 @@ static func note_kind_day(memory: Dictionary, npc_id: String, day: int) -> void:
 	memory[npc_id] = record
 
 
+## The last day a purse was lifted from this person (-1: never). Win or
+## lose, the attempt spends the day: a lightened purse stays light, and a
+## victim who caught the hand is watching it until tomorrow.
+static func theft_day(memory: Dictionary, npc_id: String) -> int:
+	return int(memory_entry(memory, npc_id).get("theft_day", -1))
+
+
+static func note_theft_day(memory: Dictionary, npc_id: String, day: int) -> void:
+	if npc_id == "":
+		return
+	var record: Dictionary = memory_entry(memory, npc_id)
+	record["theft_day"] = day
+	memory[npc_id] = record
+
+
 static func _blank_memory() -> Dictionary:
-	return {"met": false, "talks": 0, "last_day": 0, "regard": 0, "kind_day": -1}
+	return {"met": false, "talks": 0, "last_day": 0, "regard": 0, "kind_day": -1, "theft_day": -1}
 
 
 static func _clean_memory(value: Dictionary) -> Dictionary:
@@ -254,6 +269,7 @@ static func _clean_memory(value: Dictionary) -> Dictionary:
 		"last_day": maxi(0, int(value.get("last_day", 0))),
 		"regard": clampi(int(value.get("regard", 0)), REGARD_MIN, REGARD_MAX),
 		"kind_day": int(value.get("kind_day", -1)),
+		"theft_day": int(value.get("theft_day", -1)),
 	}
 
 

@@ -2926,6 +2926,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("skill_3"):
 			_dialogue_choose(2)
 			return
+		if event.is_action_pressed("skill_4"):
+			_dialogue_choose(3)
+			return
 		if event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
 			_close_dialogue()
 			return
@@ -5300,6 +5303,8 @@ func dialogue_choices() -> Array:
 		out.append({"id": "road", "label": "Ask about the road"})
 	if NpcDb.kind_day(Game.npc_memory, dialogue_npc.npc_id) != Clock.day:
 		out.append({"id": "kind", "label": "Speak kindly"})
+	if NpcDb.theft_day(Game.npc_memory, dialogue_npc.npc_id) != Clock.day:
+		out.append({"id": "steal", "label": "Lift their purse"})
 	out.append({"id": "leave", "label": "Take your leave"})
 	return out
 
@@ -5323,6 +5328,35 @@ func _dialogue_choose(index: int) -> void:
 		var success := roll < Dialogue.kind_chance(player.attrs.get_attr("char"))
 		NpcDb.adjust_regard(Game.npc_memory, dialogue_npc.npc_id, 4 if success else -2)
 		dialogue_text = Dialogue.kind_line(dialogue_voice, success)
+	if id == "steal":
+		_dialogue_steal()
+
+
+## The lift itself, under cover of the conversation. One attempt per
+## person per day, win or lose. On a success the stones move and nobody
+## is the wiser — the talk goes on. On a catch the talk is over: the
+## victim answers with their own decided reaction, remembers the hand
+## coldly, and the watch gains a name for its ledger.
+func _dialogue_steal() -> void:
+	var npc := dialogue_npc
+	if npc == null:
+		return
+	NpcDb.note_theft_day(Game.npc_memory, npc.npc_id, Clock.day)
+	var roll := Rng.stream("theft", abs(npc.npc_id.hash()), Clock.day).randf()
+	var chance := Theft.success_chance(player.attrs.get_attr("dex"), npc.realm, npc.role == "Guard")
+	if roll < chance:
+		var stones := Theft.purse_stones(dialogue_voice, Clock.day * 13 + abs(npc.npc_id.hash()))
+		Game.spirit_stones += stones
+		dialogue_text = Dialogue.steal_line(dialogue_voice, true)
+		Bus.toast.emit("Lifted %d spirit stones, unnoticed." % stones)
+		return
+	NpcDb.adjust_regard(Game.npc_memory, npc.npc_id, Theft.REGARD_ON_CAUGHT)
+	Game.notoriety = clampi(Game.notoriety + Theft.NOTORIETY_ON_CAUGHT, 0, Captivity.notoriety_cap())
+	var line := Dialogue.steal_line(dialogue_voice, false)
+	_close_dialogue()
+	npc.react(NpcAi.decide(true, npc.reacting(), npc.ai), player.global_position,
+		NpcAi.ALARM_SECONDS, npc.global_position.distance_to(player.global_position))
+	Bus.toast.emit("%s: \"%s\"" % [npc.display_name, line])
 
 
 

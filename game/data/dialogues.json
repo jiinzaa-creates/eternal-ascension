@@ -19,7 +19,9 @@
     "A sect patrol passed at dawn, heading for the hills. Something stirred them."
    ],
    "kind_success": "The guard's shoulders drop a fraction. \"...Appreciated. Safe roads, friend.\"",
-   "kind_fail": "The guard stares until you look away. \"Flattery buys nothing here.\""
+   "kind_fail": "The guard stares until you look away. \"Flattery buys nothing here.\"",
+   "steal_success": "The guard turns to scan the rooftops, satisfied the market fears his gaze.",
+   "steal_caught": "The guard's hand closes on your wrist. \"Thief! The watch has you!\""
   },
   "merchant": {
    "greet_cold": [
@@ -40,7 +42,9 @@
     "The marsh road floods this season. Boots, friend. Buy good boots."
    ],
    "kind_success": "The merchant laughs and presses a dried plum into your hand. \"Kindness! Rare stock.\"",
-   "kind_fail": "The merchant smiles with only the mouth. \"Save the sweet words for the temple.\""
+   "kind_fail": "The merchant smiles with only the mouth. \"Save the sweet words for the temple.\"",
+   "steal_success": "The merchant bows low over his scales, deep in the theatre of the sale.",
+   "steal_caught": "The merchant slaps the counter. \"My purse! Thief! Somebody hold him!\""
   },
   "disciple": {
    "greet_cold": [
@@ -61,7 +65,9 @@
     "A wandering master passed the gate last month and refused every gift. Imagine."
    ],
    "kind_success": "The disciple bows, genuinely pleased. \"The Dao provides - today it provided manners.\"",
-   "kind_fail": "The disciple looks at you the way one looks at weather. \"Was that meant kindly?\""
+   "kind_fail": "The disciple looks at you the way one looks at weather. \"Was that meant kindly?\"",
+   "steal_success": "The disciple nods along, deep in a verse about worldly detachment.",
+   "steal_caught": "The disciple catches your sleeve. \"Brother. Your hand was in my robe.\""
   },
   "townsfolk": {
    "greet_cold": [
@@ -82,7 +88,9 @@
     "Harvest first, festivals after. That is the whole of wisdom, traveller."
    ],
    "kind_success": "Their whole face changes. \"Well. Well! Not everyone bothers. Thank you.\"",
-   "kind_fail": "A shutter closes somewhere behind their eyes. \"Mm. If you say so.\""
+   "kind_fail": "A shutter closes somewhere behind their eyes. \"Mm. If you say so.\"",
+   "steal_success": "Your neighbour laughs at the end of their own story, delighted and unaware.",
+   "steal_caught": "Your neighbour's face goes red. \"Hey! That was mine! Thief!\""
   },
   "wanderer": {
    "greet_cold": [
@@ -103,7 +111,9 @@
     "The beasts grow bold where the sects grow lazy. Watch the tree lines."
    ],
    "kind_success": "The wanderer grins like a drawn knife sheathed. \"Careful. I might start liking you.\"",
-   "kind_fail": "The wanderer spits to the side. \"Sweet words. The road is full of bones that spoke them.\""
+   "kind_fail": "The wanderer spits to the side. \"Sweet words. The road is full of bones that spoke them.\"",
+   "steal_success": "The wanderer watches the road behind you, where the weather comes from.",
+   "steal_caught": "The wanderer grins without humour. \"Quick hands. The road taught me quicker.\""
   }
  }
 }
