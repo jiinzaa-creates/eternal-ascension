@@ -4620,6 +4620,18 @@ func _npcdb_tests() -> void:
 ## are all pure, so every rule can be checked without moving a body.
 func _schedules_tests() -> void:
 	print("[schedules] the week, rest routines and service hours")
+	# The day's pace (Jawanza's ruling, 2026-11-29): thirty real
+	# minutes from midnight to midnight. The scale once stood at 60
+	# in-game minutes per real second - a day every 24 real seconds.
+	check(Clock.time_scale == 0.8, "the day runs at thirty real minutes")
+	var pace_day: int = Clock.day
+	var pace_hour: float = Clock.hour
+	Clock.day = 1
+	Clock.hour = 0.0
+	Clock._process(1800.0)
+	check(Clock.day == 2 and is_equal_approx(Clock.hour, 0.0), "1800 real seconds make exactly one day")
+	Clock.day = pace_day
+	Clock.hour = pace_hour
 	check(Clock.WEEK_DAYS.size() == Schedules.WEEK_LENGTH, "one week has seven named days")
 	check(Clock.weekday_for(1) == 0 and Clock.weekday_for(7) == Clock.REST_WEEKDAY,
 		"day one is the first day and day seven the Restday")

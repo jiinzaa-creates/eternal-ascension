@@ -1025,6 +1025,55 @@ func _run() -> void:
 		if amb_body is Dummy and (amb_body as Node2D).global_position.distance_to(amb_from.lerp(amb_target, 0.5)) < 400.0:
 			amb_body.queue_free()
 
+	# The Worldwright's Ledger (F10): the debug grimoire
+	# edits the cultivator, drops spoils, and spares the
+	# player entirely under god mode.
+	var dbg_stones := Game.spirit_stones
+	var dbg_realm := player.cultivation.realm
+	var dbg_ground: int = main.ground_items.size()
+	main._open_debug()
+	check(main.debug_open, "the Worldwright's Ledger opens")
+	main._debug_act("stones")
+	check(Game.spirit_stones == dbg_stones + 10000, "the Ledger writes 10,000 stones")
+	main._debug_act("realm_up")
+	check(player.cultivation.realm == dbg_realm + 1, "the Ledger advances a realm")
+	main._debug_act("drop_wild")
+	check(main.ground_items.size() > dbg_ground or Game.spirit_stones > dbg_stones + 10000,
+		"the Ledger drops spoils")
+	main._debug_act("god")
+	check(player.god_mode, "the Ledger turns god mode on")
+	var dbg_hp := player.hp
+	player.take_hit(40.0, player.global_position + Vector2(10.0, 0.0), false)
+	check(player.hp == dbg_hp, "god mode turns a real blow aside")
+	main._debug_act("god")
+	main._close_debug()
+	check(not main.debug_open and player.is_physics_processing(), "closing the Ledger restores play")
+	Game.spirit_stones = dbg_stones
+	player.cultivation.realm = dbg_realm
+	player.rebuild_stats()
+	main.ground_items.resize(dbg_ground)
+
+	# Loot pickup through the real interact path: E was
+	# never wired to the ground, so drops could land but
+	# never be gathered in play. Out in the empty wilds,
+	# with nothing else claiming the key, the prompt
+	# offers the spoil and the press gathers it.
+	var pk_pos := player.global_position
+	var pk_ground: int = main.ground_items.size()
+	var pk_inventory: Array = player.inventory.duplicate(true)
+	player.global_position = pk_pos + Vector2(2500.0, 2500.0)
+	main.ground_items.append({
+		"x": player.global_position.x, "y": player.global_position.y,
+		"item": Items.normalize_item({
+			"id": "item.pk.core", "slot": "material", "name": "Beast Core", "material": "core", "count": 1})})
+	check(main.interaction_prompt().begins_with("E  Pick up"), "the prompt offers the spoil at the feet")
+	var pk_count := Items.total_count(player.inventory)
+	main._try_interact()
+	check(main.ground_items.size() == pk_ground, "the interact press gathers the spoil")
+	check(Items.total_count(player.inventory) == pk_count + 1, "the gathered spoil is carried")
+	player.global_position = pk_pos
+	player.inventory = pk_inventory
+
 	# One window at a time: opening a screen closes the
 	# others through their own closers.
 	main._open_forge()
@@ -1180,6 +1229,70 @@ func _run() -> void:
 	await frames(3)
 	check(main.realm_instance == null, "the second visit exits cleanly")
 	check(main.chunks.visible, "the overworld is visible again")
+
+	# The interact key inside a realm, driven through the real input
+	# path: the realm branch of _process once returned before the
+	# input polls, so E did nothing in a rift - no chest, no altar,
+	# no exit - while every direct-call test passed. These presses
+	# are synthesized input events, never _try_interact calls.
+	main._enter_realm()
+	await frames(3)
+	var rift_chest: Node = null
+	var rift_exit: Node = null
+	for node in main.realm_instance.interactables:
+		if node.kind == Interactable.Kind.CHEST and rift_chest == null:
+			rift_chest = node
+		if node.id == "realm.exit":
+			rift_exit = node
+	check(rift_chest != null and rift_exit != null, "the rift offers a chest and an exit")
+	player.global_position = (rift_chest as Node2D).global_position
+	check(main.interaction_prompt().contains("Sealed Chest"), "the chest prompt shows inside the rift")
+	var press := InputEventAction.new()
+	press.action = "interact"
+	press.pressed = true
+	var release := InputEventAction.new()
+	release.action = "interact"
+	release.pressed = false
+	# A press lives for exactly one _process pass, and under suite
+	# load a pass can be dropped whole - the probe scene (quiet
+	# process) opens the chest with a single press, so here the
+	# player does what a player does: taps E again until it lands.
+	# The path stays the real one; _try_interact is never called.
+	var opened := false
+	for attempt in 40:
+		Input.parse_input_event(press)
+		await get_tree().process_frame
+		Input.parse_input_event(release)
+		await get_tree().process_frame
+		if (rift_chest as Interactable).used:
+			opened = true
+			break
+	check(opened, "a real E press opens the chest inside the rift")
+	player.global_position = (rift_exit as Node2D).global_position
+	check(main.interaction_prompt().contains("Return to the Verdant Fringe"), "the exit prompt shows inside the rift")
+	var left := false
+	for attempt in 40:
+		Input.parse_input_event(press)
+		await get_tree().process_frame
+		Input.parse_input_event(release)
+		await get_tree().process_frame
+		if main.realm_instance == null:
+			left = true
+			break
+	check(left and String(main.phase) == "play", "a real E press leaves the rift")
+
+	# Fluid motion: physics interpolation is on, and a body's
+	# presentation advances on process frames alone now that the
+	# animator answers to _process instead of the physics tick.
+	check(bool(ProjectSettings.get_setting("physics/common/physics_interpolation", false)),
+		"physics interpolation smooths the world's motion")
+	var fluid_dummy := Dummy.new()
+	fluid_dummy.position = player.global_position + Vector2(300.0, 300.0)
+	main.world.add_child(fluid_dummy)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(fluid_dummy.animator.time > 0.0, "an enemy's animation advances at render rate")
+	fluid_dummy.queue_free()
 	check(main.chunks.props[0].visible, "streamed props return with the overworld")
 	check(main.camera_rig.limit_right == int(ChunkManager.world_bounds().end.x), "camera bounds return to the province")
 
