@@ -220,8 +220,31 @@ static func sanitize_memory(raw: Variant) -> Dictionary:
 	return out
 
 
+## Shift a person's regard directly, inside the same clamps memory keeps.
+static func adjust_regard(memory: Dictionary, npc_id: String, delta: int) -> Dictionary:
+	if npc_id == "":
+		return _blank_memory()
+	var record: Dictionary = memory_entry(memory, npc_id)
+	record["regard"] = clampi(int(record.get("regard", 0)) + delta, REGARD_MIN, REGARD_MAX)
+	memory[npc_id] = record
+	return record
+
+
+## The last day a kind word was attempted with this person (-1: never).
+static func kind_day(memory: Dictionary, npc_id: String) -> int:
+	return int(memory_entry(memory, npc_id).get("kind_day", -1))
+
+
+static func note_kind_day(memory: Dictionary, npc_id: String, day: int) -> void:
+	if npc_id == "":
+		return
+	var record: Dictionary = memory_entry(memory, npc_id)
+	record["kind_day"] = day
+	memory[npc_id] = record
+
+
 static func _blank_memory() -> Dictionary:
-	return {"met": false, "talks": 0, "last_day": 0, "regard": 0}
+	return {"met": false, "talks": 0, "last_day": 0, "regard": 0, "kind_day": -1}
 
 
 static func _clean_memory(value: Dictionary) -> Dictionary:
@@ -230,6 +253,7 @@ static func _clean_memory(value: Dictionary) -> Dictionary:
 		"talks": maxi(0, int(value.get("talks", 0))),
 		"last_day": maxi(0, int(value.get("last_day", 0))),
 		"regard": clampi(int(value.get("regard", 0)), REGARD_MIN, REGARD_MAX),
+		"kind_day": int(value.get("kind_day", -1)),
 	}
 
 

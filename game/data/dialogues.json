@@ -1,0 +1,109 @@
+{
+ "voices": {
+  "guard": {
+   "greet_cold": [
+    "State your business and be quick about it.",
+    "The watch has eyes on you. Speak, then move."
+   ],
+   "greet_neutral": [
+    "Keep your hands where I can see them, and we will get along.",
+    "Road's watched, gates are watched. What do you need?"
+   ],
+   "greet_warm": [
+    "Good to see a friendly face on the road.",
+    "You walk my stretch, you walk it safe. What is it?"
+   ],
+   "road": [
+    "Bandits tried the north ford last week. The river keeps what it catches.",
+    "Stay on the marked road after dark. The wilds do not forgive wanderers.",
+    "A sect patrol passed at dawn, heading for the hills. Something stirred them."
+   ],
+   "kind_success": "The guard's shoulders drop a fraction. \"...Appreciated. Safe roads, friend.\"",
+   "kind_fail": "The guard stares until you look away. \"Flattery buys nothing here.\""
+  },
+  "merchant": {
+   "greet_cold": [
+    "Coin first, conversation second. If you have neither, the road is there.",
+    "I do not extend credit to your sort."
+   ],
+   "greet_neutral": [
+    "Browse, browse - everything priced, nothing promised.",
+    "You have the look of a buyer. Or a thief. The day will tell."
+   ],
+   "greet_warm": [
+    "Ah, my favourite almost-customer. Come, look, no charge for looking.",
+    "For you? For you I might even be honest about the prices."
+   ],
+   "road": [
+    "Prices rise toward the capital and tempers shorten. Pack patience.",
+    "A caravan came through buying every herb in sight. Something is brewing.",
+    "The marsh road floods this season. Boots, friend. Buy good boots."
+   ],
+   "kind_success": "The merchant laughs and presses a dried plum into your hand. \"Kindness! Rare stock.\"",
+   "kind_fail": "The merchant smiles with only the mouth. \"Save the sweet words for the temple.\""
+  },
+  "disciple": {
+   "greet_cold": [
+    "The sect's time is not yours to waste.",
+    "Speak plainly. Some of us have cultivation to return to."
+   ],
+   "greet_neutral": [
+    "The mountain provides, if you climb honestly.",
+    "Senior brothers say a stranger's question is a mirror. Ask."
+   ],
+   "greet_warm": [
+    "Junior - ah, friend. Sit a moment; the tea here is almost drinkable.",
+    "Your name travels kindly through the sect. What brings you?"
+   ],
+   "road": [
+    "The elders speak of a realm stirring in the hills. Half of us want to see it.",
+    "Train at dawn, when the Qi is honest. Everything after is negotiation.",
+    "A wandering master passed the gate last month and refused every gift. Imagine."
+   ],
+   "kind_success": "The disciple bows, genuinely pleased. \"The Dao provides - today it provided manners.\"",
+   "kind_fail": "The disciple looks at you the way one looks at weather. \"Was that meant kindly?\""
+  },
+  "townsfolk": {
+   "greet_cold": [
+    "We keep to our own here. Best you do the same.",
+    "Nothing for you in this town, walker."
+   ],
+   "greet_neutral": [
+    "Well met, traveller. Mind the well rope, it bites.",
+    "You picked a fine day for it, whatever it is."
+   ],
+   "greet_warm": [
+    "Oh, it is you! Come, come - the kettle remembers you.",
+    "Any friend of this town eats at my table. What news?"
+   ],
+   "road": [
+    "They say the river shrine grants years to the respectful. Mind your manners there.",
+    "My cousin swears she saw a beast with antlers of jade. Swears it.",
+    "Harvest first, festivals after. That is the whole of wisdom, traveller."
+   ],
+   "kind_success": "Their whole face changes. \"Well. Well! Not everyone bothers. Thank you.\"",
+   "kind_fail": "A shutter closes somewhere behind their eyes. \"Mm. If you say so.\""
+  },
+  "wanderer": {
+   "greet_cold": [
+    "Walk wide of me and we both keep our luck.",
+    "I have buried better talkers than you."
+   ],
+   "greet_neutral": [
+    "Roads make strangers of everyone. Speak your piece.",
+    "You have the dust of far places on you. So do I."
+   ],
+   "greet_warm": [
+    "Ha! A face the road has not soured. Share my fire a while.",
+    "Few greet a wanderer kindly. Fewer still mean it. Sit."
+   ],
+   "road": [
+    "Every ruin on this continent is a sect that was certain it would last.",
+    "Sleep with your back to stone and your blade to hand. Old habits, long life.",
+    "The beasts grow bold where the sects grow lazy. Watch the tree lines."
+   ],
+   "kind_success": "The wanderer grins like a drawn knife sheathed. \"Careful. I might start liking you.\"",
+   "kind_fail": "The wanderer spits to the side. \"Sweet words. The road is full of bones that spoke them.\""
+  }
+ }
+}

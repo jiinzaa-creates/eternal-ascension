@@ -74,6 +74,7 @@ var sect_storylines_data: Dictionary = {}
 var main_narrative_data: Dictionary = {}
 ## The endgame: one blank page, four resolutions and what each asks of a run.
 var endgame_data: Dictionary = {}
+var dialogues_data: Dictionary = {}
 ## Hidden realm layouts: room grids, corners, populations and wardens.
 var hidden_realm_data: Dictionary = {}
 ## Hidden realm discovery sites and opening cycles.
@@ -157,6 +158,7 @@ func load_all() -> void:
 	sect_storylines_data = _read("sect_storylines.json")
 	main_narrative_data = _read("main_narrative.json")
 	endgame_data = _read("endgame.json")
+	dialogues_data = _read("dialogues.json")
 	hidden_realm_data = _read("hidden_realm_templates.json")
 	realm_access_data = _read("realm_access.json")
 	hidden_realm_family_data = _read("hidden_realm_families.json")
