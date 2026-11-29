@@ -247,6 +247,21 @@ func set_archetype(id: String) -> void:
 	queue_redraw()
 
 
+## Presentation runs at render rate, not physics rate: the pose and
+## stride follow the eye while the body's logic keeps the physics
+## clock (the player has always presented this way). Bodies that hold
+## a pose today - the dead, the subdued, the hitstop-frozen - hold
+## it here too.
+func _process(delta: float) -> void:
+	if _dead or subdued or Game.hitstop.is_frozen():
+		return
+	animator.update(delta, velocity.length() / maxf(1.0, speed), false,
+		_windup > 0.0, false, false, false, false,
+		false, false, false, poise.is_staggered())
+	_refresh_sprite()
+	_sprite.present(_facing, animator, velocity.length() / maxf(1.0, speed))
+
+
 func _physics_process(delta: float) -> void:
 	if _dead:
 		return
@@ -267,11 +282,6 @@ func _physics_process(delta: float) -> void:
 	_alert = maxf(0.0, _alert - delta)
 	poise.tick(delta)
 	_cooldown = maxf(0.0, _cooldown - delta)
-	animator.update(delta, velocity.length() / maxf(1.0, speed), false,
-		_windup > 0.0, false, false, false, false,
-		false, false, false, poise.is_staggered())
-	_refresh_sprite()
-	_sprite.present(_facing, animator, velocity.length() / maxf(1.0, speed))
 
 	_knock = _knock.move_toward(Vector2.ZERO, 900.0 * delta)
 

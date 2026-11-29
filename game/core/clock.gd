@@ -1,9 +1,12 @@
 extends Node
 ## World calendar and day/night cycle.
 ##
-## Default pace: 1 real second = 1 in-game minute, so a full day is 24 real
-## minutes. Fast travel advances this clock directly, which is how travel time,
-## NPC schedules and event windows stay consistent.
+## Default pace: a full day is 30 real minutes (Jawanza's ruling,
+## 2026-11-29). Before the ruling the scale stood at 60 in-game
+## minutes per real second - a day every 24 real seconds, whatever
+## this header used to claim. Fast travel advances this clock
+## directly, which is how travel time, NPC schedules and event
+## windows stay consistent.
 
 signal hour_changed(day: int, hour: int)
 signal day_changed(day: int)
@@ -16,8 +19,9 @@ const REST_WEEKDAY := 6
 
 var day: int = 1
 var hour: float = 8.0
-## Real seconds -> in-game minutes multiplier.
-var time_scale: float = 60.0
+## In-game minutes per real second. 0.8 makes a day (1440 in-game
+## minutes) last 1800 real seconds: thirty minutes.
+var time_scale: float = 0.8
 var paused: bool = false
 
 var _last_hour: int = 8

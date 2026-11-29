@@ -72,6 +72,9 @@ var _interact_timer := 0.0
 
 var hp: float = 100.0
 var hp_max: float = 100.0
+## The Worldwright's Ledger's mercy: while set, no blow lands. A debug
+## instrument only - never saved, never set by play.
+var god_mode := false
 var spawn_point := Vector2.ZERO
 
 var animator := Animator.new()
@@ -1348,6 +1351,8 @@ func armor() -> float:
 func take_hit(amount: float, from: Vector2 = Vector2.ZERO, can_evade: bool = true,
 		poise_damage: float = 0.0, knock_force: float = 0.0, attacker: Node = null,
 		status_payload: Dictionary = {}) -> float:
+	if god_mode:
+		return 0.0
 	if _iframes > 0.0 or hp <= 0.0:
 		return 0.0
 	_combat_timer = 6.0
@@ -1548,6 +1553,7 @@ func _die() -> void:
 	cultivation.qi = 0.0
 	hp = hp_max * 0.5
 	global_position = spawn_point
+	reset_physics_interpolation()
 	_iframes = 2.0
 	poise.reset()
 	_knock = Vector2.ZERO

@@ -200,6 +200,10 @@ var narrative_revelation_index := 0
 var endgame: Endgame
 var endgame_open := false
 var record_open := false
+var debug_open := false
+var debug_index := 0
+var _debug_counter := 0
+var _debug_rows_cache: Array = []
 var record_tab := 0
 var record_title_index := 0
 var dialogue_open := false
@@ -1181,7 +1185,7 @@ func _process(delta: float) -> void:
 			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sect_open \
 			or narrative_open \
 			or _name_edit != null \
-			or endgame_open or record_open or dialogue_open or character_open or settings_open or menu_open:
+			or endgame_open or record_open or debug_open or dialogue_open or character_open or settings_open or menu_open:
 		return
 
 	_tick_inheritance_trial(delta)
@@ -1264,7 +1268,12 @@ func _process(delta: float) -> void:
 					# Floor hazards are not dodgeable: evasion is for attacks.
 					player.take_hit(_hazard_accum, player.global_position, false)
 					_hazard_accum = 0.0
-		return
+		# No return here: the input polls below are the only path to the
+		# interact key, and a realm's chests, altar, and exit portal all
+		# answer to it. This branch once returned early, and E was dead
+		# in every hidden realm - nothing could be opened, claimed, or
+		# left. The one overworld-only system below, wild spawning, is
+		# gated on the realm's absence instead.
 
 	for i in SkillBar.SLOTS_PER_BAR:
 		if Input.is_action_just_pressed("skill_%d" % (i + 1)):
@@ -1315,6 +1324,8 @@ func _process(delta: float) -> void:
 		toggle_endgame()
 	if Input.is_action_just_pressed("open_record"):
 		toggle_record()
+	if Input.is_action_just_pressed("open_debug"):
+		toggle_debug()
 	if Input.is_action_just_pressed("open_character"):
 		toggle_character()
 	if Input.is_action_just_pressed("open_settings"):
@@ -1323,7 +1334,7 @@ func _process(delta: float) -> void:
 	_spawn_timer += delta
 	if _spawn_timer >= RESPAWN_INTERVAL:
 		_spawn_timer = 0.0
-		if _wild_dummy_count() < WILD_DUMMY_TARGET + _world_event_int("enemy_pop") + Occurrences.spawn_bonus(Game.occurrence, _region_now):
+		if realm_instance == null and _wild_dummy_count() < WILD_DUMMY_TARGET + _world_event_int("enemy_pop") + Occurrences.spawn_bonus(Game.occurrence, _region_now):
 			_spawn_wild_dummy()
 
 
@@ -1433,6 +1444,8 @@ func _close_modals(except: String = "") -> void:
 		_close_narrative()
 	if except != "record" and record_open:
 		_close_record()
+	if except != "debug" and debug_open:
+		_close_debug()
 	if except != "endgame" and endgame_open:
 		_close_endgame()
 	if except != "character" and character_open:
@@ -2968,6 +2981,7 @@ func _resolve_journey(destination: Dictionary, target: Vector2, hours: float, ro
 	var from := player.global_position
 	if Travel.ambushed(hours, roll):
 		player.global_position = from.lerp(target, 0.5) + Vector2(0, 44)
+		player.reset_physics_interpolation()
 		Clock.advance(hours * 0.5)
 		chunks.today = Clock.day
 		chunks.stream_around(player.global_position)
@@ -2980,6 +2994,7 @@ func _resolve_journey(destination: Dictionary, target: Vector2, hours: float, ro
 		Bus.toast.emit("Waylaid on the road to %s - the journey is half done." % String(destination["name"]))
 		return
 	player.global_position = target + Vector2(0, 44)
+	player.reset_physics_interpolation()
 	if String(destination.get("id", "")) != "recall":
 		player.spawn_point = player.global_position
 	Clock.advance(hours)
@@ -3242,6 +3257,23 @@ func _unhandled_input(event: InputEvent) -> void:
 			narrative_revelation_index = maxi(0, narrative_revelation_index - 1)
 			return
 		return
+
+	if debug_open:
+		if event.is_action_pressed("ui_down"):
+			debug_index = mini(debug_index + 1, maxi(0, debug_actions().size() - 1))
+			return
+		if event.is_action_pressed("ui_up"):
+			debug_index = maxi(0, debug_index - 1)
+			return
+		if event.is_action_pressed("accept"):
+			var actions := debug_actions()
+			if debug_index >= 0 and debug_index < actions.size():
+				_debug_act(String((actions[debug_index] as Dictionary).get("id", "")))
+			return
+		if event.is_action_pressed("open_debug") or event.is_action_pressed("interact") \
+				or event.is_action_pressed("ui_cancel"):
+			_close_debug()
+			return
 
 	if record_open:
 		for tab_i in RECORD_TAB_COUNT:
@@ -5757,6 +5789,229 @@ func _close_record() -> void:
 	record_open = false
 
 
+# --------------------------------------------------- the Worldwright's Ledger ----
+## A debugging grimoire in the world's own dress (F10): rows that edit
+## the cultivator, drop spoils, and put the systems through their paces
+## for real. Nothing here is saved that play would not save itself, and
+## god mode lives on the Player, outside the save entirely.
+
+func toggle_debug() -> void:
+	if debug_open:
+		_close_debug()
+	else:
+		_open_debug()
+
+
+func _open_debug() -> void:
+	if player == null or String(phase) != "play":
+		return
+	_close_modals("debug")
+	debug_open = true
+	debug_index = 0
+	debug_rows()
+	player.set_physics_process(false)
+	player.set_process(false)
+
+
+func _close_debug() -> void:
+	if not debug_open:
+		return
+	debug_open = false
+	if player != null:
+		player.set_physics_process(true)
+		player.set_process(true)
+
+
+## The Ledger's entries: section headers and writable rows, each row's
+## detail read from the living world at the moment of drawing.
+func debug_rows() -> Array:
+	var rows: Array = []
+	if player == null:
+		return rows
+	var c := player.cultivation
+	rows.append({"kind": "header", "label": "The Cultivator", "detail": ""})
+	rows.append({"id": "realm_up", "label": "Advance one realm", "detail": "now %s, realm %d of %d" % [Realms.name_of(c.realm), c.realm, Realms.count()]})
+	rows.append({"id": "realm_peak", "label": "Stand at the realm's peak", "detail": "sublevel %d of %d, Qi %d of %d" % [c.sublevel, Realms.sublevels(c.realm), int(c.qi), int(c.qi_max(player.stats))]})
+	rows.append({"id": "refill", "label": "Restore health and Qi", "detail": "health %d of %d" % [int(player.hp), int(player.hp_max)]})
+	rows.append({"id": "attrs_up", "label": "Raise every attribute by 5", "detail": "the six roots, as written at creation and grown since"})
+	rows.append({"id": "cleanse", "label": "Cleanse the meridians", "detail": "contamination %d%%" % int(c.contamination)})
+	rows.append({"id": "stones", "label": "Write 10,000 spirit stones", "detail": "the purse holds %d" % Game.spirit_stones})
+	rows.append({"id": "learn_arts", "label": "Learn every technique", "detail": "%d arts in the world's libraries" % DB.techniques.size()})
+	rows.append({"id": "learn_passives", "label": "Learn every passive", "detail": "%d gifts in the world's keeping" % Passives.all().size()})
+	rows.append({"id": "god", "label": "God mode", "detail": "ON - no blow lands" if player.god_mode else "off - the world may wound you"})
+	rows.append({"kind": "header", "label": "Spoils", "detail": ""})
+	rows.append({"id": "drop_wild", "label": "Drop wild spoils at your feet", "detail": "the kill.wild table, rolled honestly"})
+	rows.append({"id": "drop_elite", "label": "Drop elite spoils", "detail": "the kill.elite table"})
+	rows.append({"id": "drop_boss", "label": "Drop boss spoils", "detail": "the kill.boss table"})
+	rows.append({"id": "fountain", "label": "A fountain of spoils", "detail": "five drops in a ring - wild, elite, boss, elite, wild"})
+	rows.append({"id": "relic", "label": "Be granted a relic", "detail": "one unowned relic, chosen by lot"})
+	rows.append({"id": "divine", "label": "Be granted a divine material", "detail": "star iron first, then the forgeheart"})
+	rows.append({"id": "materials", "label": "Write 10 of every material", "detail": "herb, ore, core, marrow, essence"})
+	rows.append({"kind": "header", "label": "The World", "detail": ""})
+	rows.append({"id": "ambush", "label": "Be ambushed", "detail": "three bodies of this ground, at closing range"})
+	rows.append({"id": "boss", "label": "Summon a true boss", "detail": "its fall pays real boss rewards - relics, factions, the ladder of the slain"})
+	rows.append({"id": "day", "label": "Let a day pass", "detail": "day %d - every day-turn tick fires as it does in play" % Clock.day})
+	rows.append({"id": "occurrence", "label": "Force the next occurrence", "detail": "the world's next rolled happening, begun today"})
+	rows.append({"id": "professions", "label": "Master every profession", "detail": "all seven crafts to grandmaster"})
+	rows.append({"id": "youth", "label": "Restore youth", "detail": "age %d - the born day is rewritten twenty years back" % int(Aging.age_for(Game.born_day, Clock.day))})
+	_debug_rows_cache = rows
+	return rows
+
+
+## The actionable rows of the last-built Ledger, in order.
+func debug_actions() -> Array:
+	var out: Array = []
+	for value in _debug_rows_cache:
+		var row: Dictionary = value
+		if String(row.get("kind", "")) != "header":
+			out.append(row)
+	return out
+
+
+## The living counts, for checking the world's health at a glance.
+func debug_status_lines() -> Array:
+	var dummies := 0
+	for child in world.get_children():
+		if child is Dummy:
+			dummies += 1
+	var occ := "none"
+	if not Game.occurrence.is_empty():
+		occ = String(Game.occurrence.get("kind", ""))
+	return [
+		"Day %d · %s · %d bodies walk the world · %d townsfolk · party of %d" % [
+			Clock.day, current_biome_name(), dummies, npcs.size(), Game.party_ids.size()],
+		"%d spoils on the ground · occurrence: %s · trial step %d of %d · deeds %d of %d · crafts %d · %d fps" % [
+			ground_items.size(), occ, Game.trial_step, Trials.step_count(), Game.achievements.size(),
+			Achievements.all().size(), Game.crafts_made, Engine.get_frames_per_second()],
+	]
+
+
+## Writing an entry: the act itself, through the game's own paths.
+func _debug_act(id: String) -> void:
+	_debug_counter += 1
+	var c := player.cultivation
+	match id:
+		"realm_up":
+			if c.realm >= Realms.count():
+				Bus.toast.emit("The Ledger: the last realm already stands open.")
+				return
+			c.realm += 1
+			c.sublevel = 1
+			player.rebuild_stats()
+			Bus.toast.emit("The Ledger: realm %d - %s." % [c.realm, Realms.name_of(c.realm)])
+		"realm_peak":
+			c.sublevel = Realms.sublevels(c.realm)
+			c.qi = c.qi_max(player.stats)
+			Bus.toast.emit("The Ledger: at the peak of %s, Qi full." % Realms.name_of(c.realm))
+		"refill":
+			player.hp = player.hp_max
+			c.qi = c.qi_max(player.stats)
+			Bus.toast.emit("The Ledger: health and Qi restored.")
+		"attrs_up":
+			for key in Attributes.KEYS:
+				player.attrs.add(key, 5)
+			player.rebuild_stats()
+			Bus.toast.emit("The Ledger: every attribute raised by 5.")
+		"cleanse":
+			c.contamination = 0.0
+			Bus.toast.emit("The Ledger: the meridians run clear.")
+		"stones":
+			Game.spirit_stones += 10000
+			Bus.player_stats_changed.emit()
+			Bus.toast.emit("The Ledger: 10,000 spirit stones written into the purse.")
+		"learn_arts":
+			var learned := 0
+			for tech in DB.techniques:
+				if player.learn_technique(String((tech as Dictionary).get("id", ""))):
+					learned += 1
+			Bus.toast.emit("The Ledger: %d techniques learned." % learned)
+		"learn_passives":
+			var gained := 0
+			for passive in Passives.all():
+				if player.add_passive(String((passive as Dictionary).get("id", ""))):
+					gained += 1
+			Bus.toast.emit("The Ledger: %d passives learned." % gained)
+		"god":
+			player.god_mode = not player.god_mode
+			Bus.toast.emit("The Ledger: god mode %s." % ("ON" if player.god_mode else "off"))
+		"drop_wild", "drop_elite", "drop_boss":
+			var source: String = String({"drop_wild": "kill.wild", "drop_elite": "kill.elite", "drop_boss": "kill.boss"}[id])
+			_drop_loot(source, player.global_position, maxi(1, c.realm), 5000 + _debug_counter)
+			Bus.toast.emit("The Ledger: %s spoils dropped." % source.trim_prefix("kill."))
+		"fountain":
+			var tables := ["kill.wild", "kill.elite", "kill.boss", "kill.elite", "kill.wild"]
+			for i in tables.size():
+				var at := player.global_position + Vector2(cos(TAU * float(i) / 5.0), sin(TAU * float(i) / 5.0)) * 90.0
+				_drop_loot(tables[i], at, maxi(1, c.realm), 6000 + _debug_counter * 10 + i)
+			Bus.toast.emit("The Ledger: spoils rain in a ring.")
+		"relic":
+			var unowned: Array = []
+			var owned := Uniques.owned_ids(player.equipment, player.inventory)
+			for entry in DB.uniques:
+				var uid := String((entry as Dictionary).get("id", ""))
+				if not owned.has(uid):
+					unowned.append(uid)
+			if unowned.is_empty():
+				Bus.toast.emit("The Ledger: every relic is already yours.")
+				return
+			var pick: String = unowned[Rng.stream("debug_relic", Clock.day, _debug_counter).randi_range(0, unowned.size() - 1)]
+			_grant_unique_item(pick)
+			Bus.toast.emit("The Ledger: a relic is granted.")
+		"divine":
+			var grant_id := "item.divine.star_iron"
+			if DivineMaterials.holds(player.inventory, grant_id):
+				grant_id = "item.divine.forgeheart"
+			if DivineMaterials.holds(player.inventory, grant_id):
+				Bus.toast.emit("The Ledger: both divine materials are already held.")
+				return
+			player.pick_up(DivineMaterials.item_for(DB.divine_material(grant_id), _debug_counter))
+			Bus.toast.emit("The Ledger: %s granted." % String(DB.divine_material(grant_id).get("name", "a divine material")))
+		"materials":
+			for mat in ["herb", "ore", "core", "marrow", "essence"]:
+				player.inventory = Items.add_to_inventory(player.inventory, Items.normalize_item({
+					"id": "item.debug." + mat, "slot": "material", "name": mat.capitalize(), "material": mat, "count": 10}))
+			Bus.toast.emit("The Ledger: ten of every material written into the satchel.")
+		"ambush":
+			_spawn_ambush(3)
+			Bus.toast.emit("The Ledger: the road bites - three bodies close in.")
+		"boss":
+			var entries := DB.bosses
+			if entries.is_empty():
+				return
+			var entry: Dictionary = entries[_debug_counter % entries.size()]
+			var dummy := Dummy.new()
+			dummy.ilvl = maxi(1, c.realm)
+			dummy.position = player.global_position + Vector2(180.0, 0.0)
+			world.add_child(dummy)
+			dummy.become_boss(entry, c.realm)
+			Bus.toast.emit("The Ledger: %s is summoned. Its fall pays in full." % String(entry.get("name", "A boss")))
+		"day":
+			Clock.advance(24.0)
+			Bus.toast.emit("The Ledger: a day passes over the province.")
+		"occurrence":
+			var found := false
+			for d in range(Clock.day, Clock.day + 60):
+				var started := Occurrences.roll_start(d, Game.world_seed, continent, Game.sect_world)
+				if not started.is_empty():
+					started["started_day"] = Clock.day
+					started["ends_day"] = Clock.day + (int(started.get("ends_day", d + 3)) - int(started.get("started_day", d)))
+					Game.occurrence = Occurrences.sanitize(started)
+					found = true
+					break
+			if found:
+				Bus.toast.emit("The Ledger: %s begins today." % String(Game.occurrence.get("kind", "an occurrence")))
+			else:
+				Bus.toast.emit("The Ledger: the world rolls no happening in the next sixty days.")
+		"professions":
+			for prof in DB.professions:
+				Professions.award(Game.professions, String((prof as Dictionary).get("id", "")), 500)
+			Bus.toast.emit("The Ledger: every profession stands at grandmaster.")
+		"youth":
+			Game.born_day = Clock.day - 24 * 20
+			Bus.toast.emit("The Ledger: twenty years old again.")
+	debug_rows()
+
+
 func record_rows() -> Array:
 	match record_tab:
 		0:
@@ -7116,6 +7371,9 @@ func interaction_prompt() -> String:
 		return "H  Release %s" % companion_beast.display_name
 	var best := _nearest_interactable()
 	if best == null:
+		var spoil := _nearest_spoil_index()
+		if spoil >= 0:
+			return "E  Pick up %s" % Items.label((ground_items[spoil] as Dictionary)["item"])
 		return ""
 	if best is Npc:
 		var npc := best as Npc
@@ -7143,6 +7401,11 @@ func interaction_prompt() -> String:
 func _try_interact() -> void:
 	var best := _nearest_interactable()
 	if best == null:
+		# No one to address and nothing to use - but spoils at the feet
+		# answer to the same key. (The pickup stood unwired until the
+		# Worldwright's Ledger made the omission impossible to miss:
+		# drops landed, and no path in play ever gathered them.)
+		_try_pickup()
 		return
 	if best is Npc:
 		_talk(best as Npc)
@@ -8475,6 +8738,7 @@ func _enter_realm(site_id: String = "") -> void:
 	elif realm_cleared and id == RealmAccess.default_id():
 		realm_instance.mark_cleared()
 	player.global_position = realm_instance.entry_position() + Vector2(0, 60)
+	player.reset_physics_interpolation()
 	_realm_floor = player.global_position
 	player.spawn_point = player.global_position
 	phase = "realm"
@@ -8501,6 +8765,7 @@ func _exit_realm() -> void:
 	_set_overworld_active(true)
 	phase = "play"
 	player.global_position = portal_position + Vector2(-80, 40)
+	player.reset_physics_interpolation()
 	player.spawn_point = player.global_position
 	camera_rig.set_bounds(ChunkManager.world_bounds())
 	camera_rig.reset_smoothing()
@@ -8511,7 +8776,9 @@ func _exit_realm() -> void:
 
 # ----------------------------------------------------------------- loot ----
 
-func _try_pickup() -> void:
+## The index of the nearest spoil within reach of the hand, or -1.
+## Shared by the pickup itself and the prompt that offers it.
+func _nearest_spoil_index() -> int:
 	var best_index := -1
 	var best_dist := 70.0
 	for i in ground_items.size():
@@ -8521,6 +8788,11 @@ func _try_pickup() -> void:
 		if dist < best_dist:
 			best_dist = dist
 			best_index = i
+	return best_index
+
+
+func _try_pickup() -> void:
+	var best_index := _nearest_spoil_index()
 	if best_index < 0:
 		return
 	var picked: Dictionary = ground_items[best_index]
@@ -9420,6 +9692,7 @@ func _load_game(slot: int) -> void:
 		# The archive is read once against the restored world, so records the save
 		# already earned do not wait for the next walk to appear.
 		_evaluate_narrative()
+	player.reset_physics_interpolation()
 	Log.info("scene", "loaded slot %d" % slot)
 	Bus.toast.emit("Loaded slot %d." % slot)
 

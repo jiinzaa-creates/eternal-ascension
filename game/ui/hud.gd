@@ -183,6 +183,7 @@ func _draw() -> void:
 	draw_captive_ledger(player)
 	draw_companion_screen(player)
 	draw_record_screen(player)
+	draw_debug_screen(player)
 	draw_dialogue_panel(player)
 	draw_chronicle(player)
 	draw_factions(player)
@@ -1436,6 +1437,48 @@ func draw_record_screen(player: Player) -> void:
 		draw_tooltip(tip, mouse + Vector2(14.0, 12.0))
 
 
+## The Worldwright's Ledger (F10): the debugging grimoire, drawn in the
+## Record's dress - bronze frame, section headers, a cursor on the
+## writable row, and the world's living counts at the foot.
+func draw_debug_screen(player: Player) -> void:
+	if host == null or not bool(host.debug_open):
+		return
+	var view := get_viewport_rect().size
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
+	var rows: Array = host.debug_rows()
+	var actions: Array = host.debug_actions()
+	var selected_id := ""
+	if host.debug_index >= 0 and host.debug_index < actions.size():
+		selected_id = String((actions[host.debug_index] as Dictionary).get("id", ""))
+	var status: Array = host.debug_status_lines()
+	var w := minf(760.0, maxf(320.0, view.x - 32.0))
+	var needed := 150.0 + float(rows.size()) * 19.0 + float(status.size()) * 17.0 + 26.0
+	var h := minf(needed, view.y - 32.0)
+	var x := view.x * 0.5 - w * 0.5
+	var y := minf(64.0, maxf(16.0, view.y - h - 16.0))
+	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), Color("#c8b070", 0.4))
+	_text(Vector2(x + 24.0, y + 34.0), "THE WORLDWRIGHT'S LEDGER", 22, Color("#f0d8a0"))
+	_text(Vector2(x + 24.0, y + 56.0), "A debugging grimoire - what is written here bends the world. Nothing written is hidden from the toasts.", 11, MUTED)
+	var ly := y + 88.0
+	for value in rows:
+		var row: Dictionary = value
+		if String(row.get("kind", "")) == "header":
+			_text(Vector2(x + 24.0, ly + 4.0), String(row.get("label", "")).to_upper(), 10, ACCENT)
+			ly += 21.0
+			continue
+		var selected := String(row.get("id", "")) == selected_id
+		if selected:
+			draw_rect(Rect2(x + 14.0, ly - 13.0, w - 28.0, 18.0), Color("#c8b070", 0.16))
+		_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, 250.0), 11, Color("#f0e2b0") if selected else Color("#d8d2bc"))
+		_text(Vector2(x + 284.0, ly), _fit(String(row.get("detail", "")), 11, w - 308.0), 11, MUTED)
+		ly += 19.0
+	ly += 8.0
+	for line in status:
+		_text(Vector2(x + 24.0, ly), _fit(String(line), 10, w - 48.0), 10, Color("#8fb8a8"))
+		ly += 17.0
+	_text(Vector2(x + 24.0, y + h - 12.0), "Arrows choose - ENTER writes it - F10, E or Esc closes", 10, MUTED)
+
+
 ## A hover card (M71 tooltips): the full text of a row the page had to
 ## truncate, wrapped and kept inside the view. First line is the label.
 func draw_tooltip(lines: Array, anchor: Vector2) -> void:
@@ -2448,7 +2491,7 @@ func draw_toasts() -> void:
 
 
 func draw_help() -> void:
-	var lines := "WASD move · SHIFT sprint · LMB technique · RMB weapon strike · CTRL guard · SPACE dodge · F meditate · G tribulation · E interact · P party · H bind · L captives · J chronicle · K standings · Y sects · N ranks · O ledger · 7 council · 0 sect · . stories · , archive · Z blank page · C sheet · X settings · 1-6 slot · Q cycle · [ ] bar · B bars · I satchel (U drinks a pill) · M map · 8 save · 9 load · ` mute · ? hide"
+	var lines := "WASD move · SHIFT sprint · LMB technique · RMB weapon strike · CTRL guard · SPACE dodge · F meditate · G tribulation · E interact · P party · H bind · L captives · J chronicle · K standings · Y sects · N ranks · O ledger · 7 council · 0 sect · . stories · , archive · Z blank page · C sheet · X settings · F10 worldwright's ledger · 1-6 slot · Q cycle · [ ] bar · B bars · I satchel (U drinks a pill) · M map · 8 save · 9 load · ` mute · ? hide"
 	var trade := "At a merchant: 1-6 buy/sell · TAB switch · E close · T travel · M map"
 	var pad := "Gamepad: left stick move · right stick aim · X attack · LS click guard · A dodge · B interact · Y meditate · RB sprint · LB shop · DPAD travel/waypoint"
 	# The skill bar owns the bottom 120 px. Help lives above it, wrapped to the

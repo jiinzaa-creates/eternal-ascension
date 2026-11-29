@@ -335,7 +335,15 @@ func _physics_process(delta: float) -> void:
 			_wander = Vector2(randf_range(-18.0, 18.0), randf_range(-18.0, 18.0))
 		velocity = _wander
 	move_and_slide()
-	animator.update(delta, velocity.length() / maxf(1.0, speed), false, false, false, false, false, false)
+
+
+## Presentation runs at render rate, not physics rate: the pose and
+## stride follow the eye while the body's logic keeps the physics
+## clock (the player has always presented this way). A companion's
+## swing is the party path's own flag, read here as it was there.
+func _process(delta: float) -> void:
+	animator.update(delta, velocity.length() / maxf(1.0, speed), false,
+		in_party and _party_swing > 0.0, false, false, false, false)
 	_present_sprite()
 	queue_redraw()
 
@@ -556,10 +564,6 @@ func _party_process(delta: float) -> void:
 			else:
 				velocity = Vector2.ZERO
 	move_and_slide()
-	animator.update(delta, velocity.length() / maxf(1.0, speed), false,
-		_party_swing > 0.0, false, false, false, false)
-	_present_sprite()
-	queue_redraw()
 
 
 func _nearest_foe() -> Node2D:
