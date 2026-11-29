@@ -670,6 +670,16 @@ func _run() -> void:
 	Game.occurrence = {}
 	main._occurrence_day = Clock.day
 
+	# Beasts (M36): migration moves the wilds - the frost in the
+	# first season holds no moonfangs, whatever the stream says.
+	var frost_seen: Dictionary = {}
+	for i in 24:
+		var migrated := Beasts.roll_on(DB.spirit_beasts, "biome.frost", Rng.stream("beast_migration", 5, i), 0)
+		if not migrated.is_empty():
+			frost_seen[String(migrated.get("id", ""))] = true
+	check(not frost_seen.has("beast.moonfang"), "the migrated herd is truly gone from the frost")
+	check(not frost_seen.is_empty(), "other beasts still walk the frost")
+
 	var herbs := 0
 	for node in main.interactables:
 		if node.kind == Interactable.Kind.HERB and herbs < 2:

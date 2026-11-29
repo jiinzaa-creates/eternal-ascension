@@ -9246,8 +9246,8 @@ func _item_architecture_tests() -> void:
 func _boss_and_beast_tests() -> void:
 	print("[beasts] species, habitats and cores")
 
-	check(DB.spirit_beasts.size() == 4, "four spirit beast species ship")
-	check(int(DB.counts()["spirit_beasts"]) == 4, "the registry counts the species")
+	check(DB.spirit_beasts.size() == 8, "eight spirit beast species ship")
+	check(int(DB.counts()["spirit_beasts"]) == 8, "the registry counts the species")
 	check(int(DB.counts()["bosses"]) >= 1, "the registry counts the bosses")
 	var beast_ids: Dictionary = {}
 	for entry in DB.spirit_beasts:
@@ -9259,7 +9259,7 @@ func _boss_and_beast_tests() -> void:
 		check(not (species["biomes"] as Dictionary).is_empty(), "%s lives somewhere" % id)
 		check(String((species["core"] as Dictionary)["name"]) != "", "%s leaves a core" % id)
 		check(String(species["color"]).begins_with("#"), "%s has a colour" % id)
-	check(beast_ids.size() == 4, "every species id is distinct")
+	check(beast_ids.size() == 8, "every species id is distinct")
 	check(Beasts.is_valid_id(DB.spirit_beasts, "beast.moonfang"), "a known species is found")
 	check(not Beasts.is_valid_id(DB.spirit_beasts, "beast.nope"), "an unknown species is rejected")
 
@@ -9292,6 +9292,17 @@ func _boss_and_beast_tests() -> void:
 		seen_species[String(rolled.get("id", ""))] = true
 	check(not seen_species.has("beast.stoneback"), "a roll never leaves a species' habitat")
 	check(seen_species.size() >= 2, "a habitat roll reaches more than one species")
+	check(Beasts.count(DB.spirit_beasts) == 8, "eight species walk the wilds")
+	for biome_id in ["biome.desert", "biome.volcanic", "biome.sacred", "biome.forbidden"]:
+		check(Beasts.residents(DB.spirit_beasts, biome_id).size() >= 2, "no biome is a one-beast country: " + biome_id)
+	var moonfang := Beasts.profile(DB.spirit_beast("beast.moonfang"))
+	check(Beasts.effective_weight(moonfang, "biome.verdant", 0) == 12, "in its home season the herd crowds in double")
+	check(Beasts.effective_weight(moonfang, "biome.frost", 0) == 0, "and the far grounds stand empty of it")
+	check(Beasts.effective_weight(moonfang, "biome.frost", 91) == 2, "a season on, the migration has moved")
+	var frost_ids: Array = []
+	for entry in Beasts.residents_on(DB.spirit_beasts, "biome.frost", 0):
+		frost_ids.append(String((entry as Dictionary)["species"]["id"]))
+	check(not frost_ids.has("beast.moonfang"), "the frost has no moonfangs in the first season")
 
 	var stoneback := Beasts.profile(DB.spirit_beast("beast.stoneback"))
 	var as_enemy := Beasts.enemy_entry(stoneback)
@@ -9303,7 +9314,7 @@ func _boss_and_beast_tests() -> void:
 	check(int(core["rarity"]) == 2 and int(core["ilvl"]) == 4, "a core carries its rarity and level")
 	check(String(core["id"]).begins_with("item.core.beast.stoneback"), "a core id names its species")
 	check(int(core["value"]) > 0, "a core is worth something")
-	check(Beasts.count(DB.spirit_beasts) == 4, "the species count is four")
+	check(Beasts.count(DB.spirit_beasts) == 8, "the species count is eight")
 	check(Beasts.all([{}, "junk"]).size() == 1, "malformed entries are skipped")
 
 	print("[bosses] phases, adds and rewards")
