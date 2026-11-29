@@ -3942,6 +3942,69 @@ func _loot_tests() -> void:
 	check(not beast_body.is_elite, "a beast keeps its own rank")
 	beast_body.queue_free()
 
+	# The ladder (Itemization Phase D): magic, rare, champion.
+	check(DB.monster_affixes.size() == 8, "the monster affix pool stands at eight")
+	var pool_ok := true
+	for maffix in DB.monster_affixes:
+		if String(maffix.get("epithet", "")) == "":
+			pool_ok = false
+	check(pool_ok, "every monster affix carries an epithet for the title")
+
+	var magic_body := Dummy.new()
+	add_child(magic_body)
+	var base_hp := magic_body.hp_max
+	magic_body.make_magic()
+	check(magic_body.monster_tier == "magic" and approx(magic_body.hp_max, base_hp * 1.6),
+		"a magic body carries magic health")
+	check(magic_body.display_name.begins_with("Qi-Infused "), "a magic body is named as one")
+	magic_body.make_elite()
+	check(magic_body.monster_tier == "magic" and not magic_body.is_elite, "one tier per body")
+	magic_body.queue_free()
+
+	var rare_rng := RandomNumberGenerator.new()
+	rare_rng.seed = 777
+	var rare_body := Dummy.new()
+	add_child(rare_body)
+	rare_body.make_rare(rare_rng)
+	check(rare_body.monster_tier == "rare" and rare_body.monster_affixes.size() >= 1
+		and rare_body.monster_affixes.size() <= 2, "a rare body carries one or two affixes")
+	check(rare_body.display_name.contains(" the "), "a rare body is titled by its affixes")
+	check(rare_body.hp_max > base_hp * 2.0, "a rare body outweighs a magic one")
+	rare_body.queue_free()
+
+	var champ_body := Dummy.new()
+	add_child(champ_body)
+	champ_body.make_champion()
+	check(champ_body.monster_tier == "champion" and approx(champ_body.hp_max, base_hp * 6.0),
+		"a champion carries a mini-boss body")
+	check(champ_body.display_name.begins_with("Champion "), "a champion is named as one")
+	champ_body.queue_free()
+	var champ_beast := Dummy.new()
+	add_child(champ_beast)
+	champ_beast.become_beast(Beasts.profile(DB.spirit_beast("beast.moonfang")), 2)
+	champ_beast.make_champion()
+	check(champ_beast.monster_tier == "normal", "a beast refuses the champion's class")
+	champ_beast.queue_free()
+
+	for source in ["kill.magic", "kill.rare", "kill.champion", "kill.world_boss"]:
+		var rolled_table := rules.roll(source, 8, 5150, 3)
+		check(String(rolled_table["table"]) == source and not (rolled_table["items"] as Array).is_empty(),
+			"the %s table pays" % source)
+	var rare_ok := true
+	for i in 40:
+		for item in (rules.roll("kill.rare", 8, 6000 + i, 0)["items"] as Array):
+			var piece: Dictionary = item
+			if Items.is_equipment(String(piece["slot"])) and int(piece["rarity"]) < 1:
+				rare_ok = false
+	check(rare_ok, "rare-tier gear never rolls mundane")
+
+	var wardens_flagged := true
+	for boss_entry in DB.bosses:
+		if not bool((boss_entry as Dictionary).get("world_boss", false)):
+			wardens_flagged = false
+	check(wardens_flagged and bool(Boss.profile(DB.boss("boss.tomb_warden")).get("world_boss", false)),
+		"every warden stands designated a world boss, and the profile keeps it")
+
 
 # ------------------------------------------------------------ cultivation ----
 

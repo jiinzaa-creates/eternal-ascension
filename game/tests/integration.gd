@@ -3818,6 +3818,68 @@ func _run() -> void:
 		var m43_piece: Dictionary = main.ground_items[m43_items_before]["item"]
 		check(int(m43_piece["ilvl"]) >= 5, "the elite table adds its level bonus")
 
+	# --- the ladder in the world (Itemization Phase D) -----------------------
+	var pd_rng := RandomNumberGenerator.new()
+	pd_rng.seed = 20261129
+	var pd_magic := Dummy.new()
+	pd_magic.ilvl = 3
+	main.world.add_child(pd_magic)
+	pd_magic.global_position = player.global_position + Vector2(260, 0)
+	pd_magic.make_magic()
+	var pd_magic_before: int = main.ground_items.size()
+	pd_magic.take_hit(99999.0, Vector2.ZERO, 999.0)
+	await get_tree().process_frame
+	var pd_magic_source := ""
+	for i in range(pd_magic_before, main.ground_items.size()):
+		pd_magic_source = String((main.ground_items[i]["item"] as Dictionary).get("source", ""))
+	check(pd_magic_source == "kill.magic", "a magic body's fall pays the magic table")
+
+	var pd_rare := Dummy.new()
+	pd_rare.ilvl = 3
+	main.world.add_child(pd_rare)
+	pd_rare.global_position = player.global_position + Vector2(280, 0)
+	pd_rare.make_rare(pd_rng)
+	check(pd_rare.monster_affixes.size() >= 1, "a rare body in the world wears its affixes")
+	# The kill shot must not be answered: thornback reflects against the
+	# body's combat target (the player by default), and a test blow is
+	# far heavier than any real one. Its reflection is the affix's own
+	# behaviour, not this block's question.
+	pd_rare.monster_affixes = pd_rare.monster_affixes.filter(
+		func(e: Variant) -> bool: return String((e as Dictionary).get("id", "")) != "maffix.thornback")
+	var pd_rare_before: int = main.ground_items.size()
+	pd_rare.take_hit(99999.0, Vector2.ZERO, 999.0)
+	await get_tree().process_frame
+	var pd_rare_sources: Dictionary = {}
+	for i in range(pd_rare_before, main.ground_items.size()):
+		pd_rare_sources[String((main.ground_items[i]["item"] as Dictionary).get("source", ""))] = true
+	check(pd_rare_sources.has("kill.rare"), "a rare body's fall pays the rare table")
+
+	var pd_champ := Dummy.new()
+	pd_champ.ilvl = 3
+	main.world.add_child(pd_champ)
+	pd_champ.global_position = player.global_position + Vector2(300, 0)
+	pd_champ.make_champion()
+	var pd_champ_before: int = main.ground_items.size()
+	pd_champ.take_hit(99999.0, Vector2.ZERO, 999.0)
+	await get_tree().process_frame
+	var pd_champ_sources: Dictionary = {}
+	for i in range(pd_champ_before, main.ground_items.size()):
+		pd_champ_sources[String((main.ground_items[i]["item"] as Dictionary).get("source", ""))] = true
+	check(pd_champ_sources.has("kill.champion"), "a champion's fall pays the champion table")
+
+	var pd_beast := Dummy.new()
+	main.world.add_child(pd_beast)
+	pd_beast.global_position = player.global_position + Vector2(320, 0)
+	pd_beast.become_beast(DB.spirit_beast("beast.moonfang"), 3, 3, false)
+	var pd_beast_before: int = main.ground_items.size()
+	pd_beast.take_hit(1000000.0, Vector2.ZERO, 0.0, 1.0)
+	await get_tree().process_frame
+	var pd_beast_sources: Dictionary = {}
+	for i in range(pd_beast_before, main.ground_items.size()):
+		pd_beast_sources[String((main.ground_items[i]["item"] as Dictionary).get("source", ""))] = true
+	check(pd_beast_sources.has("kill.rare") and pd_beast_sources.has("beast.beast.moonfang"),
+		"an Ancient beast pays its core and the rare table")
+
 	var m43_chest := Interactable.new()
 	m43_chest.setup(Interactable.Kind.CHEST, "chest.m43.test", "Test chest")
 	main.world.add_child(m43_chest)
