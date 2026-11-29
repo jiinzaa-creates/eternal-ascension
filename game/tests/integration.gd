@@ -1360,8 +1360,14 @@ func _run() -> void:
 	# Provenance is stamped where the spoils are laid down.
 	main.ground_items.clear()
 	main._drop_loot("kill.wild", player.global_position, 6, 777001)
-	check(main.ground_items.size() == 1, "a wild kill lays one spoil")
-	if main.ground_items.size() == 1:
+	# The table rolls one or two spoils; which one turns on the
+	# shared counter's position, which earlier blocks move by
+	# however many wild kills their pacing produced. The contract
+	# is the funnel and the stamp, not the stream's mood — a first
+	# Phase I CI run caught the exact-count form failing on a
+	# two-spoil roll.
+	check(main.ground_items.size() >= 1, "a wild kill lays its spoils")
+	if main.ground_items.size() >= 1:
 		var spoil: Dictionary = (main.ground_items[0] as Dictionary)["item"]
 		check(String(spoil.get("source", "")) == "kill.wild", "the spoil remembers its table")
 		check(int(spoil.get("gen_version", 0)) == ItemGen.GEN_VERSION, "the spoil carries the generation version")
