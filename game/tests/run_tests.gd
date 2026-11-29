@@ -3540,6 +3540,21 @@ func _crafting_tests() -> void:
 	var relic := Uniques.new(DB).make("item.unique.hollow_moon_blade")
 	var relic_refused := rules.refine(relic, 1, 0, 1.0)
 	check(not bool(relic_refused["ok"]) and String(relic_refused["reason"]).contains("relic"), "a relic refuses the smith")
+	check(DB.divine_materials.size() == 2, "two divine materials are authored")
+	check(DivineMaterials.for_source(DB.divine_materials, "boss.forbidden_domain").size() == 1, "the sovereign holds the forgeheart")
+	check(DivineMaterials.for_source(DB.divine_materials, "boss.tomb_warden").is_empty(), "lesser bosses hold none")
+	var star_iron := DivineMaterials.item_for(DB.divine_material("item.divine.star_iron"), 3)
+	check(String(star_iron.get("slot", "")) == "material" and String(star_iron.get("material", "")) == "divine", "star iron is a divine material")
+	check(int(star_iron.get("rarity", 0)) == ItemGen.RARITY_NAMES.size() - 1, "a divine material carries the top rarity")
+	check(DivineMaterials.holds([star_iron], "item.divine.star_iron"), "a held instance answers to its authored name")
+	var divine_refined := rules.refine(target, 77, 0, 1.0, 1.0, true)
+	check(bool(divine_refined["ok"]) and int((divine_refined["item"] as Dictionary)["rarity"]) == 2, "a divine refine raises the piece a tier")
+	var divine_holds := true
+	for seed_try in range(40, 48):
+		var d_try := rules.refine(target, seed_try, 0, 1.0, 1.0, true)
+		if not bool(d_try["ok"]) or bool(d_try["failed"]):
+			divine_holds = false
+	check(divine_holds, "the divine fire never fails across seeds")
 
 	check(Crafting.disassemble_ore(target) == 1 + 2 + 1, "ore scales with rarity and level")
 	check(Crafting.disassemble_ore(_item_for("item.test.material4", "material", "Ore")) == 0, "a material cannot be broken down")

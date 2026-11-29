@@ -700,6 +700,46 @@ func _run() -> void:
 	player.passives = passives_before
 	player.rebuild_stats()
 
+	# Divine materials (Directive 12.1): the Folded One's fall
+	# grants its material, and the forge spends it on a sure raise.
+	var divine_stones := Game.spirit_stones
+	var divine_contrib := Game.sect_contribution
+	var divine_crafts := Game.crafts_made
+	var divine_standing: Dictionary = Game.faction_standing.duplicate(true)
+	var divine_slain: Dictionary = main.bosses_slain.duplicate(true)
+	var divine_inv: Array = player.inventory.duplicate(true)
+	main._on_boss_defeated("boss.spatial_fracture", player.global_position)
+	check(DivineMaterials.holds(player.inventory, "item.divine.star_iron"), "the folded one's fall grants its star iron")
+	player.pick_up(Items.normalize_item({
+		"id": "item.divine.test_blade", "base": "base.sword.iron_jian", "slot": "weapon",
+		"name": "Iron Jian", "ilvl": 3, "rarity": 1, "value": 20, "durability": 120.0, "mods": []}))
+	Game.spirit_stones = 100000
+	var divine_blade: Dictionary = {}
+	for entry in player.inventory:
+		if String((entry as Dictionary).get("id", "")) == "item.divine.test_blade":
+			divine_blade = entry
+	var divine_ids_before: Array = []
+	for entry in player.inventory:
+		divine_ids_before.append(String((entry as Dictionary).get("id", "")))
+	main._forge_refine(divine_blade)
+	# A refine regenerates the piece, so the raised blade carries a
+	# fresh id: it is the weapon that was not in the satchel before.
+	var divine_raised := false
+	for entry in player.inventory:
+		var now: Dictionary = entry
+		if not divine_ids_before.has(String(now.get("id", ""))) \
+				and String(now.get("base", "")) == "base.sword.iron_jian" \
+				and int(now.get("rarity", 0)) == 2:
+			divine_raised = true
+	check(divine_raised, "the divine refine raises the blade a tier")
+	check(DivineMaterials.held(player.inventory).is_empty(), "the star iron is spent in the raising")
+	player.inventory = divine_inv
+	Game.spirit_stones = divine_stones
+	Game.sect_contribution = divine_contrib
+	Game.crafts_made = divine_crafts
+	Game.faction_standing = divine_standing
+	main.bosses_slain = divine_slain
+
 	var herbs := 0
 	for node in main.interactables:
 		if node.kind == Interactable.Kind.HERB and herbs < 2:
@@ -2537,14 +2577,27 @@ func _run() -> void:
 	ai_striker.memory = 5.0
 	ai_striker._provoked = true
 	ai_striker._last_seen = player.global_position
-	var ai_struck := false
+	# The windup ticks on idle frames, so a physics-frame wait can
+	# starve it under load - CI failed this check once while three
+	# local runs passed. Poll on idle frames like the rest of the
+	# suite, and take evasion out of the landing the same way the
+	# blow and parry blocks do.
+	var struck_dex := player.attrs.get_attr("dex")
+	player.attrs.add("dex", -struck_dex)
+	player.rebuild_stats()
+	var struck_agi := player.stats.base.get_attr("agi")
+	player.stats.base.add("agi", -struck_agi)
+	var struck_body := player.stats.realm_body_bonus
+	player.stats.realm_body_bonus = 0
+	player.stats.add_pct["evasion"] = 0.0
+	player.stats.flat_attrs["agi"] = 0.0
 	var ai_hit_hp := player.hp
-	for i in 70:
-		await get_tree().physics_frame
-		if player.hp < ai_hit_hp:
-			ai_struck = true
-			break
+	var ai_struck := await until(func() -> bool: return player.hp < ai_hit_hp, 900)
 	check(ai_struck, "a wound-up blow lands on a body that stays in reach")
+	player.attrs.add("dex", struck_dex)
+	player.stats.base.add("agi", struck_agi)
+	player.stats.realm_body_bonus = struck_body
+	player.rebuild_stats()
 
 	ai_striker._windup = 0.4
 	ai_striker.stagger(999.0)
@@ -3051,13 +3104,21 @@ func _run() -> void:
 	var m41_prev_armor: Dictionary = player.equipment.get("armor", {})
 	var m41_prev_hp := player.hp
 	var m41_prev_qi := player.cultivation.qi
-	player.equipment["weapon"] = m41_blade
+	# The blade-only check must establish its own precondition: kill
+	# effects sum across EVERY worn relic, so any mend piece the
+	# suite left on the body would heal here and read as the blade
+	# mending. Wear the blade alone for the first kill (the set
+	# block's pattern), then put the kit back for the sash.
+	var m41_prev_kit: Dictionary = player.equipment.duplicate(true)
+	player.equipment = {"weapon": m41_blade}
 	player.rebuild_stats()
 	player.hp = 40.0
 	player.cultivation.qi = 0.0
 	player.on_kill(1)
 	check(player.cultivation.qi > 0.0, "the Hollow Moon Blade returns Qi on a kill")
 	check(approx(player.hp, 40.0), "and no health")
+	player.equipment = m41_prev_kit
+	player.equipment["weapon"] = m41_blade
 	player.equipment["armor"] = m41_sash
 	player.rebuild_stats()
 	player.hp = 40.0
