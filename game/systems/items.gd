@@ -42,7 +42,7 @@ const FIELDS: Array[String] = [
 	"category", "ilvl", "rarity", "rarity_name", "name", "quality", "implicit",
 	"implicits", "base_damage", "armor", "mods", "value", "unique", "named",
 	"unidentified", "lore", "set", "teaches_passive", "material", "potency", "count",
-	"enchant", "durability",
+	"enchant", "durability", "locked",
 ]
 
 
@@ -196,6 +196,7 @@ static func normalize_item(value: Variant) -> Dictionary:
 	out["value"] = maxi(0, int(data.get("value", 0)))
 	out["unique"] = bool(data.get("unique", false))
 	out["named"] = bool(data.get("named", false))
+	out["locked"] = bool(data.get("locked", false))
 	out["unidentified"] = bool(data.get("unidentified", false))
 	out["lore"] = String(data.get("lore", ""))
 	out["set"] = String(data.get("set", ""))
@@ -415,6 +416,13 @@ static func material_key(item: Dictionary) -> String:
 ## mods sleep until an appraisal wakes them.
 static func is_unidentified(item: Dictionary) -> bool:
 	return bool(item.get("unidentified", false))
+
+
+## A locked piece (Itemization Phase I, directive §18) refuses the
+## irreversible exits — sale, disassembly, fusion — until its owner
+## unlocks it on the satchel screen. Locking changes nothing else.
+static func is_locked(item: Dictionary) -> bool:
+	return bool(item.get("locked", false))
 
 
 ## What an appraisal costs: deeper work and rarer makes take a keener eye.

@@ -1894,7 +1894,7 @@ func draw_gear(player: Player) -> void:
 		if index == selected:
 			draw_rect(rect, Color("#7fd3e0", 0.85), false, 2.0)
 		_text(rect.position + Vector2(4.0, 14.0), _fit(Items.label(item), 9, cell.x - 8.0), 9, _item_color(item))
-		_text(rect.position + Vector2(4.0, 28.0), _fit(Inventory.slot_label(item), 9, cell.x - 8.0), 9, Color("#5c6b73"))
+		_text(rect.position + Vector2(4.0, 28.0), _fit(Inventory.slot_label(item) + (" · locked" if Items.is_locked(item) else ""), 9, cell.x - 8.0), 9, Color("#5c6b73"))
 	_text(grid_origin + Vector2(0.0, 5.0 * (cell.y + 4.0) + 18.0), "Page %d/%d" % [page + 1, pages], 11, MUTED)
 
 	# Worn slots, kept beside the grid rather than in it: they are not carried.
@@ -1928,6 +1928,12 @@ func draw_gear(player: Player) -> void:
 	cy += 22.0
 	_text(Vector2(cx, cy), "%s · value %d · sells for %d" % [Inventory.slot_label(chosen), int(chosen.get("value", 0)), Economy.sell_value(chosen)], 11, MUTED)
 	cy += 18.0
+	if Items.is_locked(chosen):
+		_text(Vector2(cx, cy), "Locked — it cannot be sold, broken down, or fused. L unlocks it.", 11, Color("#d8c070"))
+		cy += 18.0
+	elif Items.is_equipment(String(chosen.get("slot", ""))):
+		_text(Vector2(cx, cy), "L locks it · H highlights pieces like it · X hides them.", 11, Color("#5c6b73"))
+		cy += 18.0
 	var lore := String(chosen.get("lore", ""))
 	if lore != "":
 		_text(Vector2(cx, cy), _fit(lore, 11, 358.0), 11, Color("#d8c070"))

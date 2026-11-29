@@ -181,6 +181,7 @@ func new_run(seed_value: int = 0) -> void:
 	kills = 0
 	species_kills = {}
 	loot_counters = {}
+	loot_filter = LootFilter.default_settings()
 	karma = 0
 	spirit_stones = 0
 	discovered.clear()
@@ -272,6 +273,11 @@ func register_kill() -> void:
 ## bestiary to read — this is the record, kept beside the kill count.
 var species_kills: Dictionary = {}
 
+## The loot filter's settings (Itemization Phase I, directive §19):
+## a preset id plus the player's custom rules, sanitized on load by
+## LootFilter. Presentation only — it never touches generation.
+var loot_filter: Dictionary = LootFilter.default_settings()
+
 
 ## Counts a kill against its species; returns true only for the first.
 func record_species_kill(key: String) -> bool:
@@ -303,6 +309,7 @@ func to_dict() -> Dictionary:
 		"kills": kills,
 		"species_kills": species_kills.duplicate(true),
 		"loot_counters": loot_counters.duplicate(true),
+		"loot_filter": loot_filter.duplicate(true),
 		"karma": karma,
 		"spirit_stones": spirit_stones,
 		"discovered": discovered.duplicate(),
@@ -365,6 +372,7 @@ func from_dict(data: Dictionary) -> void:
 	world_seed = int(data.get("world_seed", world_seed))
 	Rng.set_world_seed(world_seed)
 	kills = int(data.get("kills", 0))
+	loot_filter = LootFilter.sanitize(data.get("loot_filter", {}))
 	species_kills = {}
 	var species_value: Variant = data.get("species_kills", {})
 	if typeof(species_value) == TYPE_DICTIONARY:

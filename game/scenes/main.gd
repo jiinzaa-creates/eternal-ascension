@@ -235,6 +235,20 @@ var _away_notes: Array = []
 var _wilds_recovered := 0
 var interactables: Array = []
 var ground_items: Array = []
+
+## The ground's hard bound (Itemization Phase I): past this many
+## spoils, the oldest unremarkable drops fade — relics and whatever
+## the loot filter highlights are the last to go. Ground loot was
+## never the player's property; the satchel is where keeping lives.
+const MAX_GROUND_ITEMS := 300
+
+
+func _enforce_ground_cap() -> void:
+	while ground_items.size() > MAX_GROUND_ITEMS:
+		var fade := LootFilter.pick_fade(ground_items, Game.loot_filter)
+		if fade < 0:
+			return
+		ground_items.remove_at(fade)
 var quests: QuestLog
 var realm_instance: HiddenRealm = null
 var _realm_floor := Vector2.ZERO
@@ -1630,6 +1644,9 @@ func _sell_index(index: int) -> void:
 	if index < 0 or index >= player.inventory.size():
 		return
 	var item: Dictionary = player.inventory[index]
+	if Items.is_locked(item):
+		Bus.toast.emit("%s is locked — unlock it in the satchel before selling." % Items.label(item))
+		return
 	# A stack is sold whole, so the price is the whole stack's, at the open merchant's rate.
 	var price := _sell_value(item)
 	player.inventory.remove_at(index)
@@ -2267,6 +2284,9 @@ func _forge_enchant(item: Dictionary, enchantment: Dictionary) -> void:
 
 
 func _forge_fuse(chassis: Dictionary, donor: Dictionary) -> void:
+	if Items.is_locked(chassis) or Items.is_locked(donor):
+		Bus.toast.emit("A locked piece cannot be fused — unlock it in the satchel first.")
+		return
 	var rules: Dictionary = crafting.action("fuse")
 	var check := Crafting.check(rules, player.inventory, Game.spirit_stones, player.cultivation.realm)
 	if not bool(check.get("ok", false)):
@@ -2562,6 +2582,9 @@ func _forge_hone(item: Dictionary) -> void:
 
 
 func _forge_disassemble(item: Dictionary) -> void:
+	if Items.is_locked(item):
+		Bus.toast.emit("%s is locked — unlock it in the satchel before breaking it down." % Items.label(item))
+		return
 	var salvage := Crafting.salvage_return(item)
 	if int(salvage.get("ore", 0)) <= 0:
 		Bus.toast.emit("That cannot be broken down.")
@@ -3806,6 +3829,31 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("use_item"):
 			use_selected_item()
 			return
+		if event is InputEventKey and event.pressed and not event.echo and not rows.is_empty():
+			var code := (event as InputEventKey).physical_keycode
+			if code == 0:
+				code = (event as InputEventKey).keycode
+			if code == KEY_L or code == KEY_H or code == KEY_X:
+				gear_index = clampi(gear_index, 0, rows.size() - 1)
+				var picked: Dictionary = rows[gear_index]
+				if code == KEY_L:
+					picked["locked"] = not Items.is_locked(picked)
+					Bus.toast.emit("%s is %s." % [Items.label(picked),
+						"locked" if Items.is_locked(picked) else "unlocked"])
+					Bus.player_stats_changed.emit()
+					return
+				if not Items.is_equipment(String(picked.get("slot", ""))):
+					Bus.toast.emit("Filter rules are made from gear.")
+					return
+				var rules_now: Array = (Game.loot_filter.get("custom", []) as Array).duplicate()
+				if rules_now.size() >= LootFilter.MAX_RULES:
+					Bus.toast.emit("The filter already holds %d custom rules." % LootFilter.MAX_RULES)
+					return
+				rules_now.append(LootFilter.rule_from_item(picked,
+					"highlight" if code == KEY_H else "hide"))
+				Game.loot_filter["custom"] = rules_now
+				Bus.toast.emit("Filter rule added: %s." % LootFilter.describe_rule(rules_now[rules_now.size() - 1]))
+				return
 		if event.is_action_pressed("ui_down"):
 			gear_index = Inventory.move_cursor(gear_index, Inventory.COLS, rows.size())
 			return
@@ -6957,6 +7005,23 @@ func settings_rows() -> Array:
 			"Whether people can be subdued, bound and kept. Turning it off refuses new binds; a run that already holds captives keeps them."))
 		out.append(_option_row("music", "Ambient music",
 			"The synthesized score that plays under the title and the province. It shares the volume above and is never required to play."))
+		var filter_preset := String(Game.loot_filter.get("preset", "filter.cultivator"))
+		var filter_rules: Array = Game.loot_filter.get("custom", [])
+		out.append({
+			"kind": "loot_filter", "key": "loot_filter", "action": "loot_filter", "label": "Loot filter",
+			"value": LootFilter.preset_name(filter_preset),
+			"detail": "%s Custom rules: %d. The filter shapes how drops are drawn — never what drops. It is saved with the run." % [
+				LootFilter.preset_desc(filter_preset), filter_rules.size()],
+			"hint": "←/→ chooses the filter. Custom rules are made from the satchel: H highlights pieces like the selected one, X hides them.",
+		})
+		if not filter_rules.is_empty():
+			out.append({
+				"kind": "loot_filter_clear", "key": "loot_filter_clear", "action": "loot_filter_clear",
+				"label": "Custom filter rules",
+				"value": "%d — ENTER clears" % filter_rules.size(),
+				"detail": "Rules you made from pieces in the satchel, judged before the preset. Clearing removes them all; the preset stays.",
+				"hint": "ENTER clears every custom rule.",
+			})
 	else:
 		for action in Options.REBINDABLE:
 			out.append({
@@ -6987,6 +7052,18 @@ func _settings_activate(index: int) -> void:
 			Bus.toast.emit("%s %s." % [String(row.get("label", key)), "on" if on else "off"])
 		"volume":
 			Options.adjust_volume(10)
+		"loot_filter":
+			Game.loot_filter["preset"] = LootFilter.cycled_preset(
+				String(Game.loot_filter.get("preset", "filter.cultivator")), 1)
+			Bus.toast.emit("Loot filter: %s." % LootFilter.preset_name(String(Game.loot_filter["preset"])))
+			Bus.player_stats_changed.emit()
+			return
+		"loot_filter_clear":
+			Game.loot_filter["custom"] = []
+			settings_index = maxi(0, settings_index - 1)
+			Bus.toast.emit("Every custom filter rule is cleared.")
+			Bus.player_stats_changed.emit()
+			return
 		"binding":
 			settings_rebind_action = String(row.get("action", ""))
 			Bus.toast.emit("Press the new key for %s. ESC cancels." % String(row.get("label", "action")))
@@ -7011,6 +7088,10 @@ func _settings_adjust(delta: int) -> void:
 			Options.set_value(String(row.get("key", "")), delta > 0)
 		"volume":
 			Options.adjust_volume(5 * delta)
+		"loot_filter":
+			Game.loot_filter["preset"] = LootFilter.cycled_preset(
+				String(Game.loot_filter.get("preset", "filter.cultivator")), delta)
+			Bus.toast.emit("Loot filter: %s." % LootFilter.preset_name(String(Game.loot_filter["preset"])))
 		_:
 			return
 	_apply_options()
@@ -8386,6 +8467,7 @@ func _loot(node: Interactable, ilvl: int, verb: String, table_id: String = "ches
 		})
 		Bus.item_dropped.emit(item, node.global_position)
 		names.append(Items.label(item))
+	_enforce_ground_cap()
 	Bus.toast.emit("The %s holds %s." % [verb, ", ".join(names)])
 
 
@@ -9116,6 +9198,7 @@ func _on_beast_slain(at: Vector2, species_id: String, ilvl: int, rank: int = 1, 
 	var core := Beasts.core_item(species, ilvl, Game.next_loot_counter("beast.core"), bonus)
 	core["source"] = "beast." + species_id
 	ground_items.append({"x": at.x - 18.0, "y": at.y + 10.0, "item": core})
+	_enforce_ground_cap()
 	Bus.item_dropped.emit(core, at)
 	Bus.toast.emit("The %s leaves a %s." % [String(species.get("name", "beast")), String(core.get("name", "core"))])
 	_report_quests("kill", species_id, 1)
@@ -9288,6 +9371,7 @@ func _on_boss_defeated(id: String, at: Vector2) -> void:
 				"item": gift,
 			})
 			Bus.item_dropped.emit(gift, at)
+			_enforce_ground_cap()
 		Bus.toast.emit("The %s is conquered." % realm_instance.realm_name)
 	# Boss ids are already stable `boss.*` keys, matching the relic's source.
 	_grant_unique(id)
@@ -9505,6 +9589,7 @@ func _drop_loot(source: String, at: Vector2, ilvl: int, key: int, offset: float 
 		Game.spirit_stones += stones
 		Bus.player_stats_changed.emit()
 		Bus.toast.emit("%d spirit stones among the spoils." % stones)
+	_enforce_ground_cap()
 	return result
 
 
