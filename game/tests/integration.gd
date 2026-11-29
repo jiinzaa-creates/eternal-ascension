@@ -557,6 +557,43 @@ func _run() -> void:
 	Game.professions = exp_professions
 	player.rebuild_stats()
 
+	# Poisons (M45): a venom is worked into the edge, not drunk, and a
+	# landed swing leaves it in the wound.
+	player.pick_up(Items.normalize_item({
+		"id": "item.venom.world", "base": "base.vial.serpent_venom", "slot": "consumable",
+		"name": "Serpent Venom", "ilvl": 2}))
+	var venom_index := -1
+	for i in player.inventory.size():
+		if String((player.inventory[i] as Dictionary).get("id", "")) == "item.venom.world":
+			venom_index = i
+	check(venom_index >= 0, "the venom is carried")
+	main.gear_index = venom_index
+	main.use_selected_item()
+	check(not player.poison_coat.is_empty(), "using the venom coats the edge")
+	check(int(player.poison_coat.get("strikes", 0)) == 6, "the coat holds six strikes")
+	var venom_left := false
+	for entry in player.inventory:
+		if String((entry as Dictionary).get("id", "")) == "item.venom.world":
+			venom_left = true
+	check(not venom_left, "the vial is spent in the coating")
+	var venom_mark := Dummy.new()
+	venom_mark.ilvl = 1
+	venom_mark.aggressive = false
+	main.add_child(venom_mark)
+	venom_mark.hp_max = 60000.0
+	venom_mark.hp = 60000.0
+	venom_mark.global_position = player.global_position + Vector2(36, 0)
+	player._facing = Vector2.RIGHT
+	player._current_attack = DB.technique("tech.sword.azure_cleave")
+	player._strike()
+	check(Status.has(venom_mark.statuses, "poison"), "a landed swing leaves the venom in the wound")
+	check(int(player.poison_coat.get("strikes", 0)) == 5, "one strike of coat is spent")
+	var venom_hp: float = venom_mark.hp
+	await until(func() -> bool: return venom_mark.hp < venom_hp, 60000)
+	check(venom_mark.hp < venom_hp, "the venom keeps eating after the blow")
+	venom_mark.queue_free()
+	player.poison_coat = {}
+
 	var herbs := 0
 	for node in main.interactables:
 		if node.kind == Interactable.Kind.HERB and herbs < 2:
@@ -3878,7 +3915,11 @@ func _run() -> void:
 	Clock.day += 1
 	main._check_captivity()
 	check(Game.spirit_stones > m52_stones, "a kept person earns stones for the yard")
-	check(int((Game.captives[0] as Dictionary).get("loyalty", 0)) > m52_loyalty,
+	# The day tick can empty the yard (an escape), so the loyalty read is
+	# guarded: an escaped captive fails this one check instead of
+	# crashing the suite on an out-of-bounds read.
+	check(not Game.captives.is_empty()
+		and int((Game.captives[0] as Dictionary).get("loyalty", 0)) > m52_loyalty,
 		"fair terms win a little loyalty")
 	check(Game.notoriety > m52_notoriety, "holding people hardens your name")
 

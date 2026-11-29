@@ -1681,6 +1681,10 @@ func _realm_tests() -> void:
 		if int((entry as Dictionary).get("rarity", 0)) < 1:
 			fence_floor_ok = false
 	check(fence_floor_ok, "the black market stocks nothing common")
+	var forced_gear := ItemGen.new(DB, Rng).generate(5, 777, 3, 2)
+	check(not forced_gear.is_empty() and int(forced_gear.get("rarity", 0)) == 2
+		and ItemGen.is_equipment_slot(String(forced_gear.get("slot", ""))),
+		"a forced rarity yields equipment at that rarity")
 	var inner := NpcProgress.archetype("inner_disciple")
 	var farmer := NpcProgress.archetype("farmer")
 	var fresh_state := {"realm": 2, "sublevel": 1, "insight": 0.0, "injured_until": 0}
@@ -9343,12 +9347,17 @@ func _combat_polish_tests() -> void:
 	freeze.clear()
 	check(not freeze.is_frozen(), "a load or death clears the freeze")
 
-	check(Status.IDS.size() == 4, "four statuses exist")
-	check(Status.is_valid("burn") and not Status.is_valid("poison"), "status ids are validated")
+	check(Status.IDS.size() == 5, "five statuses exist")
+	check(Status.is_valid("burn") and Status.is_valid("poison"), "status ids are validated")
 	check(Status.name_of("burn") == "Burning" and Status.name_of("chill") == "Chilled", "statuses carry names")
 	check(Status.color("burn") != Status.color("chill"), "statuses carry colours")
 	check(Status.is_dot("burn") and Status.is_dot("bleed"), "burn and bleed are damage over time")
 	check(not Status.is_dot("chill") and not Status.is_dot("shock"), "chill and shock are not")
+	check(Status.is_dot("poison") and Status.name_of("poison") == "Poisoned", "poison is a named damage over time")
+	var venom := Status.apply([], {"id": "poison", "duration": 4.0, "magnitude": 5.0})
+	var venom_tick := Status.advance(venom, 1.0)
+	check((venom_tick["hits"] as Array).size() == 2, "poison ticks twice a second")
+	check(approx(float((venom_tick["hits"] as Array)[0]["amount"]), 2.5), "a poison tick carries magnitude x interval")
 	var burning := Status.apply([], {"id": "burn", "duration": 3.0, "magnitude": 4.0})
 	check(burning.size() == 1 and Status.has(burning, "burn"), "a status can be applied")
 	check(approx(Status.remaining_of(burning, "burn"), 3.0), "the status keeps its clock")
@@ -9439,7 +9448,7 @@ func _alchemy_tests() -> void:
 	var station: Dictionary = DB.alchemy_brewery()
 	check(String(station.get("id", "")) == Alchemy.STATION, "the cauldron is a real station")
 	check(Settlement.LOCATIONS.has(String(station.get("location", ""))), "the cauldron stands somewhere real")
-	check(DB.potions.size() == 10, "ten potions are authored")
+	check(DB.potions.size() == 12, "twelve potions are authored")
 	var rules := Alchemy.new(DB)
 	for entry in DB.potions:
 		var potion: Dictionary = entry
