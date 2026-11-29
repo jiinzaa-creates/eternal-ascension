@@ -1636,6 +1636,20 @@ func _realm_tests() -> void:
 	var manual: Dictionary = relic_maker.make("item.unique.manual_still_river")
 	check(String(manual.get("teaches_passive", "")) == "passive.still_mind",
 		"the named manual carries its teaching")
+	var taught: Dictionary = {}
+	for entry in DB.uniques:
+		var teaches := String((entry as Dictionary).get("teaches_passive", ""))
+		if teaches != "":
+			taught[teaches] = int(taught.get(teaches, 0)) + 1
+	var manual_shelf := true
+	for entry in DB.passives:
+		if String((entry as Dictionary).get("source", "")) == "Manual" \
+				and int(taught.get(String((entry as Dictionary).get("id", "")), 0)) != 1:
+			manual_shelf = false
+	check(manual_shelf, "every manual-taught art has exactly one manual on the shelf")
+	var jade_manual: Dictionary = relic_maker.make("item.unique.manual_jade_skin")
+	check(String(jade_manual.get("teaches_passive", "")) == "passive.jade_skin",
+		"the jade manual carries its teaching")
 	var heirloom: Dictionary = relic_maker.make("item.unique.azure_heirloom")
 	check(not heirloom.is_empty() and String(heirloom.get("slot", "")) == "artifact",
 		"the Azure heirloom is an artifact with a sect source")

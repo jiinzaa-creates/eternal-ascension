@@ -680,6 +680,26 @@ func _run() -> void:
 	check(not frost_seen.has("beast.moonfang"), "the migrated herd is truly gone from the frost")
 	check(not frost_seen.is_empty(), "other beasts still walk the frost")
 
+	# Manuals (M21): a manual on the shelf is studied from the
+	# satchel - the art takes root and the book is spent.
+	var passives_before: Array = player.passives.duplicate()
+	player.pick_up(Uniques.new(DB).make("item.unique.manual_battle_trance"))
+	var manual_index := -1
+	for i in player.inventory.size():
+		if String((player.inventory[i] as Dictionary).get("id", "")) == "item.unique.manual_battle_trance":
+			manual_index = i
+	check(manual_index >= 0, "the trance manual is carried")
+	main.gear_index = manual_index
+	main.use_selected_item()
+	check(player.passives.has("passive.battle_trance"), "studying the manual teaches the trance")
+	var manual_left := false
+	for entry in player.inventory:
+		if String((entry as Dictionary).get("id", "")) == "item.unique.manual_battle_trance":
+			manual_left = true
+	check(not manual_left, "the manual is spent in the studying")
+	player.passives = passives_before
+	player.rebuild_stats()
+
 	var herbs := 0
 	for node in main.interactables:
 		if node.kind == Interactable.Kind.HERB and herbs < 2:
@@ -1895,11 +1915,22 @@ func _run() -> void:
 	# Gear can carry evasion of its own, and a slip would decide this check.
 	player.stats.add_pct["evasion"] = 0.0
 	player.stats.flat_attrs["agi"] = 0.0
+	# The evasion curve also reads base AGI and the realm's remaking
+	# of the body - the parry block below learned this the hard way
+	# (Phase 12), and this block kept the same hole: at realm 5 the
+	# surviving curve left a real slip chance, so the blow landed
+	# or not on a seeded coin flip. Zero all of it, restore all.
+	var blow_agi := player.stats.base.get_attr("agi")
+	player.stats.base.add("agi", -blow_agi)
+	var blow_body := player.stats.realm_body_bonus
+	player.stats.realm_body_bonus = 0
 	var hp_before_blow := player.hp
 	brawler._release_attack(player)
 	check(player.hp < hp_before_blow, "an enemy blow still damages the player")
 	check(player.poise.current < player.poise.maximum, "an enemy blow carries poise damage")
 	player.attrs.add("dex", dex_before)
+	player.stats.base.add("agi", blow_agi)
+	player.stats.realm_body_bonus = blow_body
 	player.rebuild_stats()
 	brawler.queue_free()
 	player.hp = player.hp_max
