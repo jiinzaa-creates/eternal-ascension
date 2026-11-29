@@ -892,6 +892,43 @@ func _run() -> void:
 		dao_npc.dao_points = dao_prev_points
 		dao_npc.build_party_stats()
 
+	# Town romance (M50): a courting pair standing in the
+	# settlement takes the bond through the real day tick,
+	# and the dossier names the partner.
+	var tr_bonds_before: Dictionary = Game.town_bonds.duplicate(true)
+	var tr_day_before := Clock.day
+	var tr_pair: Array = []
+	var tr_by_place: Dictionary = {}
+	for node in main.npcs:
+		var tr_npc := node as Npc
+		if tr_npc == null or tr_npc.npc_id == "":
+			continue
+		if not tr_by_place.has(tr_npc.current_location):
+			tr_by_place[tr_npc.current_location] = []
+		(tr_by_place[tr_npc.current_location] as Array).append(tr_npc)
+	for place in tr_by_place.keys():
+		var people: Array = tr_by_place[place]
+		if people.size() >= 2:
+			tr_pair = [people[0], people[1]]
+			break
+	check(tr_pair.size() == 2, "two people stand together in the settlement")
+	if tr_pair.size() == 2:
+		var tr_a := tr_pair[0] as Npc
+		var tr_b := tr_pair[1] as Npc
+		var tr_key := TownRomance.pair_key(tr_a.npc_id, tr_b.npc_id)
+		(Game.town_bonds["pairs"] as Dictionary)[tr_key] = {
+			"a": tr_a.npc_id, "b": tr_b.npc_id, "a_name": tr_a.display_name, "b_name": tr_b.display_name,
+			"stage": "courting", "since_day": 1}
+		main._town_romance_day = 0
+		main._tick_town_romance()
+		Clock.day = TownRomance.bond_due_day(tr_a.npc_id, tr_b.npc_id, 1, Game.world_seed) + 1
+		main._tick_town_romance()
+		check(String(TownRomance.partner_of(Game.town_bonds, tr_a.npc_id).get("stage", "")) == "bonded", "the tick seals the bond on its day")
+		check(tr_a.town_bond_line().contains(tr_b.display_name), "the dossier names the partner")
+	Game.town_bonds = tr_bonds_before
+	Clock.day = tr_day_before
+	main._town_romance_day = 0
+
 	var herbs := 0
 	for node in main.interactables:
 		if node.kind == Interactable.Kind.HERB and herbs < 2:

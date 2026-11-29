@@ -1761,6 +1761,29 @@ func _realm_tests() -> void:
 	check(float(lived_a.get("dao_points", 0.0)) > 0.0, "three hundred days of cultivation deepen the road")
 	check(NpcProgress.dao_stage({"method_id": "method.sword", "dao_points": 200.0}) == 2, "two hundred points walk the second stage")
 	check(NpcProgress.dao_id({"method_id": "", "dao_points": 500.0}) == "" and NpcProgress.dao_stage({"method_id": "", "dao_points": 500.0}) == 0, "no method, no road, however deep the points")
+	var tr_a := ""
+	var tr_b := ""
+	for n in 400:
+		var cand_a := "npc.town.%d" % (n * 2)
+		var cand_b := "npc.town.%d" % (n * 2 + 1)
+		if TownRomance.kindred(cand_a, cand_b, 42) and Relationships.score_between(cand_a, cand_b) >= 0 and Relationships.score_between(cand_b, cand_a) >= 0:
+			tr_a = cand_a
+			tr_b = cand_b
+			break
+	check(tr_a != "", "some pair in four hundred is kindred and willing")
+	if tr_a != "":
+		var tr_state := {"pairs": {}}
+		var tr_present := [[tr_a, tr_b, "Town A", "Town B"]]
+		var tr_spark := TownRomance.spark_day(tr_a, tr_b, 42)
+		check(TownRomance.advance(tr_state, tr_present, tr_spark - 1, 42).is_empty(), "fate keeps its day: nothing before the spark")
+		var tr_events := TownRomance.advance(tr_state, tr_present, tr_spark, 42)
+		check(tr_events.size() == 1 and String((tr_events[0] as Dictionary).get("kind", "")) == "courtship", "a kindred pair courts on its day")
+		var tr_due := TownRomance.bond_due_day(tr_a, tr_b, tr_spark, 42)
+		var tr_bond_events := TownRomance.advance(tr_state, tr_present, tr_due, 42)
+		check(tr_bond_events.size() == 1 and String((tr_bond_events[0] as Dictionary).get("kind", "")) == "bonded", "and takes the bond when it falls due")
+		check(String(TownRomance.partner_of(tr_state, tr_a).get("stage", "")) == "bonded", "the record names the bond")
+		check(TownRomance.advance(tr_state, tr_present, tr_due + 90, 42).is_empty(), "a bonded pair does not court again")
+	check(TownRomance.sanitize({"pairs": {"x": {"a": "", "b": "", "stage": "courting"}}}) == {"pairs": {}}, "sanitize drops a broken record")
 	var heart: Dictionary = {}
 	check(Romance.prompt_action(heart, "npc.heart.a", 49, 10) == "", "courtship needs a warmer bond than +49")
 	check(Romance.prompt_action(heart, "npc.heart.a", 50, 10) == "court", "at +50 the heart can be asked")
