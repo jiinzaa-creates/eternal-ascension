@@ -9429,6 +9429,13 @@ func _combat_polish_tests() -> void:
 ## Alchemy: one station, ten potions (three of them lost until discovered), every potion a consumable whose effect
 ## is known, a brew that is pure in its stream, and potency that carries quality.
 func _alchemy_tests() -> void:
+	# Experiment (Directive 12.2): the trial's stake and its two bands.
+	check(Alchemy.EXPERIMENT_HERBS == 2 and Alchemy.EXPERIMENT_STONES == 10, "a trial stakes two herbs and ten stones")
+	check(Alchemy.experiment_discovers(0.39), "a low roll surfaces the recipe")
+	check(not Alchemy.experiment_discovers(0.40), "the discovery band ends at two in five")
+	check(Alchemy.experiment_fumes(0.29), "a low mishap roll boils wrong")
+	check(not Alchemy.experiment_fumes(0.30), "the fumes band ends at three in ten")
+
 	var station: Dictionary = DB.alchemy_brewery()
 	check(String(station.get("id", "")) == Alchemy.STATION, "the cauldron is a real station")
 	check(Settlement.LOCATIONS.has(String(station.get("location", ""))), "the cauldron stands somewhere real")

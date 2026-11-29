@@ -503,6 +503,60 @@ func _run() -> void:
 	player.passives = ach_passives
 	player.rebuild_stats()
 
+	# Experiment (Directive 12.2): the deliberate trial at the cauldron.
+	var exp_realm: int = player.cultivation.realm
+	var exp_discovered: Array = Game.discovered_recipes.duplicate()
+	var exp_stones: int = Game.spirit_stones
+	var exp_trials: int = Game.experiments
+	var exp_contamination: float = player.cultivation.contamination
+	var exp_qi: float = player.cultivation.qi
+	var exp_professions: Dictionary = Game.professions.duplicate(true)
+	player.cultivation.realm = 5
+	player.pick_up(Items.normalize_item({
+		"id": "item.exp.herb", "slot": "material", "name": "Spirit Herb", "material": "herb", "count": 8}))
+	Game.spirit_stones = 200
+	var exp_row: Dictionary = {}
+	for row_value in main.alchemy_rows():
+		if String((row_value as Dictionary).get("kind", "")) == "experiment":
+			exp_row = row_value
+	check(not exp_row.is_empty(), "the cauldron offers the unlisted trial")
+	# Choose, from the game's own stream, a trial number whose roll lands.
+	var exp_hit := -1
+	for n in range(exp_trials + 1, exp_trials + 400):
+		if Alchemy.experiment_discovers(Rng.stream("alchemy.experiment", n, 3).randf()):
+			exp_hit = n
+			break
+	check(exp_hit > 0, "a discovering trial exists on the stream")
+	Game.experiments = exp_hit - 1
+	var exp_herbs: int = int(Crafting.material_counts(player.inventory).get("herb", 0))
+	main._experiment(exp_row)
+	check(Game.experiments == exp_hit, "the trial is counted")
+	check(Game.discovered_recipes.size() == exp_discovered.size() + 1, "the trial surfaces a lost recipe")
+	check(int(Crafting.material_counts(player.inventory).get("herb", 0)) == exp_herbs - Alchemy.EXPERIMENT_HERBS, "the trial spends its herbs")
+	check(Game.spirit_stones == 200 - Alchemy.EXPERIMENT_STONES, "the trial spends its stones")
+	# A missing roll: no new recipe, and the pot answers with a mishap.
+	var exp_miss := -1
+	for n in range(exp_hit + 1, exp_hit + 400):
+		if not Alchemy.experiment_discovers(Rng.stream("alchemy.experiment", n, 3).randf()):
+			exp_miss = n
+			break
+	Game.experiments = exp_miss - 1
+	player.cultivation.contamination = 0.0
+	player.cultivation.qi = 0.0
+	var exp_found: int = Game.discovered_recipes.size()
+	main._experiment(exp_row)
+	check(Game.discovered_recipes.size() == exp_found, "a missed trial finds no recipe")
+	check(player.cultivation.contamination > 0.0 or player.cultivation.qi > 0.0, "a missed trial still answers — fumes or insight")
+	# Hand the world back.
+	player.cultivation.realm = exp_realm
+	player.cultivation.contamination = exp_contamination
+	player.cultivation.qi = exp_qi
+	Game.discovered_recipes = exp_discovered
+	Game.spirit_stones = exp_stones
+	Game.experiments = exp_trials
+	Game.professions = exp_professions
+	player.rebuild_stats()
+
 	var herbs := 0
 	for node in main.interactables:
 		if node.kind == Interactable.Kind.HERB and herbs < 2:
@@ -3047,7 +3101,15 @@ func _run() -> void:
 	check(main.alchemy_open, "the cauldron opens")
 	check(not player.is_physics_processing(), "the cauldron freezes play")
 	var m45_rows: Array = main.alchemy_rows()
-	check(m45_rows.size() == DB.potions.size(), "the cauldron lists every potion")
+	var m45_expected := 0
+	for p in DB.potions:
+		if not bool((p as Dictionary).get("hidden", false)) or Game.discovered_recipes.has(String((p as Dictionary).get("id", ""))):
+			m45_expected += 1
+	var m45_listed := 0
+	for row_value in m45_rows:
+		if String((row_value as Dictionary).get("id", "")).begins_with("potion."):
+			m45_listed += 1
+	check(m45_listed == m45_expected, "the cauldron lists every open potion")
 	var m45_index := -1
 	for i in m45_rows.size():
 		if String((m45_rows[i] as Dictionary).get("id", "")) == "potion.qi_gathering":
