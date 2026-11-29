@@ -168,10 +168,13 @@ func stat_map(item: Dictionary) -> Dictionary:
 	if item.is_empty():
 		return out
 	var condition := Items.condition_mult(item)
+	# Quality sharpens the base steel only (Phase H, §17): the base
+	# lines scale with it, the affix lines below never do.
+	var quality := Items.quality_mult(item)
 	if float(item.get("base_damage", 0.0)) != 0.0:
-		out["weapon_damage"] = float(item.get("base_damage", 0.0)) * condition
+		out["weapon_damage"] = float(item.get("base_damage", 0.0)) * condition * quality
 	if float(item.get("armor", 0.0)) != 0.0:
-		out["armor"] = float(item.get("armor", 0.0)) * condition
+		out["armor"] = float(item.get("armor", 0.0)) * condition * quality
 	for implicit in item.get("implicits", []):
 		if typeof(implicit) != TYPE_DICTIONARY:
 			continue

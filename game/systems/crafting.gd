@@ -568,3 +568,376 @@ func reforge_affix(item: Dictionary, affix_id: String, key: int, counter: int, f
 	out["item"] = worked
 	out["mod_text"] = String(new_mods[target].get("text", ""))
 	return out
+
+
+## How many rolled affixes a grade can hold (Itemization Phase H):
+## the counts generation itself rolls (Phase B), at most three of
+## either kind. A mundane piece holds none.
+static func affix_capacity(rarity: int) -> int:
+	return [0, 2, 4, 6][clampi(rarity, 0, 3)]
+
+
+## The rolled affixes a piece carries (enchantments are not rolled
+## affixes and never count, here or anywhere at the forge).
+static func rolled_mods(item: Dictionary) -> Array:
+	var out: Array = []
+	for mod_value in (item.get("mods", []) as Array):
+		var mod: Dictionary = mod_value
+		if not bool(mod.get("enchant", false)):
+			out.append(mod)
+	return out
+
+
+## Rolls one new affix onto a piece under the same law generation
+## and the reforge obey: no held id, no held group, no excluded
+## group either way, weighted by the pool. The kind is the side
+## with room and fewer mods; a tie is the stream's choice. Returns
+## the mod, or {} when no affix will take.
+func _roll_new_affix(item: Dictionary, capacity: int, r: RandomNumberGenerator) -> Dictionary:
+	var mods := rolled_mods(item)
+	if mods.size() >= capacity:
+		return {}
+	var held: Dictionary = {}
+	var held_groups: Dictionary = {}
+	var held_blocked: Dictionary = {}
+	var kind_counts := {"prefix": 0, "suffix": 0}
+	for mod_value in mods:
+		var mod: Dictionary = mod_value
+		var mod_id := String(mod.get("id", ""))
+		held[mod_id] = true
+		var affix: Dictionary = db.by_id("prefix", mod_id)
+		var kind := "prefix"
+		if affix.is_empty():
+			affix = db.by_id("suffix", mod_id)
+			kind = "suffix"
+		if affix.is_empty():
+			continue
+		kind_counts[kind] = int(kind_counts[kind]) + 1
+		var group := ItemGen.group_of(affix)
+		held_groups[group] = true
+		held_blocked[group] = true
+		for group_value in (affix.get("excludes", []) as Array):
+			held_blocked[String(group_value)] = true
+	var kinds: Array[String] = []
+	if int(kind_counts["prefix"]) < 3:
+		kinds.append("prefix")
+	if int(kind_counts["suffix"]) < 3:
+		kinds.append("suffix")
+	if kinds.is_empty():
+		return {}
+	kinds.sort_custom(func(a: String, b: String) -> bool: return int(kind_counts[a]) < int(kind_counts[b]))
+	if kinds.size() == 2 and int(kind_counts[kinds[0]]) == int(kind_counts[kinds[1]]):
+		if r.randf() < 0.5:
+			kinds.reverse()
+	for kind_value in kinds:
+		var kind: String = kind_value
+		var pool: Array = []
+		for affix_value in db.affixes_for(String(item.get("slot", "")), kind):
+			var affix: Dictionary = affix_value
+			if held.has(String(affix.get("id", ""))):
+				continue
+			if held_blocked.has(ItemGen.group_of(affix)):
+				continue
+			var refused := false
+			for group_value in (affix.get("excludes", []) as Array):
+				if held_groups.has(String(group_value)):
+					refused = true
+					break
+			if refused:
+				continue
+			if int(affix.get("weight", 10)) <= 0:
+				continue
+			pool.append(affix)
+		if pool.is_empty():
+			continue
+		var total_weight := 0
+		for affix in pool:
+			total_weight += int((affix as Dictionary).get("weight", 10))
+		var roll := r.randf() * float(total_weight)
+		var picked: Dictionary = pool[0]
+		var acc := 0.0
+		for affix_value in pool:
+			var affix: Dictionary = affix_value
+			acc += float(int(affix.get("weight", 10)))
+			if roll <= acc:
+				picked = affix
+				break
+		var tier_index := ItemGen.tier_for(picked, int(item.get("ilvl", 1)))
+		var tier := ItemGen.tier_data(picked, tier_index)
+		var value := ItemGen.value_roll(picked, tier, r)
+		return {
+			"id": String(picked.get("id", "")),
+			"stat": String(picked.get("stat", "")),
+			"value": value,
+			"tier": tier_index + 1,
+			"text": ItemGen.affix_text(picked, value),
+		}
+	return {}
+
+
+## Raises a piece one grade (directive §16: upgrade normal into
+## magic, magic into rare). The piece stays itself — base, level,
+## affixes, enchantment, name — and gains one new affix as the
+## higher grade opens. Treasure is the ceiling.
+func promote(item: Dictionary, key: int, counter: int, failure_mult: float = 1.0) -> Dictionary:
+	var out := {"ok": false, "failed": false, "item": item, "reason": ""}
+	if not Items.is_equipment(String(item.get("slot", ""))):
+		out["reason"] = "only gear can be promoted"
+		return out
+	if bool(item.get("unique", false)):
+		out["reason"] = "an authored relic refuses a smith"
+		return out
+	var rarity := int(item.get("rarity", 0))
+	if rarity >= ItemGen.RARITY_NAMES.size() - 1:
+		out["reason"] = "the piece is already Treasure; there is no higher grade"
+		return out
+	var rules := action("promote")
+	if rules.is_empty():
+		out["reason"] = "promotion is not offered here"
+		return out
+	var r: RandomNumberGenerator = Rng.stream("craft.promote", key, counter)
+	if r.randf() < clampf(float(rules.get("failure_chance", 0.0)) * clampf(failure_mult, 0.0, 1.0), 0.0, 1.0):
+		out["failed"] = true
+		out["reason"] = "the promotion fails; the piece survives unchanged"
+		return out
+	var worked: Dictionary = item.duplicate(true)
+	var gained := _roll_new_affix(worked, affix_capacity(rarity + 1), r)
+	if gained.is_empty():
+		out["reason"] = "no affix will take to the higher grade"
+		return out
+	var new_mods: Array = (worked.get("mods", []) as Array).duplicate()
+	new_mods.append(gained)
+	worked["mods"] = new_mods
+	worked["rarity"] = rarity + 1
+	worked["rarity_name"] = String(ItemGen.RARITY_NAMES[rarity + 1])
+	out["ok"] = true
+	out["item"] = worked
+	out["mod_text"] = String(gained.get("text", ""))
+	return out
+
+
+## Works one more affix into a piece that still has room for its
+## grade (directive §16: add eligible modifiers). A mundane piece
+## has no room at all — promotion is its road up.
+func imbue(item: Dictionary, key: int, counter: int, failure_mult: float = 1.0) -> Dictionary:
+	var out := {"ok": false, "failed": false, "item": item, "reason": ""}
+	if not Items.is_equipment(String(item.get("slot", ""))):
+		out["reason"] = "only gear can be imbued"
+		return out
+	if bool(item.get("unique", false)):
+		out["reason"] = "an authored relic refuses a smith"
+		return out
+	var rarity := int(item.get("rarity", 0))
+	if rolled_mods(item).size() >= affix_capacity(rarity):
+		out["reason"] = "a mundane piece has no room for affixes — promote it first" if rarity == 0 \
+			else "the piece already holds all its grade allows"
+		return out
+	var rules := action("imbue")
+	if rules.is_empty():
+		out["reason"] = "imbuing is not offered here"
+		return out
+	var r: RandomNumberGenerator = Rng.stream("craft.imbue", key, counter)
+	if r.randf() < clampf(float(rules.get("failure_chance", 0.0)) * clampf(failure_mult, 0.0, 1.0), 0.0, 1.0):
+		out["failed"] = true
+		out["reason"] = "the imbuing fails; the piece survives unchanged"
+		return out
+	var worked: Dictionary = item.duplicate(true)
+	var gained := _roll_new_affix(worked, affix_capacity(rarity), r)
+	if gained.is_empty():
+		out["reason"] = "no affix will take to this piece"
+		return out
+	var new_mods: Array = (worked.get("mods", []) as Array).duplicate()
+	new_mods.append(gained)
+	worked["mods"] = new_mods
+	out["ok"] = true
+	out["item"] = worked
+	out["mod_text"] = String(gained.get("text", ""))
+	return out
+
+
+## Rerolls the numbers and nothing else (directive §16: reroll
+## numerical values). Every rolled affix keeps its id and its tier;
+## only its value is drawn anew inside that tier.
+func attune(item: Dictionary, key: int, counter: int, failure_mult: float = 1.0) -> Dictionary:
+	var out := {"ok": false, "failed": false, "item": item, "reason": ""}
+	if not Items.is_equipment(String(item.get("slot", ""))):
+		out["reason"] = "only gear can be attuned"
+		return out
+	if bool(item.get("unique", false)):
+		out["reason"] = "an authored relic refuses a smith"
+		return out
+	if rolled_mods(item).is_empty():
+		out["reason"] = "the piece carries no rolled affix to attune"
+		return out
+	var rules := action("attune")
+	if rules.is_empty():
+		out["reason"] = "attuning is not offered here"
+		return out
+	var r: RandomNumberGenerator = Rng.stream("craft.attune", key, counter)
+	if r.randf() < clampf(float(rules.get("failure_chance", 0.0)) * clampf(failure_mult, 0.0, 1.0), 0.0, 1.0):
+		out["failed"] = true
+		out["reason"] = "the attuning fails; the piece survives unchanged"
+		return out
+	var worked: Dictionary = item.duplicate(true)
+	var new_mods: Array = []
+	for mod_value in (worked.get("mods", []) as Array):
+		var mod: Dictionary = (mod_value as Dictionary).duplicate()
+		if not bool(mod.get("enchant", false)):
+			var affix: Dictionary = db.by_id("prefix", String(mod.get("id", "")))
+			if affix.is_empty():
+				affix = db.by_id("suffix", String(mod.get("id", "")))
+			if not affix.is_empty():
+				var tiers: Array = affix.get("tiers", [])
+				if not tiers.is_empty():
+					var tier_index := clampi(int(mod.get("tier", 1)) - 1, 0, tiers.size() - 1)
+					var value := ItemGen.value_roll(affix, ItemGen.tier_data(affix, tier_index), r)
+					mod["value"] = value
+					mod["text"] = ItemGen.affix_text(affix, value)
+		new_mods.append(mod)
+	worked["mods"] = new_mods
+	out["ok"] = true
+	out["item"] = worked
+	return out
+
+
+## Refines one affix a single tier higher (directive §16: refine
+## modifier tiers where explicitly permitted — this verb is the
+## permission). The value is drawn anew in the new tier.
+func elevate(item: Dictionary, affix_id: String, key: int, counter: int, failure_mult: float = 1.0) -> Dictionary:
+	var out := {"ok": false, "failed": false, "item": item, "reason": "", "mod_text": ""}
+	if not Items.is_equipment(String(item.get("slot", ""))):
+		out["reason"] = "only gear can be elevated"
+		return out
+	if bool(item.get("unique", false)):
+		out["reason"] = "an authored relic refuses a smith"
+		return out
+	var mods: Array = item.get("mods", [])
+	var target := -1
+	for i in mods.size():
+		var mod: Dictionary = mods[i]
+		if String(mod.get("id", "")) == affix_id:
+			if bool(mod.get("enchant", false)):
+				out["reason"] = "an enchantment is not a rolled affix"
+				return out
+			target = i
+	if target < 0:
+		out["reason"] = "the piece does not carry that affix"
+		return out
+	var affix: Dictionary = db.by_id("prefix", affix_id)
+	if affix.is_empty():
+		affix = db.by_id("suffix", affix_id)
+	if affix.is_empty():
+		out["reason"] = "that affix is not in the smith's books"
+		return out
+	var tiers: Array = affix.get("tiers", [])
+	var tier_index := int((mods[target] as Dictionary).get("tier", 1)) - 1
+	if tier_index >= tiers.size() - 1:
+		out["reason"] = "the affix already stands at its highest tier"
+		return out
+	var rules := action("elevate")
+	if rules.is_empty():
+		out["reason"] = "elevating is not offered here"
+		return out
+	var r: RandomNumberGenerator = Rng.stream("craft.elevate", key, counter)
+	if r.randf() < clampf(float(rules.get("failure_chance", 0.0)) * clampf(failure_mult, 0.0, 1.0), 0.0, 1.0):
+		out["failed"] = true
+		out["reason"] = "the elevation fails; the affix stands"
+		return out
+	var value := ItemGen.value_roll(affix, ItemGen.tier_data(affix, tier_index + 1), r)
+	var worked: Dictionary = item.duplicate(true)
+	var new_mods: Array = (worked.get("mods", []) as Array).duplicate()
+	var raised: Dictionary = (new_mods[target] as Dictionary).duplicate()
+	raised["tier"] = tier_index + 2
+	raised["value"] = value
+	raised["text"] = ItemGen.affix_text(affix, value)
+	new_mods[target] = raised
+	worked["mods"] = new_mods
+	out["ok"] = true
+	out["item"] = worked
+	out["mod_text"] = String(raised.get("text", ""))
+	return out
+
+
+## Strikes one rolled affix from a piece (directive §16: remove
+## modifiers). The work cannot fail — the stones are the price —
+## and an enchantment is not a rolled affix.
+func strip(item: Dictionary, affix_id: String) -> Dictionary:
+	var out := {"ok": false, "failed": false, "item": item, "reason": ""}
+	if not Items.is_equipment(String(item.get("slot", ""))):
+		out["reason"] = "only gear can be stripped"
+		return out
+	if bool(item.get("unique", false)):
+		out["reason"] = "an authored relic refuses a smith"
+		return out
+	var worked: Dictionary = item.duplicate(true)
+	var new_mods: Array = []
+	var removed := false
+	for mod_value in (worked.get("mods", []) as Array):
+		var mod: Dictionary = mod_value
+		if not removed and String(mod.get("id", "")) == affix_id:
+			if bool(mod.get("enchant", false)):
+				out["reason"] = "an enchantment is not a rolled affix"
+				return out
+			removed = true
+			continue
+		new_mods.append(mod)
+	if not removed:
+		out["reason"] = "the piece does not carry that affix"
+		return out
+	worked["mods"] = new_mods
+	out["ok"] = true
+	out["item"] = worked
+	return out
+
+
+## What honing a piece one quality step costs. The price climbs
+## with every step already taken — that climb, and the hard cap
+## at twenty, are the whole ceiling (directive §17: no unlimited
+## enhancement loops).
+static func hone_cost(item: Dictionary) -> Dictionary:
+	var quality := clampi(int(item.get("quality", 0)), 0, 20)
+	return {
+		"stones": 25 * (quality + 1),
+		"materials": [{"material": "ore", "count": 1 + quality / 5}],
+		"failure_chance": 0.0,
+		"realm": 1,
+	}
+
+
+## Improves a piece's quality by one step (directive §17). Quality
+## is the steel itself — it scales the base damage and armor in
+## Equipment.stat_map and never touches an affix. Deterministic:
+## the rising price is the gate, not a dice roll.
+func hone(item: Dictionary) -> Dictionary:
+	var out := {"ok": false, "failed": false, "item": item, "reason": ""}
+	if not Items.is_equipment(String(item.get("slot", ""))):
+		out["reason"] = "only gear can be honed"
+		return out
+	if bool(item.get("unique", false)):
+		out["reason"] = "an authored relic refuses a smith"
+		return out
+	var quality := clampi(int(item.get("quality", 0)), 0, 20)
+	if quality >= 20:
+		out["reason"] = "the piece is already at perfect quality"
+		return out
+	var worked: Dictionary = item.duplicate(true)
+	worked["quality"] = quality + 1
+	out["ok"] = true
+	out["item"] = worked
+	return out
+
+
+## Everything breaking a piece down returns (directive §16:
+## salvage equipment, recover crafting materials). Ore follows the
+## standing formula; the grade's bound spirit comes back as
+## essence; a dense, high, rich piece yields one marrow. A relic
+## or a non-gear item gives nothing — the ore gates decide.
+static func salvage_return(item: Dictionary) -> Dictionary:
+	var out := {"ore": disassemble_ore(item), "essence": 0, "marrow": 0}
+	if int(out["ore"]) <= 0:
+		return out
+	var rarity := int(item.get("rarity", 0))
+	out["essence"] = rarity
+	if rarity >= 2 and int(item.get("ilvl", 1)) >= 8:
+		out["marrow"] = 1
+	return out

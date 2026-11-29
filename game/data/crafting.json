@@ -312,7 +312,7 @@
       "stones": 0,
       "materials": [],
       "failure_chance": 0.0,
-      "desc": "Break a piece back into spirit ore. The rarer and higher it was, the more you get."
+      "desc": "Break a piece back into its materials: spirit ore by its size and grade, the grade's essence, and marrow from a dense high piece."
     },
     {
       "id": "upgrade",
@@ -377,6 +377,78 @@
       ],
       "failure_chance": 0.15,
       "desc": "Reforge a single affix on a piece: that one line is struck out and rolled anew from its own kind. The rest of the piece is untouched. An enchantment is not a rolled affix and cannot be reforged."
+    },
+    {
+      "id": "promote",
+      "name": "Promote",
+      "stones": 150,
+      "materials": [
+        {
+          "material": "essence",
+          "count": 2
+        }
+      ],
+      "failure_chance": 0.1,
+      "desc": "Raise a piece one grade — Mortal to Refined, Refined to Spirit, Spirit to Treasure. The piece stays itself and gains one new affix as its grade opens. Treasure is the ceiling."
+    },
+    {
+      "id": "imbue",
+      "name": "Imbue",
+      "stones": 100,
+      "materials": [
+        {
+          "material": "essence",
+          "count": 1
+        }
+      ],
+      "failure_chance": 0.15,
+      "desc": "Work one more affix into a piece that still has room for its grade. A mundane piece has no room at all — promote it first."
+    },
+    {
+      "id": "attune",
+      "name": "Attune",
+      "stones": 60,
+      "materials": [
+        {
+          "material": "ore",
+          "count": 1
+        }
+      ],
+      "failure_chance": 0.1,
+      "desc": "Reroll the numbers on every affix a piece carries. The affixes themselves — and their tiers — stand exactly as they were."
+    },
+    {
+      "id": "elevate",
+      "name": "Elevate",
+      "stones": 120,
+      "materials": [
+        {
+          "material": "essence",
+          "count": 1
+        },
+        {
+          "material": "ore",
+          "count": 1
+        }
+      ],
+      "failure_chance": 0.2,
+      "desc": "Refine one affix a single tier higher, its value drawn anew in the new tier. An affix at its highest tier can rise no further."
+    },
+    {
+      "id": "strip",
+      "name": "Strip",
+      "stones": 80,
+      "materials": [],
+      "failure_chance": 0.0,
+      "desc": "Strike one rolled affix from a piece, cleanly. The work cannot fail; the stones are the price. An enchantment is not a rolled affix and cannot be stripped."
+    },
+    {
+      "id": "hone",
+      "name": "Hone",
+      "stones": 0,
+      "materials": [],
+      "failure_chance": 0.0,
+      "desc": "Improve a piece's quality by one step, up to twenty. Quality sharpens the base steel only — damage and armor, never the affixes. The price climbs with every step already taken."
     }
   ]
 }

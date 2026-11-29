@@ -87,6 +87,15 @@ static func condition_mult(item: Dictionary) -> float:
 	return BROKEN_MULT if is_broken(item) else 1.0
 
 
+## The quality multiplier (Itemization Phase H, directive §17):
+## quality 0–20 scales the piece's BASE damage and armor by up to
+## +20% — the steel itself, never an affix line. Quality is earned
+## at the forge (Crafting.hone) or authored on a relic; generation
+## rolls none.
+static func quality_mult(item: Dictionary) -> float:
+	return 1.0 + float(clampi(int(item.get("quality", 0)), 0, 20)) / 100.0
+
+
 ## A worn copy with `amount` fewer points. Never below zero, never above max.
 static func wear(item: Dictionary, amount: float) -> Dictionary:
 	var out := normalize_item(item)

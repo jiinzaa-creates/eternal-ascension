@@ -1987,7 +1987,7 @@ func draw_forge(player: Player) -> void:
 	UiFrame.page(self, panel, Color("#0b1014", 0.97), Color("#e0a060", 0.45))
 	var origin := panel.position
 	_text(origin + Vector2(22.0, 32.0), "AZURE FORGE", 18, Color("#e8b070"))
-	var modes: Array[String] = ["FORGE", "REFINE", "UPGRADE", "ENCHANT", "FUSE", "PERSONALIZE", "REFORGE", "DISASSEMBLE"]
+	var modes: Array[String] = ["FORGE", "REFINE", "UPGRADE", "ENCHANT", "FUSE", "PERSONALIZE", "REFORGE", "DISASSEMBLE", "PROMOTE", "IMBUE", "ATTUNE", "ELEVATE", "STRIP", "HONE"]
 	var mode := int(host.forge_mode)
 	var tabs := ""
 	for i in modes.size():
@@ -2004,7 +2004,10 @@ func draw_forge(player: Player) -> void:
 		_text(Vector2(origin.x + 22.0, list_y), "Nothing to work here.", 12, MUTED)
 	for i in range(first, mini(rows.size(), first + 12)):
 		var entry: Dictionary = rows[i]
-		var label := String(entry.get("text", "?")) if (mode == 6 and String(host.forge_reforge_item) != "") else (String(entry.get("name", "?")) if mode == 0 else Items.label(entry))
+		var picking_affix := (mode == 6 and String(host.forge_reforge_item) != "") \
+			or (mode == 11 and String(host.forge_elevate_item) != "") \
+			or (mode == 12 and String(host.forge_strip_item) != "")
+		var label := String(entry.get("text", "?")) if picking_affix else (String(entry.get("name", "?")) if mode == 0 else Items.label(entry))
 		if mode == 0 and not bool(Professions.gate(entry, Game.professions, DB).get("ok", false)):
 			label += "  (locked)"
 		var line := "%s %s" % [">" if i == selected else " ", _fit(label, 12, 330.0)]
@@ -2159,8 +2162,131 @@ func draw_forge(player: Player) -> void:
 		else:
 			_text(Vector2(cx, cy), "ENTER reforges this affix.", 12, ACCENT)
 		return
-	var ore := Crafting.disassemble_ore(chosen)
-	_text(Vector2(cx, cy), "Yields: %d Spirit Ore" % ore, 12, Color("#d8c070"))
+	if mode == 8:
+		var promote_check: Dictionary = Crafting.check(rules, player.inventory, Game.spirit_stones, player.cultivation.realm)
+		_text(Vector2(cx, cy), _fit("Costs: " + Crafting.requirement_text(rules), 11, 360.0), 11, Color("#d8c070"))
+		cy += 20.0
+		var next_grade := mini(int(chosen.get("rarity", 0)) + 1, ItemGen.RARITY_NAMES.size() - 1)
+		_text(Vector2(cx, cy), _fit("Grade %s → %s · failure %d%%, and the piece survives a failure whole." % [
+			String(chosen.get("rarity_name", "")), String(ItemGen.RARITY_NAMES[next_grade]),
+			int(round(float(rules.get("failure_chance", 0.0)) * 100.0))], 11, 360.0), 11, Color("#7f9098"))
+		cy += 32.0
+		if bool(chosen.get("unique", false)):
+			_text(Vector2(cx, cy), "An authored relic refuses a smith.", 11, Color("#e08f8f"))
+		elif int(chosen.get("rarity", 0)) >= ItemGen.RARITY_NAMES.size() - 1:
+			_text(Vector2(cx, cy), "Already Treasure — no higher grade.", 11, Color("#e08f8f"))
+		elif not bool(promote_check.get("ok", false)):
+			_text(Vector2(cx, cy), _fit("Needs %s." % String(promote_check.get("reason", "more")), 11, 360.0), 11, Color("#e08f8f"))
+		else:
+			_text(Vector2(cx, cy), "ENTER promotes it, and it gains an affix.", 12, ACCENT)
+		return
+	if mode == 9:
+		var imbue_check: Dictionary = Crafting.check(rules, player.inventory, Game.spirit_stones, player.cultivation.realm)
+		_text(Vector2(cx, cy), _fit("Costs: " + Crafting.requirement_text(rules), 11, 360.0), 11, Color("#d8c070"))
+		cy += 20.0
+		_text(Vector2(cx, cy), _fit("Affixes %d of %d for its grade · failure %d%%." % [
+			Crafting.rolled_mods(chosen).size(), Crafting.affix_capacity(int(chosen.get("rarity", 0))),
+			int(round(float(rules.get("failure_chance", 0.0)) * 100.0))], 11, 360.0), 11, Color("#7f9098"))
+		cy += 32.0
+		if bool(chosen.get("unique", false)):
+			_text(Vector2(cx, cy), "An authored relic refuses a smith.", 11, Color("#e08f8f"))
+		elif Crafting.rolled_mods(chosen).size() >= Crafting.affix_capacity(int(chosen.get("rarity", 0))):
+			_text(Vector2(cx, cy), "No room — a mundane piece must be promoted first." if int(chosen.get("rarity", 0)) == 0 else "It already holds all its grade allows.", 11, Color("#e08f8f"))
+		elif not bool(imbue_check.get("ok", false)):
+			_text(Vector2(cx, cy), _fit("Needs %s." % String(imbue_check.get("reason", "more")), 11, 360.0), 11, Color("#e08f8f"))
+		else:
+			_text(Vector2(cx, cy), "ENTER works one more affix into it.", 12, ACCENT)
+		return
+	if mode == 10:
+		var attune_check: Dictionary = Crafting.check(rules, player.inventory, Game.spirit_stones, player.cultivation.realm)
+		_text(Vector2(cx, cy), _fit("Costs: " + Crafting.requirement_text(rules), 11, 360.0), 11, Color("#d8c070"))
+		cy += 20.0
+		_text(Vector2(cx, cy), _fit(String(rules.get("desc", "")), 11, 360.0), 11, Color("#7f9098"))
+		cy += 32.0
+		if bool(chosen.get("unique", false)):
+			_text(Vector2(cx, cy), "An authored relic refuses a smith.", 11, Color("#e08f8f"))
+		elif Crafting.rolled_mods(chosen).is_empty():
+			_text(Vector2(cx, cy), "It carries no rolled affix to attune.", 11, Color("#e08f8f"))
+		elif not bool(attune_check.get("ok", false)):
+			_text(Vector2(cx, cy), _fit("Needs %s." % String(attune_check.get("reason", "more")), 11, 360.0), 11, Color("#e08f8f"))
+		else:
+			_text(Vector2(cx, cy), "ENTER rerolls every affix value.", 12, ACCENT)
+		return
+	if mode == 11:
+		var elevate_id := String(host.forge_elevate_item)
+		var el_check: Dictionary = Crafting.check(rules, player.inventory, Game.spirit_stones, player.cultivation.realm)
+		_text(Vector2(cx, cy), _fit("Costs: " + Crafting.requirement_text(rules), 11, 360.0), 11, Color("#d8c070"))
+		cy += 20.0
+		if elevate_id == "":
+			_text(Vector2(cx, cy), _fit("Failure %d%% — the affix stands." % int(round(float(rules.get("failure_chance", 0.0)) * 100.0)), 11, 360.0), 11, Color("#7f9098"))
+			cy += 32.0
+			if bool(chosen.get("unique", false)):
+				_text(Vector2(cx, cy), "An authored relic refuses a smith.", 11, Color("#e08f8f"))
+			else:
+				_text(Vector2(cx, cy), "ENTER chooses this piece, then the affix.", 12, ACCENT)
+			return
+		var elevate_host: Dictionary = {}
+		for candidate in host.gear_candidates():
+			if String((candidate as Dictionary).get("id", "")) == elevate_id:
+				elevate_host = candidate
+				break
+		_text(Vector2(cx, cy), _fit("On %s: this affix rises one tier, its value drawn anew." % String(elevate_host.get("name", "the piece")), 11, 360.0), 11, Color("#7f9098"))
+		cy += 32.0
+		if not bool(el_check.get("ok", false)):
+			_text(Vector2(cx, cy), _fit("Needs %s." % String(el_check.get("reason", "more")), 11, 360.0), 11, Color("#e08f8f"))
+		else:
+			_text(Vector2(cx, cy), "ENTER elevates this affix.", 12, ACCENT)
+		return
+	if mode == 12:
+		var strip_id := String(host.forge_strip_item)
+		var st_check: Dictionary = Crafting.check(rules, player.inventory, Game.spirit_stones, player.cultivation.realm)
+		_text(Vector2(cx, cy), _fit("Costs: " + Crafting.requirement_text(rules), 11, 360.0), 11, Color("#d8c070"))
+		cy += 20.0
+		if strip_id == "":
+			_text(Vector2(cx, cy), _fit("The work cannot fail; the stones are the price.", 11, 360.0), 11, Color("#7f9098"))
+			cy += 32.0
+			if bool(chosen.get("unique", false)):
+				_text(Vector2(cx, cy), "An authored relic refuses a smith.", 11, Color("#e08f8f"))
+			else:
+				_text(Vector2(cx, cy), "ENTER chooses this piece, then the affix.", 12, ACCENT)
+			return
+		var strip_host: Dictionary = {}
+		for candidate in host.gear_candidates():
+			if String((candidate as Dictionary).get("id", "")) == strip_id:
+				strip_host = candidate
+				break
+		_text(Vector2(cx, cy), _fit("On %s: this affix is struck from the piece, cleanly." % String(strip_host.get("name", "the piece")), 11, 360.0), 11, Color("#7f9098"))
+		cy += 32.0
+		if not bool(st_check.get("ok", false)):
+			_text(Vector2(cx, cy), _fit("Needs %s." % String(st_check.get("reason", "more")), 11, 360.0), 11, Color("#e08f8f"))
+		else:
+			_text(Vector2(cx, cy), "ENTER strips this affix.", 12, ACCENT)
+		return
+	if mode == 13:
+		var hone_cost := Crafting.hone_cost(chosen)
+		var hone_check: Dictionary = Crafting.check(hone_cost, player.inventory, Game.spirit_stones, player.cultivation.realm)
+		_text(Vector2(cx, cy), _fit("Costs: " + Crafting.requirement_text(hone_cost), 11, 360.0), 11, Color("#d8c070"))
+		cy += 20.0
+		_text(Vector2(cx, cy), _fit("Quality %d → %d · base damage and armor +1%%. The affixes never change." % [
+			int(chosen.get("quality", 0)), mini(int(chosen.get("quality", 0)) + 1, 20)], 11, 360.0), 11, Color("#7f9098"))
+		cy += 32.0
+		if bool(chosen.get("unique", false)):
+			_text(Vector2(cx, cy), "An authored relic refuses a smith.", 11, Color("#e08f8f"))
+		elif int(chosen.get("quality", 0)) >= 20:
+			_text(Vector2(cx, cy), "Already at perfect quality.", 11, Color("#e08f8f"))
+		elif not bool(hone_check.get("ok", false)):
+			_text(Vector2(cx, cy), _fit("Needs %s." % String(hone_check.get("reason", "more")), 11, 360.0), 11, Color("#e08f8f"))
+		else:
+			_text(Vector2(cx, cy), "ENTER hones the steel one step.", 12, ACCENT)
+		return
+	var salvage := Crafting.salvage_return(chosen)
+	var ore := int(salvage.get("ore", 0))
+	var yield_text := "Yields: %d Spirit Ore" % ore
+	if int(salvage.get("essence", 0)) > 0:
+		yield_text += ", %d Spirit Essence" % int(salvage["essence"])
+	if int(salvage.get("marrow", 0)) > 0:
+		yield_text += ", %d Spirit Root Marrow" % int(salvage["marrow"])
+	_text(Vector2(cx, cy), yield_text, 12, Color("#d8c070"))
 	cy += 20.0
 	_text(Vector2(cx, cy), _fit(String(rules.get("desc", "")), 11, 360.0), 11, Color("#7f9098"))
 	cy += 32.0

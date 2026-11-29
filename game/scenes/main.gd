@@ -97,9 +97,11 @@ var forge_mode := 0
 var forge_enchant_item := ""
 var forge_fuse_chassis := ""
 var forge_reforge_item := ""
+var forge_elevate_item := ""
+var forge_strip_item := ""
 var _personalize_item := ""
 var forge_index := 0
-const FORGE_MODES: Array[String] = ["forge", "refine", "upgrade", "enchant", "fuse", "personalize", "reforge", "disassemble"]
+const FORGE_MODES: Array[String] = ["forge", "refine", "upgrade", "enchant", "fuse", "personalize", "reforge", "disassemble", "promote", "imbue", "attune", "elevate", "strip", "hone"]
 ## Alchemy: one cauldron, one list of potions, frozen play for the same reason.
 var alchemy: Alchemy
 var alchemy_open := false
@@ -1894,6 +1896,24 @@ func forge_rows() -> Array:
 				if not bool(mod.get("enchant", false)):
 					rolled.append(mod)
 			return rolled
+	if FORGE_MODES[forge_mode] == "elevate" and forge_elevate_item != "":
+		var elevate_host := _inventory_item(forge_elevate_item)
+		if not elevate_host.is_empty():
+			var rolled: Array = []
+			for mod_value in (elevate_host.get("mods", []) as Array):
+				var mod: Dictionary = mod_value
+				if not bool(mod.get("enchant", false)):
+					rolled.append(mod)
+			return rolled
+	if FORGE_MODES[forge_mode] == "strip" and forge_strip_item != "":
+		var strip_host := _inventory_item(forge_strip_item)
+		if not strip_host.is_empty():
+			var rolled: Array = []
+			for mod_value in (strip_host.get("mods", []) as Array):
+				var mod: Dictionary = mod_value
+				if not bool(mod.get("enchant", false)):
+					rolled.append(mod)
+			return rolled
 	return gear_candidates()
 
 
@@ -1924,6 +1944,18 @@ func forge_cost(mode_index: int) -> Dictionary:
 			return crafting.action("reforge")
 		"disassemble":
 			return crafting.action("disassemble")
+		"promote":
+			return crafting.action("promote")
+		"imbue":
+			return crafting.action("imbue")
+		"attune":
+			return crafting.action("attune")
+		"elevate":
+			return crafting.action("elevate")
+		"strip":
+			return crafting.action("strip")
+		"hone":
+			return crafting.action("hone")
 		_:
 			return {}
 
@@ -1992,6 +2024,54 @@ func forge_act() -> void:
 					_forge_reforge(target_item, chosen)
 		"disassemble":
 			_forge_disassemble(chosen)
+		"promote":
+			_forge_promote(chosen)
+		"imbue":
+			_forge_imbue(chosen)
+		"attune":
+			_forge_attune(chosen)
+		"elevate":
+			if forge_elevate_item == "":
+				var has_rolled := false
+				for mod_value in (chosen.get("mods", []) as Array):
+					if not bool((mod_value as Dictionary).get("enchant", false)):
+						has_rolled = true
+				if bool(chosen.get("unique", false)):
+					Bus.toast.emit("An authored relic refuses a smith.")
+				elif not has_rolled:
+					Bus.toast.emit("Nothing on it can be elevated.")
+				else:
+					forge_elevate_item = String(chosen.get("id", ""))
+					forge_index = 0
+					Bus.toast.emit("Choose the affix to elevate on %s." % String(chosen.get("name", "the piece")))
+			else:
+				var target_item := _inventory_item(forge_elevate_item)
+				forge_elevate_item = ""
+				forge_index = 0
+				if not target_item.is_empty():
+					_forge_elevate(target_item, chosen)
+		"strip":
+			if forge_strip_item == "":
+				var has_rolled := false
+				for mod_value in (chosen.get("mods", []) as Array):
+					if not bool((mod_value as Dictionary).get("enchant", false)):
+						has_rolled = true
+				if bool(chosen.get("unique", false)):
+					Bus.toast.emit("An authored relic refuses a smith.")
+				elif not has_rolled:
+					Bus.toast.emit("Nothing on it can be stripped.")
+				else:
+					forge_strip_item = String(chosen.get("id", ""))
+					forge_index = 0
+					Bus.toast.emit("Choose the affix to strip from %s." % String(chosen.get("name", "the piece")))
+			else:
+				var target_item := _inventory_item(forge_strip_item)
+				forge_strip_item = ""
+				forge_index = 0
+				if not target_item.is_empty():
+					_forge_strip(target_item, chosen)
+		"hone":
+			_forge_hone(chosen)
 
 
 func _spend_craft(cost: Dictionary) -> void:
@@ -2310,19 +2390,197 @@ func _forge_reforge(item: Dictionary, mod_row: Dictionary) -> void:
 		Bus.toast.emit("Smith rank: %s." % Professions.rank_name(int(practice.get("level", 0))))
 
 
+func _forge_promote(item: Dictionary) -> void:
+	var rules: Dictionary = crafting.action("promote")
+	var check := Crafting.check(rules, player.inventory, Game.spirit_stones, player.cultivation.realm)
+	if not bool(check.get("ok", false)):
+		Bus.toast.emit("Promoting needs %s." % String(check.get("reason", "more materials")))
+		return
+	var attempt := Game.crafts_made
+	Game.crafts_made += 1
+	var smith: Dictionary = DB.profession("profession.smith")
+	var rank := Professions.level_of(Game.professions, "profession.smith")
+	var result := crafting.promote(item, 110000 + attempt, 0, Professions.failure_mult(smith, rank))
+	if not bool(result.get("ok", false)) and not bool(result.get("failed", false)):
+		Bus.toast.emit(String(result.get("reason", "the piece refuses the hammer")).capitalize() + ".")
+		return
+	_spend_craft(rules)
+	if bool(result.get("failed", false)):
+		Bus.toast.emit("The promotion fails; the piece is unchanged.")
+		return
+	var worked: Dictionary = result["item"]
+	for i in player.inventory.size():
+		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
+			player.inventory[i] = worked
+			break
+	Bus.toast.emit("Promoted %s to %s — it gains %s." % [String(worked.get("name", "the piece")),
+		String(worked.get("rarity_name", "")), String(result.get("mod_text", "a new affix"))])
+	Bus.player_stats_changed.emit()
+	var practice := Professions.award(Game.professions, "profession.smith")
+	if bool(practice.get("leveled", false)):
+		Bus.toast.emit("Smith rank: %s." % Professions.rank_name(int(practice.get("level", 0))))
+
+
+func _forge_imbue(item: Dictionary) -> void:
+	var rules: Dictionary = crafting.action("imbue")
+	var check := Crafting.check(rules, player.inventory, Game.spirit_stones, player.cultivation.realm)
+	if not bool(check.get("ok", false)):
+		Bus.toast.emit("Imbuing needs %s." % String(check.get("reason", "more materials")))
+		return
+	var attempt := Game.crafts_made
+	Game.crafts_made += 1
+	var smith: Dictionary = DB.profession("profession.smith")
+	var rank := Professions.level_of(Game.professions, "profession.smith")
+	var result := crafting.imbue(item, 120000 + attempt, 0, Professions.failure_mult(smith, rank))
+	if not bool(result.get("ok", false)) and not bool(result.get("failed", false)):
+		Bus.toast.emit(String(result.get("reason", "the piece refuses the hammer")).capitalize() + ".")
+		return
+	_spend_craft(rules)
+	if bool(result.get("failed", false)):
+		Bus.toast.emit("The imbuing fails; the piece is unchanged.")
+		return
+	var worked: Dictionary = result["item"]
+	for i in player.inventory.size():
+		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
+			player.inventory[i] = worked
+			break
+	Bus.toast.emit("Imbued %s — it gains %s." % [String(worked.get("name", "the piece")),
+		String(result.get("mod_text", "a new affix"))])
+	Bus.player_stats_changed.emit()
+	var practice := Professions.award(Game.professions, "profession.smith")
+	if bool(practice.get("leveled", false)):
+		Bus.toast.emit("Smith rank: %s." % Professions.rank_name(int(practice.get("level", 0))))
+
+
+func _forge_attune(item: Dictionary) -> void:
+	var rules: Dictionary = crafting.action("attune")
+	var check := Crafting.check(rules, player.inventory, Game.spirit_stones, player.cultivation.realm)
+	if not bool(check.get("ok", false)):
+		Bus.toast.emit("Attuning needs %s." % String(check.get("reason", "more materials")))
+		return
+	var attempt := Game.crafts_made
+	Game.crafts_made += 1
+	var smith: Dictionary = DB.profession("profession.smith")
+	var rank := Professions.level_of(Game.professions, "profession.smith")
+	var result := crafting.attune(item, 130000 + attempt, 0, Professions.failure_mult(smith, rank))
+	if not bool(result.get("ok", false)) and not bool(result.get("failed", false)):
+		Bus.toast.emit(String(result.get("reason", "the piece refuses the hammer")).capitalize() + ".")
+		return
+	_spend_craft(rules)
+	if bool(result.get("failed", false)):
+		Bus.toast.emit("The attuning fails; the piece is unchanged.")
+		return
+	var worked: Dictionary = result["item"]
+	for i in player.inventory.size():
+		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
+			player.inventory[i] = worked
+			break
+	Bus.toast.emit("Attuned %s — its affixes stand, their numbers are new." % String(worked.get("name", "the piece")))
+	Bus.player_stats_changed.emit()
+	var practice := Professions.award(Game.professions, "profession.smith")
+	if bool(practice.get("leveled", false)):
+		Bus.toast.emit("Smith rank: %s." % Professions.rank_name(int(practice.get("level", 0))))
+
+
+func _forge_elevate(item: Dictionary, mod_row: Dictionary) -> void:
+	var rules: Dictionary = crafting.action("elevate")
+	var check := Crafting.check(rules, player.inventory, Game.spirit_stones, player.cultivation.realm)
+	if not bool(check.get("ok", false)):
+		Bus.toast.emit("Elevating needs %s." % String(check.get("reason", "more materials")))
+		return
+	var attempt := Game.crafts_made
+	Game.crafts_made += 1
+	var smith: Dictionary = DB.profession("profession.smith")
+	var rank := Professions.level_of(Game.professions, "profession.smith")
+	var result := crafting.elevate(item, String(mod_row.get("id", "")), 140000 + attempt, 0,
+		Professions.failure_mult(smith, rank))
+	if not bool(result.get("ok", false)) and not bool(result.get("failed", false)):
+		Bus.toast.emit(String(result.get("reason", "the affix refuses the hammer")).capitalize() + ".")
+		return
+	_spend_craft(rules)
+	if bool(result.get("failed", false)):
+		Bus.toast.emit("The elevation fails — the affix stands, the materials are spent.")
+		return
+	var worked: Dictionary = result["item"]
+	for i in player.inventory.size():
+		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
+			player.inventory[i] = worked
+			break
+	Bus.toast.emit("Elevated %s: %s becomes %s." % [String(worked.get("name", "the piece")),
+		String(mod_row.get("text", "the affix")), String(result.get("mod_text", ""))])
+	Bus.player_stats_changed.emit()
+	var practice := Professions.award(Game.professions, "profession.smith")
+	if bool(practice.get("leveled", false)):
+		Bus.toast.emit("Smith rank: %s." % Professions.rank_name(int(practice.get("level", 0))))
+
+
+func _forge_strip(item: Dictionary, mod_row: Dictionary) -> void:
+	var rules: Dictionary = crafting.action("strip")
+	var check := Crafting.check(rules, player.inventory, Game.spirit_stones, player.cultivation.realm)
+	if not bool(check.get("ok", false)):
+		Bus.toast.emit("Stripping needs %s." % String(check.get("reason", "more materials")))
+		return
+	var result := crafting.strip(item, String(mod_row.get("id", "")))
+	if not bool(result.get("ok", false)):
+		Bus.toast.emit(String(result.get("reason", "the affix refuses the hammer")).capitalize() + ".")
+		return
+	_spend_craft(rules)
+	var worked: Dictionary = result["item"]
+	for i in player.inventory.size():
+		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
+			player.inventory[i] = worked
+			break
+	Bus.toast.emit("Stripped %s from %s." % [String(mod_row.get("text", "the affix")),
+		String(worked.get("name", "the piece"))])
+	Bus.player_stats_changed.emit()
+	var practice := Professions.award(Game.professions, "profession.smith")
+	if bool(practice.get("leveled", false)):
+		Bus.toast.emit("Smith rank: %s." % Professions.rank_name(int(practice.get("level", 0))))
+
+
+func _forge_hone(item: Dictionary) -> void:
+	var cost := Crafting.hone_cost(item)
+	var check := Crafting.check(cost, player.inventory, Game.spirit_stones, player.cultivation.realm)
+	if not bool(check.get("ok", false)):
+		Bus.toast.emit("Honing needs %s." % String(check.get("reason", "more materials")))
+		return
+	var result := crafting.hone(item)
+	if not bool(result.get("ok", false)):
+		Bus.toast.emit(String(result.get("reason", "the piece refuses the hammer")).capitalize() + ".")
+		return
+	_spend_craft(cost)
+	var worked: Dictionary = result["item"]
+	for i in player.inventory.size():
+		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
+			player.inventory[i] = worked
+			break
+	Bus.toast.emit("Honed %s — quality %d." % [String(worked.get("name", "the piece")), int(worked.get("quality", 0))])
+	Bus.player_stats_changed.emit()
+	var practice := Professions.award(Game.professions, "profession.smith")
+	if bool(practice.get("leveled", false)):
+		Bus.toast.emit("Smith rank: %s." % Professions.rank_name(int(practice.get("level", 0))))
+
+
 func _forge_disassemble(item: Dictionary) -> void:
-	var ore := Crafting.disassemble_ore(item)
-	if ore <= 0:
+	var salvage := Crafting.salvage_return(item)
+	if int(salvage.get("ore", 0)) <= 0:
 		Bus.toast.emit("That cannot be broken down.")
 		return
 	for i in player.inventory.size():
 		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
 			player.inventory.remove_at(i)
 			break
-	player.inventory = Items.add_to_inventory(player.inventory, _make_ore(ore))
+	player.inventory = Items.add_to_inventory(player.inventory, _make_ore(int(salvage["ore"])))
+	var gained: Array[String] = ["%d Spirit Ore" % int(salvage["ore"])]
+	if int(salvage.get("essence", 0)) > 0:
+		player.inventory = Items.add_to_inventory(player.inventory, _make_essence(int(salvage["essence"])))
+		gained.append("%d Spirit Essence" % int(salvage["essence"]))
+	if int(salvage.get("marrow", 0)) > 0:
+		player.inventory = Items.add_to_inventory(player.inventory, _make_marrow(int(salvage["marrow"])))
+		gained.append("%d Spirit Root Marrow" % int(salvage["marrow"]))
 	forge_index = clampi(forge_index, 0, maxi(0, forge_rows().size() - 1))
 	Bus.player_stats_changed.emit()
-	Bus.toast.emit("Broken down into %d Spirit Ore." % ore)
+	Bus.toast.emit("Broken down into %s." % ", ".join(gained))
 
 
 func _open_forge() -> void:
@@ -3498,6 +3756,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			forge_enchant_item = ""
 			forge_fuse_chassis = ""
 			forge_reforge_item = ""
+			forge_elevate_item = ""
+			forge_strip_item = ""
 			return
 		var forge_list := forge_rows()
 		if event.is_action_pressed("ui_down"):
@@ -9250,6 +9510,25 @@ func _drop_loot(source: String, at: Vector2, ilvl: int, key: int, offset: float 
 
 ## The standing material factories behind one name, for table-driven
 ## material drops (Itemization Phase E).
+func _make_essence(count: int = 1) -> Dictionary:
+	return {
+		"id": "item.essence.spirit.%d" % player.inventory.size(),
+		"name": "Spirit Essence",
+		"base_name": "Spirit Essence",
+		"slot": "material",
+		"material": "essence",
+		"ilvl": 3,
+		"rarity": 2,
+		"rarity_name": "Spirit",
+		"implicit": "Crafting essence",
+		"base_damage": 0.0,
+		"armor": 0.0,
+		"mods": [],
+		"value": 45,
+		"count": maxi(1, count),
+	}
+
+
 func _make_material(kind: String) -> Dictionary:
 	match kind:
 		"herb":
@@ -9258,6 +9537,8 @@ func _make_material(kind: String) -> Dictionary:
 			return _make_ore()
 		"marrow":
 			return _make_marrow()
+		"essence":
+			return _make_essence()
 	return {}
 
 
