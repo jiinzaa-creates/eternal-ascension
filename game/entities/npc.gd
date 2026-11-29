@@ -254,6 +254,17 @@ func progress_line() -> String:
 	return line
 
 
+## The dossier's line on the heart: who this person courts
+## or is Dao-bonded to, from the town's own records.
+func town_bond_line() -> String:
+	var bond := TownRomance.partner_of(Game.town_bonds, npc_id)
+	if bond.is_empty():
+		return ""
+	if String(bond.get("stage", "")) == "bonded":
+		return "Dao-bonded to %s" % String(bond.get("partner_name", ""))
+	return "Courting %s" % String(bond.get("partner_name", ""))
+
+
 func root_name() -> String:
 	return String(DB.by_id("root", root_id).get("name", "Unknown Root"))
 

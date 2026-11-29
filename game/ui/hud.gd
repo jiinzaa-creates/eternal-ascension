@@ -2242,6 +2242,10 @@ func draw_npc_dossier(_player: Player) -> void:
 	if cultivation != "":
 		_text(Vector2(x, y), _fit(cultivation, 11, 408.0), 11, Color("#a8d8c0"))
 		y += 17.0
+	var heart := npc.town_bond_line()
+	if heart != "":
+		_text(Vector2(x, y), _fit(heart, 11, 408.0), 11, Color("#e8a8b8"))
+		y += 17.0
 	# An alarm replaces the routine line: what the body is doing about the threat
 	# matters more than what the hour had planned for it.
 	var routine := npc.activity_line()

@@ -1163,6 +1163,7 @@ func _process(delta: float) -> void:
 	_tick_tournament()
 	_tick_bounties()
 	_tick_companion_quests()
+	_tick_town_romance()
 	_tick_achievements()
 	_tick_romance()
 	_check_realm_access()
@@ -8750,6 +8751,47 @@ func _tick_companion_quests() -> void:
 			npc.npc_id, npc.display_name, Clock.day, Game.world_seed, player.cultivation.realm)
 		if quests.register_dynamic(entry):
 			Bus.toast.emit("%s has something to ask of you." % npc.display_name)
+
+
+var _town_romance_day := 0
+
+
+## Town romance (M50): the people's own hearts, advanced a
+## day at a time over whoever stands in the same settlement.
+## Fate is seeded in the module; this only gathers the
+## pairs and speaks the news.
+func _tick_town_romance() -> void:
+	if String(phase) != "play":
+		return
+	if _town_romance_day == 0:
+		_town_romance_day = Clock.day
+		return
+	if Clock.day == _town_romance_day:
+		return
+	_town_romance_day = Clock.day
+	var by_place: Dictionary = {}
+	for node in npcs:
+		var npc := node as Npc
+		if npc == null or npc.npc_id == "":
+			continue
+		var place := npc.current_location
+		if not by_place.has(place):
+			by_place[place] = []
+		(by_place[place] as Array).append(npc)
+	var present: Array = []
+	for place in by_place.keys():
+		var people: Array = by_place[place]
+		for i in people.size():
+			for j in range(i + 1, people.size()):
+				var a := people[i] as Npc
+				var b := people[j] as Npc
+				present.append([a.npc_id, b.npc_id, a.display_name, b.display_name])
+	for value in TownRomance.advance(Game.town_bonds, present, Clock.day, Game.world_seed):
+		var event: Dictionary = value
+		if String(event.get("kind", "")) == "courtship":
+			Bus.toast.emit("%s and %s are courting." % [String(event.get("a_name", "")), String(event.get("b_name", ""))])
+		elif String(event.get("kind", "")) == "bonded":
+			Bus.toast.emit("%s and %s take the Dao bond." % [String(event.get("a_name", "")), String(event.get("b_name", ""))])
 
 
 func _tick_bounties() -> void:

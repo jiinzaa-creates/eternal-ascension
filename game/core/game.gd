@@ -89,6 +89,8 @@ var professions: Dictionary = {}
 var npc_memory: Dictionary = {}
 ## Romance records by npc id: {stage, since, devotion, children}.
 var romance: Dictionary = {}
+## The town's own bonds, by pair key - only pairs that kindled.
+var town_bonds: Dictionary = {"pairs": {}}
 ## Party orders: follow, hold or engage.
 var party_stance := "follow"
 ## What the player has given companions, by npc id then slot -
@@ -198,6 +200,7 @@ func new_run(seed_value: int = 0) -> void:
 	professions.clear()
 	npc_memory.clear()
 	romance.clear()
+	town_bonds = {"pairs": {}}
 	party_stance = "follow"
 	companion_gear.clear()
 	companion_arts.clear()
@@ -286,6 +289,7 @@ func to_dict() -> Dictionary:
 		"professions": professions.duplicate(true),
 		"npc_memory": npc_memory.duplicate(true),
 		"romance": romance.duplicate(true),
+		"town_bonds": town_bonds.duplicate(true),
 		"party_stance": party_stance,
 		"companion_gear": companion_gear.duplicate(true),
 		"companion_arts": companion_arts.duplicate(true),
@@ -357,6 +361,7 @@ func from_dict(data: Dictionary) -> void:
 	npc_memory = NpcDb.sanitize_memory(data.get("npc_memory", {}))
 	var romance_value: Variant = data.get("romance", {})
 	romance = (romance_value as Dictionary).duplicate(true) if typeof(romance_value) == TYPE_DICTIONARY else {}
+	town_bonds = TownRomance.sanitize(data.get("town_bonds", {}))
 	party_stance = String(data.get("party_stance", "follow"))
 	if not ["follow", "hold", "engage"].has(party_stance):
 		party_stance = "follow"
