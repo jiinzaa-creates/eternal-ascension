@@ -3001,9 +3001,10 @@ func _item_tests() -> void:
 		var rarity := int(item.get("rarity", 0))
 		var mods: Array = item.get("mods", [])
 		if ItemGen.is_equipment_slot(slot):
-			var expected: int = [0, 2, 4, 6][rarity]
-			if mods.size() != expected:
-				check(false, "rarity %d %s item has %d mods, expected %d" % [rarity, slot, mods.size(), expected])
+			var low_count: int = [0, 1, 3, 4][rarity]
+			var high_count: int = [0, 2, 4, 6][rarity]
+			if mods.size() < low_count or mods.size() > high_count:
+				check(false, "rarity %d %s item has %d mods, outside %d-%d" % [rarity, slot, mods.size(), low_count, high_count])
 				break
 		elif not mods.is_empty():
 			check(false, "non-equipment items do not roll affixes")
@@ -3013,7 +3014,16 @@ func _item_tests() -> void:
 
 	var treasure := generator.generate(20, 500, 0, 3, "weapon")
 	check(int(treasure.get("rarity", 0)) == 3, "rarity can be forced for special loot tables")
-	check((treasure.get("mods", []) as Array).size() == 6, "treasure items carry 3 prefixes and 3 suffixes")
+	var treasure_mods: Array = treasure.get("mods", [])
+	var treasure_pre := 0
+	var treasure_suf := 0
+	for mod in treasure_mods:
+		if String((mod as Dictionary)["id"]).begins_with("prefix."):
+			treasure_pre += 1
+		else:
+			treasure_suf += 1
+	check(treasure_mods.size() >= 4 and treasure_pre >= 2 and treasure_pre <= 3 and treasure_suf >= 2 and treasure_suf <= 3,
+		"treasure items carry two or three prefixes and as many suffixes")
 	check(String(generator.describe(treasure)).length() > 0, "items have a readable description")
 
 
@@ -3043,7 +3053,8 @@ func _procedural_generation_tests() -> void:
 	var high_weapon := generator.generate(12, 9002, 0, 3, "weapon")
 	var low_mods: Array = low_weapon.get("mods", [])
 	var high_mods: Array = high_weapon.get("mods", [])
-	check(low_mods.size() == 6 and high_mods.size() == 6, "both levels roll a full treasure set")
+	check(low_mods.size() >= 4 and low_mods.size() <= 6 and high_mods.size() >= 4 and high_mods.size() <= 6,
+		"both levels roll a full treasure set")
 	var low_tier_ok := true
 	var low_upper := false
 	for mod in low_mods:
@@ -3131,6 +3142,100 @@ func _procedural_generation_tests() -> void:
 	check(String(read_piece.get("name", "")) == "Ember Jian", "appraisal reveals the true name, not a new roll")
 	check((read_piece.get("mods", []) as Array).size() == 1, "appraisal keeps the piece's mods")
 	check(Items.label(read_piece) == "Ember Jian", "a read piece shows its name")
+
+	# The modifier database (Itemization Phase B): schema, exclusions,
+	# variable counts and distributed tiers.
+	check(DB.prefixes.size() == 22 and DB.suffixes.size() == 28, "the affix pool stands at fifty")
+	var schema_ok := true
+	var families_seen: Dictionary = {}
+	for affix in DB.prefixes + DB.suffixes:
+		var entry: Dictionary = affix
+		if String(entry.get("family", "")) == "" or String(entry.get("group", "")) == "" \
+				or String(entry.get("description", "")) == "":
+			schema_ok = false
+		if ItemGen.group_of(entry) != String(entry.get("stat", "")):
+			schema_ok = false
+		families_seen[String(entry.get("family", ""))] = true
+	check(schema_ok, "every affix carries a family, its stat-line group and a description")
+	check(families_seen.size() == 6 and families_seen.has("special"), "the six families all stand in the pool")
+
+	var soak_groups_ok := true
+	var soak_antagonism_ok := true
+	var leech_seen := false
+	for i in 400:
+		var slot: String = ["weapon", "ring", "necklace"][i % 3]
+		var item := generator.generate(12, 21000 + i, i, 3, slot)
+		var groups: Dictionary = {}
+		for mod in item.get("mods", []):
+			var mid := String((mod as Dictionary)["id"])
+			var affix: Dictionary = DB.by_id("prefix", mid)
+			if affix.is_empty():
+				affix = DB.by_id("suffix", mid)
+			var group := ItemGen.group_of(affix)
+			if groups.has(group):
+				soak_groups_ok = false
+			groups[group] = true
+			if group == "lifesteal":
+				leech_seen = true
+		if groups.has("lifesteal") and groups.has("health_regen"):
+			soak_antagonism_ok = false
+	check(soak_groups_ok, "no generated piece carries two mods of one group")
+	check(soak_antagonism_ok, "stolen life and mended life never share a piece")
+	check(leech_seen, "the special family actually drops")
+
+	var counts_ok := true
+	for rarity in 4:
+		var lo_c: int = [0, 1, 3, 4][rarity]
+		var hi_c: int = [0, 2, 4, 6][rarity]
+		var cap: int = [0, 1, 2, 3][rarity]
+		for i in 60:
+			var item := generator.generate(10, 22000 + rarity * 1000 + i, i, rarity, "weapon")
+			var pre := 0
+			var suf := 0
+			for mod in item.get("mods", []):
+				if String((mod as Dictionary)["id"]).begins_with("prefix."):
+					pre += 1
+				else:
+					suf += 1
+			if pre + suf < lo_c or pre + suf > hi_c or pre > cap or suf > cap:
+				counts_ok = false
+	check(counts_ok, "affix counts stay inside their rarity's range and caps")
+
+	var tier_seen: Dictionary = {1: 0, 2: 0, 3: 0}
+	for i in 200:
+		var item := generator.generate(12, 23000 + i, i, 3, "weapon")
+		for mod in item.get("mods", []):
+			var t := int((mod as Dictionary).get("tier", 1))
+			tier_seen[t] = int(tier_seen[t]) + 1
+	check(int(tier_seen[1]) > 0 and int(tier_seen[3]) > int(tier_seen[1]),
+		"tiers distribute among the unlocked, favouring the high (%s)" % str(tier_seen))
+	var low_tiers_ok := true
+	for i in 40:
+		var item := generator.generate(1, 24000 + i, i, 3, "weapon")
+		for mod in item.get("mods", []):
+			if int((mod as Dictionary).get("tier", 1)) != 1:
+				low_tiers_ok = false
+	check(low_tiers_ok, "level one gear rolls only the first tier")
+
+	var leech_mod: Dictionary = {}
+	for i in 300:
+		var item := generator.generate(12, 25000 + i, i, 3, "weapon")
+		for mod in item.get("mods", []):
+			if String((mod as Dictionary)["id"]) == "prefix.leeching":
+				leech_mod = mod
+		if not leech_mod.is_empty():
+			break
+	check(not leech_mod.is_empty(), "a leeching blade can be found")
+	if not leech_mod.is_empty():
+		var leech_value := float(leech_mod.get("value", 0.0))
+		check(leech_value > 0.0 and leech_value < 0.1, "life steal rolls as a true fraction")
+		check(String(leech_mod.get("text", "")).contains("% life steal") and not String(leech_mod.get("text", "")).contains("0.0"),
+			"life steal reads in percent, not in fractions")
+	var leech_affix: Dictionary = DB.by_id("prefix", "prefix.leeching")
+	var roll_stream := Rng.stream("itemgen", 1, 1)
+	var rolled := ItemGen.value_roll(leech_affix, ItemGen.tier_data(leech_affix, 0), roll_stream)
+	check(rolled >= 0.02 and rolled <= 0.04 and approx(rolled * 100.0, round(rolled * 100.0)),
+		"the shared value roll keeps fractions on their fine grid")
 
 
 # -------------------------------------------------------- equipment rules ----
