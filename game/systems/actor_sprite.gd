@@ -110,7 +110,7 @@ func present(facing: Vector2, anim: Animator, speed_ratio: float, attack_phase: 
 				suffix = "windup"
 			elif attack_phase == "recovery":
 				suffix = "recover"
-			if suffix != "" and _frame(_base, "attack_" + dir + "_" + suffix) == null:
+			if suffix != "" and not _exists(_base, "attack_" + dir + "_" + suffix):
 				suffix = ""
 			_apply("attack", dir, suffix)
 		"walk", "run", "sprint":
@@ -146,12 +146,20 @@ func _apply(kind: String, dir: String, suffix: String) -> void:
 		_show(String(_cache[key]))
 		return
 	var stem := key
-	if _frame(_base, stem) == null and kind != "idle":
+	if not _exists(_base, stem) and kind != "idle":
 		stem = "idle_" + dir
-	if _frame(_base, stem) == null:
+	if not _exists(_base, stem):
 		stem = "idle_s"
 	_cache[key] = stem
 	_show(stem)
+
+
+## Frame resolution reads existence, never load success: a texture
+## that fails to load (a broken import, a headless CI runner whose
+## imported cache never landed) is not a missing frame, and must
+## not degrade the actor to idle. Loading is _frame's job alone.
+func _exists(base: String, stem: String) -> bool:
+	return base != "" and ResourceLoader.exists(base + "_" + stem + ".png")
 
 
 ## Shows one resolved frame stem on the body and on both overlays.

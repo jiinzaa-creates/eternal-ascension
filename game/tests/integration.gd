@@ -1313,31 +1313,35 @@ func _run() -> void:
 	motion_sprite.configure(founder_base)
 	var motion_anim := Animator.new()
 	motion_anim.state = "attack"
+	# The assertions read the sequencer's resolved stems, not the
+	# loaded textures: CI's imported cache never lands, so every
+	# texture loads null there while the resolution logic - the
+	# thing under test - runs identically in both worlds.
 	motion_sprite.present(Vector2.DOWN, motion_anim, 0.0, "startup")
-	check(motion_sprite.texture != null and motion_sprite.texture.resource_path.ends_with("player_founder_attack_s_windup.png"),
+	check(String(motion_sprite._cache.get("attack_s_windup", "")) == "attack_s_windup",
 		"startup shows the windup frame")
 	motion_sprite.present(Vector2.DOWN, motion_anim, 0.0, "active")
-	check(motion_sprite.texture != null and motion_sprite.texture.resource_path.ends_with("player_founder_attack_s.png"),
+	check(String(motion_sprite._cache.get("attack_s", "")) == "attack_s",
 		"the active frames show the strike")
 	motion_sprite.present(Vector2.DOWN, motion_anim, 0.0, "recovery")
-	check(motion_sprite.texture != null and motion_sprite.texture.resource_path.ends_with("player_founder_attack_s_recover.png"),
+	check(String(motion_sprite._cache.get("attack_s_recover", "")) == "attack_s_recover",
 		"recovery shows the follow-through")
 	motion_anim.state = "walk"
 	motion_anim.time = 0.0
 	motion_sprite.present(Vector2.DOWN, motion_anim, 0.5)
-	check(motion_sprite.texture != null and motion_sprite.texture.resource_path.ends_with("player_founder_walk_s_pass.png"),
+	check(String(motion_sprite._cache.get("walk_s_pass", "")) == "walk_s_pass",
 		"mid-swing shows the passing stride")
 	motion_anim.time = 0.15
 	motion_sprite.present(Vector2.DOWN, motion_anim, 0.5)
-	check(motion_sprite.texture != null and motion_sprite.texture.resource_path.ends_with("player_founder_walk_s_left.png"),
+	check(String(motion_sprite._cache.get("walk_s_left", "")) == "walk_s_left",
 		"the swing's peak still shows the stride")
 	motion_anim.state = "hurt"
 	motion_sprite.present(Vector2.DOWN, motion_anim, 0.0)
-	check(motion_sprite.texture != null and motion_sprite.texture.resource_path.ends_with("player_founder_hurt_s.png"),
+	check(String(motion_sprite._cache.get("hurt_s", "")) == "hurt_s",
 		"hurt shows the flinch")
 	motion_anim.state = "cast"
 	motion_sprite.present(Vector2.DOWN, motion_anim, 0.0)
-	check(motion_sprite.texture != null and motion_sprite.texture.resource_path.ends_with("player_founder_cast_s.png"),
+	check(String(motion_sprite._cache.get("cast_s", "")) == "cast_s",
 		"cast shows the sword-seal")
 	var robe_sprite := ActorSprite.new()
 	add_child(robe_sprite)
@@ -1345,7 +1349,7 @@ func _run() -> void:
 	var robe_anim := Animator.new()
 	robe_anim.state = "attack"
 	robe_sprite.present(Vector2.DOWN, robe_anim, 0.0, "startup")
-	check(robe_sprite.texture != null and robe_sprite.texture.resource_path.ends_with("player_founder_attack_s.png"),
+	check(String(robe_sprite._cache.get("attack_s", "")) == "attack_s",
 		"a colourway without windup frames keeps the strike")
 	motion_sprite.queue_free()
 	robe_sprite.queue_free()
