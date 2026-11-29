@@ -4105,6 +4105,61 @@ func _run() -> void:
 	Game.spirit_stones = ph_stones_before
 	main.close_forge()
 
+	# The ground's bound, the lock, and the filter's seat in the
+	# settings (Itemization Phase I, directive §19/§20/§18): the cap
+	# fades the unremarkable and keeps the precious, a locked piece
+	# refuses the irreversible exits, and the settings row cycles
+	# the preset the save carries.
+	var pi_filter_before: Dictionary = Game.loot_filter.duplicate(true)
+	var pi_ground_before: int = main.ground_items.size()
+	Game.loot_filter = {"preset": "filter.cultivator", "custom": []}
+	for pi_i in 305:
+		main.ground_items.append({"x": 0.0, "y": 0.0, "item": {
+			"id": "item.pi.mundane.%d" % pi_i, "slot": "weapon", "rarity": 0, "ilvl": 1}})
+	for pi_j in 2:
+		main.ground_items.append({"x": 0.0, "y": 0.0, "item": {
+			"id": "item.pi.relic.%d" % pi_j, "slot": "weapon", "rarity": 0, "ilvl": 9, "unique": true}})
+	main._enforce_ground_cap()
+	check(main.ground_items.size() == main.MAX_GROUND_ITEMS,
+		"the ground holds at its bound")
+	var pi_relics_kept := 0
+	for pi_entry in main.ground_items:
+		if String(((pi_entry as Dictionary).get("item", {}) as Dictionary).get("id", "")).begins_with("item.pi.relic"):
+			pi_relics_kept += 1
+	check(pi_relics_kept == 2, "the cap never fades a relic while the unremarkable remain")
+	while main.ground_items.size() > pi_ground_before:
+		main.ground_items.pop_back()
+	var pi_lock_ring: Dictionary = Items.normalize_item({
+		"id": "item.pi.ring", "base": "base.ring.jade", "slot": "ring",
+		"name": "Phase I Jade Ring", "ilvl": 3, "rarity": 1, "value": 40,
+		"mods": [{"id": "prefix.sturdy", "stat": "max_health", "value": 12.0, "tier": 1, "text": "+12 Vitality"}],
+	})
+	pi_lock_ring["locked"] = true
+	player.inventory.append(pi_lock_ring)
+	var pi_lock_index := player.inventory.size() - 1
+	var pi_stones_before: int = Game.spirit_stones
+	main._sell_index(pi_lock_index)
+	check(player.inventory.size() == pi_lock_index + 1 and Game.spirit_stones == pi_stones_before,
+		"a locked piece refuses the merchant")
+	main._forge_disassemble(pi_lock_ring)
+	check(player.inventory.size() == pi_lock_index + 1, "a locked piece refuses the anvil's hammer")
+	pi_lock_ring["locked"] = false
+	main._sell_index(pi_lock_index)
+	check(player.inventory.size() == pi_lock_index and Game.spirit_stones > pi_stones_before,
+		"unlocked, the same piece sells")
+	main.settings_tab = 0
+	var pi_row := -1
+	var pi_rows: Array = main.settings_rows()
+	for i in pi_rows.size():
+		if String((pi_rows[i] as Dictionary).get("kind", "")) == "loot_filter":
+			pi_row = i
+	check(pi_row >= 0, "the settings carry the loot filter row")
+	main.settings_index = pi_row
+	main._settings_adjust(1)
+	check(String(Game.loot_filter.get("preset", "")) == "filter.strict",
+		"the settings row cycles the saved filter")
+	Game.loot_filter = pi_filter_before
+
 	var m43_chest := Interactable.new()
 	m43_chest.setup(Interactable.Kind.CHEST, "chest.m43.test", "Test chest")
 	main.world.add_child(m43_chest)
@@ -6227,7 +6282,7 @@ func _run() -> void:
 	check(not player.is_physics_processing(), "the settings screen freezes the player")
 	check(main.settings_tab == 0, "the display page is shown first")
 	var m71_display: Array = main.settings_rows()
-	check(m71_display.size() == 7, "the display page holds seven settings")
+	check(m71_display.size() == 8, "the display page holds eight settings")
 	check(String((m71_display[0] as Dictionary).get("label", "")) == "High contrast",
 		"the first switch is high contrast")
 	check(String((m71_display[0] as Dictionary).get("value", "")) == "OFF", "contrast starts off")

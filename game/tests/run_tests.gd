@@ -4268,6 +4268,80 @@ func _loot_tests() -> void:
 	Game.loot_counters.erase("test.g")
 	Game.loot_counters.erase("test.g.other")
 
+	# The loot filter (Itemization Phase I, directive §19): verdicts
+	# are presentation only, custom rules judge before presets, and
+	# what a save carries is sanitized on the way in.
+	var pi_cult := {"preset": "filter.cultivator", "custom": []}
+	var pi_strict := {"preset": "filter.strict", "custom": []}
+	var pi_all := {"preset": "filter.show_all", "custom": []}
+	var pi_mundane := {"slot": "weapon", "rarity": 0, "ilvl": 3}
+	var pi_refined := {"slot": "ring", "rarity": 1, "ilvl": 3}
+	var pi_spirit := {"slot": "armor", "rarity": 2, "ilvl": 5}
+	var pi_treasure := {"slot": "weapon", "rarity": 3, "ilvl": 9}
+	var pi_relic := {"slot": "weapon", "rarity": 0, "ilvl": 9, "unique": true}
+	var pi_ore := {"slot": "material", "material": "ore", "rarity": 1, "ilvl": 2}
+	var pi_pill := {"slot": "consumable", "rarity": 0, "ilvl": 1}
+	check(LootFilter.verdict(pi_mundane, pi_cult) == LootFilter.HIDE
+		and LootFilter.verdict(pi_mundane, pi_strict) == LootFilter.HIDE
+		and LootFilter.verdict(pi_mundane, pi_all) == LootFilter.SHOW,
+		"mundane gear hides under the working filters and shows under Show All")
+	check(LootFilter.verdict(pi_refined, pi_cult) == LootFilter.SHOW
+		and LootFilter.verdict(pi_spirit, pi_cult) == LootFilter.HIGHLIGHT
+		and LootFilter.verdict(pi_spirit, pi_strict) == LootFilter.SHOW
+		and LootFilter.verdict(pi_treasure, pi_strict) == LootFilter.HIGHLIGHT,
+		"highlight climbs with the grade, stricter under Strict")
+	check(LootFilter.verdict(pi_relic, pi_cult) == LootFilter.HIGHLIGHT
+		and LootFilter.is_beam(pi_relic, pi_cult) and LootFilter.is_beam(pi_treasure, pi_cult)
+		and not LootFilter.is_beam(pi_spirit, pi_cult),
+		"relics and Treasure carry the beam; Spirit does not")
+	check(LootFilter.verdict(pi_ore, pi_strict) == LootFilter.SHOW
+		and LootFilter.verdict(pi_pill, pi_cult) == LootFilter.SHOW
+		and LootFilter.verdict(pi_pill, pi_strict) == LootFilter.HIDE,
+		"materials always show; a mundane pill hides only under Strict")
+	var pi_custom := {"preset": "filter.cultivator", "custom": [
+		{"match": {"slot": "weapon", "min_rarity": 3}, "verdict": "hide"},
+		{"match": {"stat": "item_rarity"}, "verdict": "highlight"},
+	]}
+	check(LootFilter.verdict(pi_treasure, pi_custom) == LootFilter.HIDE,
+		"a custom rule judges before the preset that would highlight")
+	var pi_seeker := {"slot": "ring", "rarity": 1, "ilvl": 4,
+		"mods": [{"stat": "item_rarity", "value": 9.0}]}
+	check(LootFilter.verdict(pi_seeker, pi_custom) == LootFilter.HIGHLIGHT,
+		"a stat rule highlights the modifier it names")
+	var pi_from := LootFilter.rule_from_item(pi_spirit, "hide")
+	check(String((pi_from["match"] as Dictionary).get("slot", "")) == "armor"
+		and int((pi_from["match"] as Dictionary).get("min_rarity", -1)) == 2,
+		"a rule made from a piece matches its slot at its grade or better")
+	var pi_dirty := {"preset": "filter.nope", "custom": []}
+	for pi_i in 40:
+		(pi_dirty["custom"] as Array).append({"match": {"slot": "ring"}, "verdict": "hide"})
+	(pi_dirty["custom"] as Array).append({"match": {}, "verdict": "explode"})
+	var pi_clean := LootFilter.sanitize(pi_dirty)
+	check(String(pi_clean.get("preset", "")) == "filter.cultivator"
+		and (pi_clean.get("custom", []) as Array).size() == LootFilter.MAX_RULES,
+		"sanitizing repairs the preset and caps the rule flood")
+	check(String(LootFilter.sanitize("junk").get("preset", "")) == "filter.cultivator",
+		"a corrupt filter setting falls back to the default")
+	var pi_entries := [
+		{"item": pi_relic}, {"item": pi_treasure}, {"item": pi_mundane}, {"item": pi_refined},
+	]
+	check(LootFilter.pick_fade(pi_entries, pi_cult) == 2,
+		"the cap fades the oldest unremarkable drop first")
+	check(LootFilter.pick_fade([{"item": pi_relic}, {"item": pi_treasure}], pi_cult) == 0,
+		"when everything is precious the cap takes the oldest overall")
+	var pi_filter_before: Dictionary = Game.loot_filter.duplicate(true)
+	Game.loot_filter = {"preset": "filter.strict", "custom": [
+		{"match": {"slot": "ring", "min_rarity": 2}, "verdict": "highlight"}]}
+	var pi_saved := Game.to_dict()
+	Game.loot_filter = LootFilter.default_settings()
+	Game.from_dict(pi_saved)
+	check(String(Game.loot_filter.get("preset", "")) == "filter.strict"
+		and (Game.loot_filter.get("custom", []) as Array).size() == 1,
+		"the filter rides the save and comes back whole")
+	Game.loot_filter = pi_filter_before
+	check(Items.is_locked(Items.normalize_item({"id": "x", "slot": "ring", "locked": true})),
+		"a lock survives normalization")
+
 
 # ------------------------------------------------------------ cultivation ----
 
