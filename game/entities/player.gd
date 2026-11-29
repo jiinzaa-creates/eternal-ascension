@@ -67,6 +67,8 @@ var active_buffs: Array = []
 var active_heals: Array = []
 var _shield_hp := 0.0
 var _shield_timer := 0.0
+## The interact pose's moment: set by the host when a use lands.
+var _interact_timer := 0.0
 
 var hp: float = 100.0
 var hp_max: float = 100.0
@@ -552,11 +554,24 @@ func _move_ratio() -> float:
 	return velocity.length() / maxf(1.0, stats.move_speed())
 
 
+## The host notes a landed use of the world; the body shows it briefly.
+func note_interact() -> void:
+	_interact_timer = 0.35
+
+
 ## Animation reads the same state the combat machine uses, so a strike pose
-## cannot be shown on a frame that cannot hit.
+## cannot be shown on a frame that cannot hit. A technique that works at a
+## distance or on the spirit is a cast, not a swing: the frame machine runs
+## both, and the kind tells them apart.
 func _sync_animation(delta: float) -> void:
-	animator.update(delta, _move_ratio(), _sprinting, _attack_state != "idle",
-		_dodge_timer > 0.0, _hurt_flash > 0.0, _meditating, false)
+	var casting := false
+	if _attack_state != "idle":
+		var kind := TechniqueCombat.kind_of(current_technique())
+		casting = kind == "spell" or kind == "projectile" or kind == "summon" \
+			or kind == "ward" or kind == "heal" or kind == "transformation"
+	animator.update(delta, _move_ratio(), _sprinting, _attack_state != "idle" and not casting,
+		_dodge_timer > 0.0, _hurt_flash > 0.0, _meditating, false,
+		casting, is_guarding(), _interact_timer > 0.0, false)
 	_present_sprite()
 
 
@@ -771,6 +786,7 @@ func _tick_timers(delta: float) -> void:
 		_shield_timer -= delta
 		if _shield_timer <= 0.0:
 			_shield_hp = 0.0
+	_interact_timer = maxf(0.0, _interact_timer - delta)
 	_tick_statuses(delta)
 	if _guard_held:
 		_guard_time += delta

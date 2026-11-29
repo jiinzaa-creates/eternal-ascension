@@ -268,7 +268,8 @@ func _physics_process(delta: float) -> void:
 	poise.tick(delta)
 	_cooldown = maxf(0.0, _cooldown - delta)
 	animator.update(delta, velocity.length() / maxf(1.0, speed), false,
-		_windup > 0.0, false, poise.is_staggered(), false, false)
+		_windup > 0.0, false, false, false, false,
+		false, false, false, poise.is_staggered())
 	_refresh_sprite()
 	_sprite.present(_facing, animator, velocity.length() / maxf(1.0, speed))
 

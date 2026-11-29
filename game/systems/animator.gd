@@ -14,7 +14,8 @@ extends RefCounted
 ##  * every value is a pure function, so poses are asserted headlessly instead of
 ##    being eyeballed.
 
-const STATES := ["idle", "walk", "run", "sprint", "attack", "dodge", "hurt", "meditate", "dead"]
+const STATES := ["idle", "walk", "run", "sprint", "attack", "dodge", "hurt", "meditate", "dead",
+	"block", "cast", "stagger", "interact"]
 const WALK_RATIO := 0.05
 const RUN_RATIO := 0.6
 const MAX_BOB := 4.0
@@ -28,8 +29,11 @@ var state_changed := false
 
 ## Advances the clock and re-selects the clip. Returns the active clip name.
 func update(delta: float, speed_ratio: float, sprinting: bool, attacking: bool,
-		dodging: bool, hurt: bool, meditating: bool, dead: bool) -> String:
-	var next := state_for(speed_ratio, sprinting, attacking, dodging, hurt, meditating, dead)
+		dodging: bool, hurt: bool, meditating: bool, dead: bool,
+		casting: bool = false, blocking: bool = false, interacting: bool = false,
+		staggered: bool = false) -> String:
+	var next := state_for(speed_ratio, sprinting, attacking, dodging, hurt, meditating, dead,
+		casting, blocking, interacting, staggered)
 	state_changed = next != state
 	if state_changed:
 		previous = state
@@ -42,19 +46,30 @@ func update(delta: float, speed_ratio: float, sprinting: bool, attacking: bool,
 
 ## Clip priority: terminal and interrupt states win over locomotion.
 ##
-## Death > hurt > dodge > attack > meditation > sprint > run > walk > idle.
+## Death > stagger > hurt > dodge > attack > cast > block > interact >
+## meditation > sprint > run > walk > idle.
 ## Sprint still requires movement, so holding the key while standing cannot put
 ## the character into a running pose.
 static func state_for(speed_ratio: float, sprinting: bool, attacking: bool, dodging: bool,
-		hurt: bool, meditating: bool, dead: bool) -> String:
+		hurt: bool, meditating: bool, dead: bool,
+		casting: bool = false, blocking: bool = false, interacting: bool = false,
+		staggered: bool = false) -> String:
 	if dead:
 		return "dead"
+	if staggered:
+		return "stagger"
 	if hurt:
 		return "hurt"
 	if dodging:
 		return "dodge"
 	if attacking:
 		return "attack"
+	if casting:
+		return "cast"
+	if blocking:
+		return "block"
+	if interacting:
+		return "interact"
 	if meditating:
 		return "meditate"
 	if sprinting and speed_ratio > WALK_RATIO:
@@ -97,6 +112,25 @@ static func pose(state_name: String, t: float, _speed_ratio: float = 0.0) -> Dic
 		"hurt":
 			result["bob"] = Vector2(-2.0, 1.0)
 			result["squash"] = Vector2(1.08, 0.92)
+		"stagger":
+			# Poise gone: reeled further back than a flinch, and slower to settle.
+			result["bob"] = Vector2(-4.0, 2.0)
+			result["squash"] = Vector2(1.18, 0.82)
+			result["lean"] = -0.18
+		"block":
+			# Braced behind the guard: low, wide, weight back.
+			result["bob"] = Vector2(0.0, 1.5)
+			result["squash"] = Vector2(1.12, 0.9)
+			result["lean"] = -0.04
+		"cast":
+			# Gathering: the body rises and lengthens as Qi collects.
+			result["bob"] = Vector2(0.0, -1.5 + sin(t * 3.0) * 0.5)
+			result["squash"] = Vector2(0.94, 1.07)
+			result["swing"] = sin(t * 3.0) * 0.15
+		"interact":
+			# A reaching lean, held for the moment of use.
+			result["bob"] = Vector2(0.0, 1.0)
+			result["lean"] = 0.12
 		"meditate":
 			result["bob"] = Vector2(0.0, sin(t * 1.4) * 0.8)
 		"dead":

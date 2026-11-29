@@ -7055,6 +7055,7 @@ func _try_interact() -> void:
 	if best is Npc:
 		_talk(best as Npc)
 	elif best is Interactable:
+		player.note_interact()
 		_use_interactable(best as Interactable)
 
 
