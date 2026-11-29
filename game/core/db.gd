@@ -25,6 +25,7 @@ var prefixes: Array = []
 var suffixes: Array = []
 var enchants: Array = []
 var passives: Array = []
+var achievements: Array = []
 var quests: Array = []
 var npc_data: Dictionary = {}
 var npc_goals: Array = []
@@ -117,6 +118,7 @@ func load_all() -> void:
 	suffixes = items.get("suffixes", [])
 	enchants = items.get("enchants", [])
 	passives = _read("passives.json").get("passives", [])
+	achievements = _read("achievements.json").get("achievements", [])
 	quests = _read("quests.json").get("quests", [])
 	npc_data = _read("npcs.json")
 	npc_goals = npc_data.get("goals", [])
@@ -180,6 +182,7 @@ func load_all() -> void:
 	_index("suffix", suffixes)
 	_index("enchant", enchants)
 	_index("passive", passives)
+	_index("achievement", achievements)
 	_index("quest", quests)
 	_index("biome", biomes)
 	_index("enemy_archetype", enemy_archetypes)
@@ -312,6 +315,10 @@ func base_item(id: String) -> Dictionary:
 
 func passive(id: String) -> Dictionary:
 	return by_id("passive", id)
+
+
+func achievement(id: String) -> Dictionary:
+	return by_id("achievement", id)
 
 
 func quest(id: String) -> Dictionary:
@@ -1155,9 +1162,32 @@ func validate() -> Array:
 	_validate_crafting(problems)
 	_validate_alchemy(problems)
 
+	# Achievements (Directive 2.9): every deed needs a known metric (the
+	# list mirrors Achievements.METRICS), a real threshold, a title no
+	# other deed grants, and a passive that exists and is Title-sourced.
+	var titles_seen: Dictionary = {}
+	for entry in achievements:
+		var deed: Dictionary = entry
+		var deed_id := String(deed.get("id", "?"))
+		if not ["kills", "realm", "discoveries", "regions", "stones", "crafts", "contribution", "deaths", "appraisals", "notoriety", "days", "tamed"].has(String(deed.get("metric", ""))):
+			problems.append("achievement %s keys an unknown metric %s" % [deed_id, String(deed.get("metric", ""))])
+		if int(deed.get("threshold", 0)) < 1:
+			problems.append("achievement %s has no threshold" % deed_id)
+		var deed_title := String(deed.get("title", ""))
+		if deed_title == "":
+			problems.append("achievement %s grants no title" % deed_id)
+		elif titles_seen.has(deed_title):
+			problems.append("title %s is granted by two achievements" % deed_title)
+		titles_seen[deed_title] = true
+		var gift: Dictionary = by_id("passive", String(deed.get("passive", "")))
+		if gift.is_empty():
+			problems.append("achievement %s grants unknown passive %s" % [deed_id, String(deed.get("passive", ""))])
+		elif String(gift.get("source", "")) != "Title":
+			problems.append("achievement %s passive %s is not Title-sourced" % [deed_id, String(deed.get("passive", ""))])
+
 	# Duplicate IDs across the whole registry would corrupt save references.
 	var seen: Dictionary = {}
-	for kind in ["realm", "root", "method", "technique", "base", "prefix", "suffix", "passive", "quest", "weapon_type"]:
+	for kind in ["realm", "root", "method", "technique", "base", "prefix", "suffix", "passive", "quest", "weapon_type", "achievement"]:
 		for key in _by_id.keys():
 			if String(key).begins_with(kind + ":"):
 				var id := String(key).split(":", false, 1)[1]

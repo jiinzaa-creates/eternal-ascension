@@ -159,7 +159,17 @@ func passive_state() -> Dictionary:
 
 
 func active_passives() -> Array:
-	return Passives.resolve(passives, passive_state())
+	# A title's gift (Directive 3: titles as passive sources) is owned from
+	# the day its deed is done, but it rides the pipeline only while its
+	# title is the one borne. Every other source applies as it always has.
+	var borne_passive := Achievements.passive_of(Game.borne_title)
+	var ids: Array = []
+	for id in passives:
+		var entry := Passives.find(String(id))
+		if String(entry.get("source", "")) == "Title" and String(id) != borne_passive:
+			continue
+		ids.append(id)
+	return Passives.resolve(ids, passive_state())
 
 
 func dormant_passives() -> Array:

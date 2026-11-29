@@ -1297,8 +1297,8 @@ func draw_dialogue_panel(player: Player) -> void:
 	_text(Vector2(x + 24.0, y + h - 18.0), "    ".join(labels), 11, ACCENT)
 
 
-## The Cultivator's Record (review phase 3): one window, five tabs. The
-## tab strip is drawn from the same numbers the keys use - 1 to 5 select,
+## The Cultivator's Record (review phase 3): one window, six tabs. The
+## tab strip is drawn from the same numbers the keys use - 1 to 6 select,
 ## the record key, E, or Esc closes. Each tab keeps its own rows and its
 ## own hand on the page; only the chrome is shared.
 func draw_record_screen(player: Player) -> void:
@@ -1306,10 +1306,10 @@ func draw_record_screen(player: Player) -> void:
 		return
 	var view := get_viewport_rect().size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
-	var tab: int = clampi(int(host.record_tab), 0, 4)
+	var tab: int = clampi(int(host.record_tab), 0, 5)
 	var rows: Array = host.record_rows()
-	var frames: Array = [Color("#8fd8c0", 0.4), Color("#d8c878", 0.4), Color("#d8b878", 0.4), Color("#a8c898", 0.4), Color("#c898d8", 0.4)]
-	var inks: Array = [Color("#b8e8d8"), Color("#ecdfa8"), Color("#ecd9a8"), Color("#cfe8b8"), Color("#e0c8f0")]
+	var frames: Array = [Color("#8fd8c0", 0.4), Color("#d8c878", 0.4), Color("#d8b878", 0.4), Color("#a8c898", 0.4), Color("#c898d8", 0.4), Color("#d8a860", 0.4)]
+	var inks: Array = [Color("#b8e8d8"), Color("#ecdfa8"), Color("#ecd9a8"), Color("#cfe8b8"), Color("#e0c8f0"), Color("#f0d8a0")]
 	var subtitle := ""
 	match tab:
 		0:
@@ -1320,9 +1320,16 @@ func draw_record_screen(player: Player) -> void:
 			subtitle = "%d arts known - B arranges them on the bar." % rows.size()
 		3:
 			subtitle = "Everything undertaken, and everything finished."
+		5:
+			subtitle = "Titles are borne one at a time - arrows choose, ENTER bears; only the borne gift rides your pipeline."
 		_:
-			var total := Passives.all().size()
-			subtitle = "%d of %d held - %d still unfound." % [rows.size(), total, maxi(0, total - rows.size())]
+			# Title gifts are collected on their own page, not this one.
+			var total := 0
+			for p in Passives.all():
+				if String((p as Dictionary).get("source", "")) != "Title":
+					total += 1
+			var held: int = host.passives_held_count()
+			subtitle = "%d of %d held - %d still unfound." % [held, total, maxi(0, total - held)]
 	var shown: Array = rows
 	if tab == 2 or tab == 4:
 		shown = rows.slice(0, 26)
@@ -1344,7 +1351,7 @@ func draw_record_screen(player: Player) -> void:
 	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), frames[tab])
 	_text(Vector2(x + 24.0, y + 34.0), "THE CULTIVATOR'S RECORD", 22, inks[tab])
 	_text(Vector2(x + 24.0, y + 56.0), subtitle, 11, MUTED)
-	var tab_names: Array = ["1 CULTIVATION", "2 REALMS", "3 ARTS", "4 JOURNAL", "5 PASSIVES"]
+	var tab_names: Array = ["1 CULTIVATION", "2 REALMS", "3 ARTS", "4 JOURNAL", "5 PASSIVES", "6 TITLES"]
 	var tx := x + 24.0
 	var font := ThemeDB.fallback_font
 	for i in tab_names.size():

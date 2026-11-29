@@ -756,6 +756,188 @@
           "value": 5
         }
       ]
+    },
+    {
+      "id": "passive.title.blooded",
+      "name": "Blooded Hands",
+      "category": "Combat",
+      "source": "Title",
+      "desc": "The first kill teaches the hand its trade. Borne with the title Blooded.",
+      "mods": [
+        {
+          "stat": "physical_damage_pct",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "passive.title.slayer",
+      "name": "Hundredfold Eye",
+      "category": "Combat",
+      "source": "Title",
+      "desc": "A hundred endings teach where a body opens. Borne with the title Slayer of Hundreds.",
+      "mods": [
+        {
+          "stat": "crit_chance",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "passive.title.gatecrasher",
+      "name": "Gatecrasher's Breath",
+      "category": "Cultivation",
+      "source": "Title",
+      "desc": "Gates remember being broken, and open a little easier. Borne with the title Gatecrasher.",
+      "mods": [
+        {
+          "stat": "cult_speed_pct",
+          "value": 10
+        }
+      ]
+    },
+    {
+      "id": "passive.title.halfway",
+      "name": "Halfway Vessel",
+      "category": "Cultivation",
+      "source": "Title",
+      "desc": "Halfway up, the vessel has learned to hold more sky. Borne with the title Halfway to Heaven.",
+      "mods": [
+        {
+          "stat": "qi_max_pct",
+          "value": 10
+        }
+      ]
+    },
+    {
+      "id": "passive.title.roadwise",
+      "name": "Roadwise Feet",
+      "category": "Exploration",
+      "source": "Title",
+      "desc": "Ten found places teach the feet every road's temper. Borne with the title Roadwise.",
+      "mods": [
+        {
+          "stat": "move_speed_pct",
+          "value": 6
+        }
+      ]
+    },
+    {
+      "id": "passive.title.wanderer",
+      "name": "Wanderer's Frame",
+      "category": "Exploration",
+      "source": "Title",
+      "desc": "Eight regions wear the body in and limber it. Borne with the title Far Wanderer.",
+      "mods": [
+        {
+          "stat": "dex",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "passive.title.stoneholder",
+      "name": "Gilded Meridians",
+      "category": "Spiritual",
+      "source": "Title",
+      "desc": "Wealth in hand settles the meridians like silt in still water. Borne with the title Stoneholder.",
+      "mods": [
+        {
+          "stat": "qi_regen_flat",
+          "value": 0.6
+        }
+      ]
+    },
+    {
+      "id": "passive.title.forgehand",
+      "name": "Forgehand's Grip",
+      "category": "Physical",
+      "source": "Title",
+      "desc": "Twenty-five finished works live in the arms. Borne with the title Forgehand.",
+      "mods": [
+        {
+          "stat": "str",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "passive.title.pillar",
+      "name": "Pillar's Bearing",
+      "category": "Social",
+      "source": "Title",
+      "desc": "A sect that leans on you teaches you to stand like it. Borne with the title Pillar of the Sect.",
+      "mods": [
+        {
+          "stat": "cha",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "passive.title.once_dead",
+      "name": "Once Dead, Twice Wary",
+      "category": "Physical",
+      "source": "Title",
+      "desc": "The body remembers the far side and braces sooner. Borne with the title Once Dead.",
+      "mods": [
+        {
+          "stat": "physical_resist",
+          "value": 6
+        }
+      ]
+    },
+    {
+      "id": "passive.title.keen_eye",
+      "name": "Keen Eye",
+      "category": "Mental",
+      "source": "Title",
+      "desc": "Ten true readings sharpen every reading after. Borne with the title Keen Eye.",
+      "mods": [
+        {
+          "stat": "wis",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "passive.title.watched",
+      "name": "Slippery Step",
+      "category": "Exploration",
+      "source": "Title",
+      "desc": "A watched walker learns to be elsewhere quickly. Borne with the title The Watched.",
+      "mods": [
+        {
+          "stat": "attack_speed_pct",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "passive.title.year_walked",
+      "name": "A Year's Patience",
+      "category": "Special",
+      "source": "Title",
+      "desc": "A year on the road spends nothing the road does not repay. Borne with the title A Year Walked.",
+      "mods": [
+        {
+          "stat": "lifespan",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "passive.title.beastfriend",
+      "name": "Beastfriend's Calm",
+      "category": "Spiritual",
+      "source": "Title",
+      "desc": "A beast at your heel steadies the spirit it walks beside. Borne with the title Beastfriend.",
+      "mods": [
+        {
+          "stat": "qi_max_pct",
+          "value": 5
+        }
+      ]
     }
   ]
 }

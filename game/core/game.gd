@@ -114,6 +114,12 @@ var notoriety := 0
 ## entries are generated, so this is a record of what the player heard rather
 ## than the source of the simulation.
 var chronicle: Array = []
+## Deeds done (Directive 2.9): achievement ids in authored order, the one
+## title currently borne ("" for none), and how many found pieces the
+## walker has paid to have read — a counter no other system keeps.
+var achievements: Array = []
+var borne_title := ""
+var appraisals: int = 0
 ## Requests the player has been told about and can still answer, with progress
 ## for the hunt work. Expired offers are dropped on the day they lapse.
 var story_offers: Array = []
@@ -198,6 +204,9 @@ func new_run(seed_value: int = 0) -> void:
 	captive_seq = 0
 	notoriety = 0
 	chronicle.clear()
+	achievements.clear()
+	borne_title = ""
+	appraisals = 0
 	story_offers.clear()
 	faction_standing = Factions.sanitize({})
 	sect_contribution = 0
@@ -283,6 +292,9 @@ func to_dict() -> Dictionary:
 		"captive_seq": captive_seq,
 		"notoriety": notoriety,
 		"chronicle": chronicle.duplicate(true),
+		"achievements": achievements.duplicate(),
+		"borne_title": borne_title,
+		"appraisals": appraisals,
 		"story_offers": story_offers.duplicate(true),
 		"faction_standing": faction_standing.duplicate(true),
 		"sect_contribution": sect_contribution,
@@ -355,6 +367,11 @@ func from_dict(data: Dictionary) -> void:
 	captive_seq = maxi(0, int(data.get("captive_seq", 0)))
 	notoriety = clampi(int(data.get("notoriety", 0)), 0, Captivity.notoriety_cap())
 	chronicle = Stories.sanitize_chronicle(data.get("chronicle", []))
+	achievements = Achievements.sanitize(data.get("achievements", []))
+	borne_title = String(data.get("borne_title", ""))
+	if borne_title != "" and not achievements.has(String(Achievements.for_title(borne_title).get("id", ""))):
+		borne_title = ""
+	appraisals = maxi(0, int(data.get("appraisals", 0)))
 	story_offers = Stories.sanitize_offers(data.get("story_offers", []), Clock.day)
 	faction_standing = Factions.sanitize(data.get("faction_standing", {}))
 	sect_contribution = clampi(int(data.get("sect_contribution", 0)), 0, SectEconomy.cap())

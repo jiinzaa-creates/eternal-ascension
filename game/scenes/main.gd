@@ -195,6 +195,7 @@ var endgame: Endgame
 var endgame_open := false
 var record_open := false
 var record_tab := 0
+var record_title_index := 0
 var dialogue_open := false
 var dialogue_npc: Npc = null
 var dialogue_voice := "townsfolk"
@@ -1154,6 +1155,7 @@ func _process(delta: float) -> void:
 	_tick_world_event()
 	_tick_occurrence()
 	_tick_bounties()
+	_tick_achievements()
 	_tick_romance()
 	_check_realm_access()
 	_update_biome_density()
@@ -2332,8 +2334,10 @@ func _appraise(item: Dictionary) -> void:
 		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
 			player.inventory[i] = revealed
 			break
+	Game.appraisals += 1
 	Bus.toast.emit("Appraised — %s." % String(revealed.get("name", "a found piece")))
 	Bus.player_stats_changed.emit()
+	_check_achievements()
 
 
 func use_selected_item() -> void:
@@ -2930,9 +2934,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if record_open:
-		for tab_i in 5:
+		for tab_i in RECORD_TAB_COUNT:
 			if event.is_action_pressed("skill_%d" % (tab_i + 1)):
 				record_tab = tab_i
+				return
+		if record_tab == 5:
+			if event.is_action_pressed("ui_down"):
+				record_title_index = mini(record_title_index + 1, maxi(0, Achievements.all().size() - 1))
+				return
+			if event.is_action_pressed("ui_up"):
+				record_title_index = maxi(0, record_title_index - 1)
+				return
+			if event.is_action_pressed("accept"):
+				_bear_title_at(record_title_index)
 				return
 		if event.is_action_pressed("open_record") or event.is_action_pressed("interact") \
 				or event.is_action_pressed("ui_cancel"):
@@ -5392,10 +5406,11 @@ func _dialogue_steal() -> void:
 
 
 
-## The Cultivator's Record: the five read screens as one tabbed window
-## (review phase 3). One key, one flag, one draw - the tabs share the
-## chrome and each keeps its own rows.
-const RECORD_TAB_COUNT := 5
+## The Cultivator's Record: the read screens as one tabbed window
+## (review phase 3; Titles joined as tab 6 in the achievements pass).
+## One key, one flag, one draw - the tabs share the chrome and each
+## keeps its own rows.
+const RECORD_TAB_COUNT := 6
 
 
 func toggle_record() -> void:
@@ -5427,8 +5442,10 @@ func record_rows() -> Array:
 			return library_rows()
 		3:
 			return journal_rows()
-		_:
+		4:
 			return passives_rows()
+		_:
+			return titles_rows()
 
 
 ## The realm ladder's rows: every gate, and where the walker stands.
@@ -5460,6 +5477,19 @@ func realms_rows() -> Array:
 
 
 
+## Learned passives the collection page counts: title gifts are tallied
+## on the Titles page, so they belong to neither this page's held nor
+## its total.
+func passives_held_count() -> int:
+	if player == null:
+		return 0
+	var count := 0
+	for id in player.passives:
+		if String(Passives.find(String(id)).get("source", "")) != "Title":
+			count += 1
+	return count
+
+
 ## The passive collection's rows: what is held, and whether it is awake.
 func passives_rows() -> Array:
 	var rows: Array = []
@@ -5479,7 +5509,9 @@ func passives_rows() -> Array:
 			continue
 		var detail := "%s - from %s - %s" % [String(entry.get("category", "?")),
 			String(entry.get("source", "?")), String(entry.get("desc", ""))]
-		if not active.has(id):
+		if String(entry.get("source", "")) == "Title" and id != Achievements.passive_of(Game.borne_title):
+			detail += " (its title is not borne)"
+		elif not active.has(id):
 			detail += " (dormant - its condition is not met)"
 		rows.append({"label": String(entry.get("name", id)), "detail": detail})
 	return rows
@@ -6834,6 +6866,7 @@ func _face_tribulation() -> void:
 		return
 	if not player.cultivation.is_peak() or player.cultivation.realm >= Realms.count():
 		player.attempt_breakthrough()
+		_check_achievements()
 		return
 	if not player.cultivation.is_full(player.stats):
 		Bus.toast.emit("Your Qi is not full. Heaven will not answer half a challenge.")
@@ -7502,6 +7535,7 @@ func _award_discovery(node: Interactable, reward: int) -> void:
 	}
 	Game.spirit_stones += reward
 	Bus.toast.emit("Discovery — %s (+%d spirit stones)." % [node.label, reward])
+	_check_achievements()
 
 
 # ------------------------------------------------------------- roots ----
@@ -8280,6 +8314,118 @@ func _after_kill(ilvl: int) -> void:
 	_report_quests("kill", "beast", 1)
 	_record_world_event("kills", 1)
 	_check_story_hunts()
+	_check_achievements()
+
+
+## The deeds the road keeps count of, read from the counters the game
+## already keeps (Directive 2.9). One place assembles them so the
+## checker and the Titles page can never disagree about the numbers.
+func _achievement_facts() -> Dictionary:
+	return {
+		"kills": Game.kills,
+		"realm": player.cultivation.realm if player != null else 1,
+		"discoveries": Game.discovered.size(),
+		"regions": Game.visited_regions.size(),
+		"stones": Game.spirit_stones,
+		"crafts": Game.crafts_made,
+		"contribution": Game.sect_contribution,
+		"deaths": Game.deaths,
+		"appraisals": Game.appraisals,
+		"notoriety": Game.notoriety,
+		"days": Clock.day,
+		"tamed": 0 if Game.tamed_beast.is_empty() else 1,
+	}
+
+
+## Judges the deeds against the day's facts. A new unlock is recorded,
+## its title's passive joins the collection, and the first title a
+## walker ever earns is borne at once — later ones wait for the
+## Record's Titles page, where bearing is the player's choice.
+func _check_achievements() -> void:
+	if player == null or String(phase) != "play":
+		return
+	for deed in Achievements.newly_met(_achievement_facts(), Game.achievements):
+		var entry: Dictionary = deed
+		Game.achievements.append(String(entry.get("id", "")))
+		if Game.borne_title == "":
+			Game.borne_title = String(entry.get("title", ""))
+		player.add_passive(String(entry.get("passive", "")))
+		Bus.toast.emit("Achievement — %s. Title earned: %s." % [
+			String(entry.get("name", "a deed")), String(entry.get("title", ""))])
+		if Game.borne_title == String(entry.get("title", "")):
+			Bus.toast.emit("You are now known as %s." % Game.borne_title)
+
+
+var _achievement_day := 0
+
+
+func _tick_achievements() -> void:
+	if String(phase) != "play":
+		return
+	if _achievement_day == 0:
+		_achievement_day = Clock.day
+		return
+	if Clock.day == _achievement_day:
+		return
+	_achievement_day = Clock.day
+	_check_achievements()
+
+
+## The Titles page of the Record: deeds done and undone, the name each
+## grants, and which name the road currently knows the walker by.
+func titles_rows() -> Array:
+	var rows: Array = []
+	var facts := _achievement_facts()
+	var deeds: Array = Achievements.all()
+	for i in deeds.size():
+		var entry: Dictionary = deeds[i]
+		var gift: Dictionary = Passives.find(String(entry.get("passive", "")))
+		var label := ""
+		var detail := ""
+		if Game.achievements.has(String(entry.get("id", ""))):
+			label = String(entry.get("title", ""))
+			detail = "%s — gift: %s (%s)" % [String(entry.get("name", "")),
+				String(gift.get("name", "?")), _passive_gift_line(gift)]
+			if Game.borne_title == String(entry.get("title", "")):
+				detail += " — BORNE"
+			else:
+				detail += " — ENTER bears it"
+		else:
+			label = String(entry.get("name", ""))
+			detail = "Locked — %s · grants the title %s" % [
+				Achievements.progress_line(entry, facts), String(entry.get("title", ""))]
+		if i == record_title_index:
+			label = "▸ " + label
+		rows.append({"label": label, "detail": detail})
+	return rows
+
+
+## "+4 physical_damage_pct, +3 str" — a passive's gifts in one breath.
+func _passive_gift_line(gift: Dictionary) -> String:
+	var parts: Array[String] = []
+	for mod_value in (gift.get("mods", []) as Array):
+		var mod: Dictionary = mod_value
+		parts.append("%+g %s" % [float(mod.get("value", 0.0)), String(mod.get("stat", ""))])
+	return ", ".join(parts)
+
+
+## Bearing is a choice, made on the Titles page: the old gift sleeps,
+## the new one wakes, and the pipeline is rebuilt around the swap.
+func _bear_title_at(index: int) -> void:
+	var deeds: Array = Achievements.all()
+	if player == null or index < 0 or index >= deeds.size():
+		return
+	var entry: Dictionary = deeds[index]
+	if not Game.achievements.has(String(entry.get("id", ""))):
+		Bus.toast.emit("That name is not earned yet — %s." % Achievements.progress_line(entry, _achievement_facts()))
+		return
+	var title := String(entry.get("title", ""))
+	if Game.borne_title == title:
+		Bus.toast.emit("The road already knows you as %s." % title)
+		return
+	Game.borne_title = title
+	player.rebuild_stats()
+	Bus.toast.emit("You are now known as %s." % title)
 
 
 ## Rolls one table and lays its pieces on the ground. The counter advances by
