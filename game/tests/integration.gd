@@ -1025,6 +1025,17 @@ func _run() -> void:
 		if amb_body is Dummy and (amb_body as Node2D).global_position.distance_to(amb_from.lerp(amb_target, 0.5)) < 400.0:
 			amb_body.queue_free()
 
+	# One window at a time: opening a screen closes the
+	# others through their own closers.
+	main._open_forge()
+	check(main.forge_open, "the forge opens for the exclusivity proof")
+	main._open_record()
+	check(main.record_open and not main.forge_open, "opening the Record closes the forge")
+	main._open_sect_window(0)
+	check(main.sect_open and not main.record_open, "opening the Sect window closes the Record")
+	main._close_sect_window()
+	check(player.is_physics_processing(), "the last closer restores the player's physics")
+
 	# Animator breadth (M06): a held guard shows the block
 	# clip through the player's real animation sync.
 	var guard_was_held := player._guard_held
