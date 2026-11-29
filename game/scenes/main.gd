@@ -5571,7 +5571,7 @@ func cultivation_rows() -> Array:
 		rows.append({"label": "Second method", "detail": String(Methods.find(c.secondary_method_id).get("name", c.secondary_method_id))})
 	rows.append({"label": "Physique", "detail": "%s - %s" % [
 		Physiques.name_of(player.physique_id), Physiques.stage_name(player.physique_id, player.physique_stage)]})
-	rows.append({"label": "Dao focus", "detail": "%s - %s ([ and ] to change)" % [
+	rows.append({"label": "Dao focus", "detail": "%s - %s (; to change)" % [
 		Daos.name_of(player.dao_focus), Daos.stage_name(Daos.stage_for(float(player.dao_progress.get(player.dao_focus, 0))))]})
 	var roads: Array = []
 	for dao_id in player.dao_progress.keys():
