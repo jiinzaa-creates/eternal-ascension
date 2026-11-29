@@ -3880,6 +3880,52 @@ func _run() -> void:
 	check(pd_beast_sources.has("kill.rare") and pd_beast_sources.has("beast.beast.moonfang"),
 		"an Ancient beast pays its core and the rare table")
 
+	# --- source identity in the world (Itemization Phase E) ------------------
+	# A wild drop on forest ground pays the forest table, by name.
+	var pe_forest_pos := Vector2.ZERO
+	var pe_found_forest := false
+	for cx in range(-24, 25):
+		for cy in range(-24, 25):
+			if String(DB.biome(Biome.for_chunk(Vector2i(cx, cy), Game.world_seed)).get("id", "")) == "biome.forest":
+				pe_forest_pos = Vector2(cx, cy) * 1024.0 + Vector2(512, 512)
+				pe_found_forest = true
+				break
+		if pe_found_forest:
+			break
+	check(pe_found_forest, "the world has a forest to flavour a kill")
+	if pe_found_forest:
+		var pe_before: int = main.ground_items.size()
+		main._drop_loot("kill.wild", pe_forest_pos, 5, 424242)
+		var pe_forest_ok := false
+		for i in range(pe_before, main.ground_items.size()):
+			if String((main.ground_items[i]["item"] as Dictionary).get("source", "")) == "kill.wild.forest":
+				pe_forest_ok = true
+		check(pe_forest_ok, "spoils on forest ground carry the forest table's name")
+
+	# A realm chest pays its family's own table. The instance is built
+	# from the family entry exactly as realm entry builds it; the full
+	# portal path has its own blocks above.
+	var pe_realm := HiddenRealm.new()
+	main.world.add_child(pe_realm)
+	pe_realm.generate(12345, "", "family.ancient_tomb", "pe.test")
+	check(pe_realm.loot_table == "realm.ancient_tomb", "the tomb instance keeps its own table")
+	var pe_instance_before: HiddenRealm = main.realm_instance
+	main.realm_instance = pe_realm
+	var pe_chest := Interactable.new()
+	pe_chest.setup(Interactable.Kind.CHEST, "chest.pe.test", "Sealed chest")
+	main.world.add_child(pe_chest)
+	pe_chest.global_position = player.global_position
+	var pe_chest_before: int = main.ground_items.size()
+	main._use_interactable(pe_chest)
+	var pe_chest_ok := false
+	for i in range(pe_chest_before, main.ground_items.size()):
+		if String((main.ground_items[i]["item"] as Dictionary).get("source", "")) == "realm.ancient_tomb":
+			pe_chest_ok = true
+	check(pe_chest_ok, "a tomb chest's spoils carry the tomb table's name")
+	main.realm_instance = pe_instance_before
+	pe_chest.queue_free()
+	pe_realm.queue_free()
+
 	var m43_chest := Interactable.new()
 	m43_chest.setup(Interactable.Kind.CHEST, "chest.m43.test", "Test chest")
 	main.world.add_child(m43_chest)

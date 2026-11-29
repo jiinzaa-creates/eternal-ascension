@@ -4005,6 +4005,39 @@ func _loot_tests() -> void:
 	check(wardens_flagged and bool(Boss.profile(DB.boss("boss.tomb_warden")).get("world_boss", false)),
 		"every warden stands designated a world boss, and the profile keeps it")
 
+	# Source identity (Itemization Phase E): context resolves variants,
+	# families own their tables, materials ride their own field.
+	var forest_roll := rules.roll("kill.wild", 5, 4242, 7, {"biome": "biome.forest"})
+	check(String(forest_roll["resolved_table"]) == "kill.wild.forest", "a forest kill resolves its forest table")
+	check(JSON.stringify(forest_roll) == JSON.stringify(rules.roll("kill.wild", 5, 4242, 7, {"biome": "biome.forest"})),
+		"the same forest kill rolls the same spoils")
+	var marsh_roll := rules.roll("kill.wild", 5, 4242, 7, {"biome": "biome.marsh"})
+	check(String(marsh_roll["resolved_table"]) == "kill.wild", "a biome without a variant keeps the base table")
+	var elite_roll := rules.roll("kill.elite", 5, 4242, 7, {"biome": "biome.forest"})
+	check(String(elite_roll["resolved_table"]) == "kill.elite", "a source with no variant keeps its own table in any biome")
+	var herb_seen := false
+	var marrow_seen := false
+	for i in 60:
+		for kind in (rules.roll("kill.wild.forest", 5, 7000 + i, 0)["materials"] as Array):
+			if String(kind) == "herb":
+				herb_seen = true
+		for kind in (rules.roll("kill.wild.demonic", 5, 7000 + i, 0)["materials"] as Array):
+			if String(kind) == "marrow":
+				marrow_seen = true
+	check(herb_seen and marrow_seen, "variant tables give up their biome's material")
+	var families_ok := true
+	for fam in (DB.hidden_realm_family_data.get("families", []) as Array):
+		if rules.table(String((fam as Dictionary).get("loot_table", ""))).is_empty():
+			families_ok = false
+	check(families_ok, "every realm family's own table resolves")
+	var immortal_ok := true
+	for i in 30:
+		for item in (rules.roll("realm.immortal_ruin", 8, 8000 + i, 0)["items"] as Array):
+			var piece: Dictionary = item
+			if Items.is_equipment(String(piece["slot"])) and int(piece["rarity"]) < 2:
+				immortal_ok = false
+	check(immortal_ok, "the immortal ruin's gear never rolls below spirit grade")
+
 
 # ------------------------------------------------------------ cultivation ----
 
