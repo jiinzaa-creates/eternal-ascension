@@ -67,6 +67,29 @@ func frames(count: int) -> void:
 		await get_tree().physics_frame
 
 
+## Await idle frames until `condition` holds or the cap runs out; returns
+## whether it held. For rigs ticked by real _process time (lighting, the
+## impact freeze), whose updates a physics-frame wait cannot promise:
+## under load the engine catches physics up in batches inside a single
+## iteration, so physics frames can pass with no idle tick between them.
+func until(condition: Callable, cap := 10000) -> bool:
+	var n := 0
+	while not bool(condition.call()) and n < cap:
+		await get_tree().process_frame
+		n += 1
+	return bool(condition.call())
+
+
+## Wait for the streamer to centre on `at` (it re-centres in the main
+## _process, on idle frames), then block until every requested chunk
+## payload is installed. Replaces teleport + physics frames + settle,
+## which raced whenever physics frames batched into one iteration.
+func settle_chunks(at: Vector2) -> void:
+	await until(func() -> bool: return main.chunks._last_center \
+		== main.chunks.world_to_chunk(at))
+	main.chunks.settle()
+
+
 ## Select a technique by stable id, granting it if the scenario needs it.
 func _tech_index(player: Player, id: String) -> int:
 	if not player.technique_ids.has(id):
@@ -272,9 +295,26 @@ func _run() -> void:
 
 	check(main.lighting != null, "the world has a lighting rig")
 	Clock.hour = 23.0
-	await frames(2)
-	var night_tint: Color = Climate.lighting_modulate(Clock.ambient_for_hour(23.0), Weather.current)
-	check(main.lighting.color == night_tint or (Weather.flash_strength() > 0.0 and main.lighting.color.r >= night_tint.r), "ambient light follows the clock and weather")
+	# Judge a settled moment, consistently: the expected tint is recomputed
+	# from the live weather on every poll (the weather block turns with the
+	# hour just set), and the colour, tint and flash that satisfied the wait
+	# are the ones the check reads — a flash starting or ending between the
+	# wait and the check cannot split them.
+	var night_settled := {}
+	await until(func() -> bool:
+		var tint: Color = Climate.lighting_modulate(Clock.ambient_for_hour(23.0), Weather.current)
+		var flash := Weather.flash_strength()
+		if main.lighting.color == tint or (flash > 0.0 and main.lighting.color.r >= tint.r):
+			night_settled["color"] = main.lighting.color
+			night_settled["tint"] = tint
+			night_settled["flash"] = flash
+			return true
+		return false)
+	var night_tint: Color = night_settled.get("tint", Color(0, 0, 0, 0))
+	check(night_settled.get("color", Color(0, 0, 0, 0)) == night_tint \
+		or (float(night_settled.get("flash", 0.0)) > 0.0 \
+			and (night_settled.get("color", Color(0, 0, 0, 0)) as Color).r >= night_tint.r),
+		"ambient light follows the clock and weather")
 	check(main.lighting.color.b > main.lighting.color.r, "night light stays cool")
 	check(main.lighting.lights.size() >= 2, "shrine and rift lights exist")
 	var dimmest := 1.0
@@ -282,7 +322,7 @@ func _run() -> void:
 		dimmest = minf(dimmest, float(light.energy))
 	check(dimmest > 0.5, "point lights are lit at night")
 	Clock.hour = 12.0
-	await frames(2)
+	await until(func() -> bool: return approx(float(main.lighting.lights[0].energy), 0.0))
 	check(approx(float(main.lighting.lights[0].energy), 0.0), "point lights switch off at noon")
 	Clock.hour = 10.0
 
@@ -348,7 +388,7 @@ func _run() -> void:
 	var hp_before := dummy.hp
 	check(dummy.animator != null, "enemies own an animator")
 	player.try_attack()
-	await frames(1)
+	await until(func() -> bool: return player.animator.state == "attack")
 	check(player.animator.state == "attack", "attacking switches to the attack clip")
 	check(player._attack_swing() <= 0.0, "the wind-up pose is drawn back before the strike")
 	var aim: Vector2 = player._facing.normalized()
@@ -499,7 +539,8 @@ func _run() -> void:
 		var echo := value as Dummy
 		if echo != null and echo.hp > 0.0:
 			echo.take_hit(1000000.0, Vector2.ZERO, 0.0, 1.0)
-	await frames(4)
+	# The trial is judged in the main _process: wait on idle frames.
+	await until(func() -> bool: return main.inheritance_taken)
 	check(main.inheritance_taken, "passing the trial grants an inheritance")
 	check(main.inheritances_taken.has("realm.hollow_moon"), "the claim is recorded per site")
 	check(Physiques.tier_of(player.physique_id) >= Physiques.tier_of(physique_at_altar), "the inheritance never weakens the body")
@@ -700,12 +741,10 @@ func _run() -> void:
 
 	# Leave the ring entirely, then return: the chunk regenerates from the seed.
 	player.global_position = Vector2(-24000, 5632)
-	await frames(2)
-	main.chunks.settle()
+	await settle_chunks(player.global_position)
 	check(main.chunks.chunk_count() < 25, "the continent rim streams fewer chunks (%d)" % main.chunks.chunk_count())
 	player.global_position = home
-	await frames(2)
-	main.chunks.settle()
+	await settle_chunks(player.global_position)
 	check(_find_interactable(main.interactables, herb_id) == null, "a harvested herb does not stream back in")
 
 	var stale := 0
@@ -717,11 +756,9 @@ func _run() -> void:
 	var day_before_chunks: int = Clock.day
 	Clock.day = day_before_chunks + WorldDelta.HERB_REGROW_DAYS
 	player.global_position = Vector2(-24000, 5632)
-	await frames(2)
-	main.chunks.settle()
+	await settle_chunks(player.global_position)
 	player.global_position = home
-	await frames(2)
-	main.chunks.settle()
+	await settle_chunks(player.global_position)
 	var regrown: Interactable = _find_interactable(main.interactables, herb_id)
 	check(regrown != null, "a harvested herb returns after its regrow window")
 	check(regrown == null or regrown.can_interact(), "a regrown herb can be gathered again")
@@ -741,13 +778,11 @@ func _run() -> void:
 		main._use_interactable(kept)
 		main._save(95)
 		main._load_game(95)
-		await frames(2)
-		main.chunks.settle()
+		await settle_chunks(player.global_position)
 		check(main.world_delta.is_spent(kept_coord, kept_id, Clock.day), "chunk deltas survive save and load")
 		check(_find_interactable(main.interactables, kept_id) == null, "a harvested herb stays gone after loading")
 	player.global_position = home
-	await frames(2)
-	main.chunks.settle()
+	await settle_chunks(player.global_position)
 
 	# --- world locations: ruins, mines and deposits --------------------------
 	await frames(2)
@@ -782,8 +817,7 @@ func _run() -> void:
 
 		main._save(93)
 		main._load_game(93)
-		await frames(2)
-		main.chunks.settle()
+		await settle_chunks(player.global_position)
 		check(Game.discovered.has(poi_id), "discoveries survive save and load")
 		check(main.world_delta.is_spent(poi_coord, poi_id, Clock.day), "a searched site stays spent after loading")
 
@@ -792,13 +826,11 @@ func _run() -> void:
 		var step: int = 0 if poi_window == WorldDelta.PERMANENT else mini(poi_window, 5000)
 		Clock.day += step
 		player.global_position = Vector2(-24000, 5632)
-		# Give the streamer a stable window to unload the old chunk before it is
-		# asked to rebuild it. Two frames is a race, not a refill test.
-		await frames(6)
-		main.chunks.settle()
+		# Unload the old chunk fully before asking it to rebuild: wait for
+		# the streamer to centre on the rim, not for a frame count.
+		await settle_chunks(player.global_position)
 		player.global_position = poi_position
-		await frames(6)
-		main.chunks.settle()
+		await settle_chunks(player.global_position)
 		var back: Interactable = _find_interactable(main.interactables, poi_id)
 		if poi_window == WorldDelta.PERMANENT:
 			check(back == null, "a searched ruin never comes back")
@@ -838,20 +870,23 @@ func _run() -> void:
 	await frames(2)
 	check(main.waypoint_name != "", "the waypoint survives a save")
 	player.global_position = main.waypoint_position
-	await frames(3)
+	await until(func() -> bool: return main.waypoint_position == Vector2.ZERO)
 	check(main.waypoint_position == Vector2.ZERO, "reaching a waypoint clears it (phase %s, day %d, age %.1f/%.1f)" % [
 		String(main.phase), Clock.day, Game.age_years(), player.stats.lifespan_years()])
 
 	# --- off-screen simulation ------------------------------------------------
+	# Simulation membership is decided in the main _process, on idle frames;
+	# these waits run on idle frames too, for the same reason as the rest.
 	var some_npc: Npc = main.npcs[0]
+	await until(func() -> bool: return some_npc.simulated)
 	check(some_npc.simulated, "NPCs are simulated while the player is near")
 	player.global_position = Vector2(9000, 9000)
-	await frames(3)
+	await until(func() -> bool: return not some_npc.simulated)
 	check(not some_npc.simulated, "NPCs sleep when the player is far away")
 	check(not some_npc.is_physics_processing(), "sleeping NPCs cost no physics frames")
 
 	player.global_position = main.settlement.position_for("plaza")
-	await frames(3)
+	await until(func() -> bool: return some_npc.simulated)
 	check(some_npc.simulated, "NPCs wake when the player returns")
 	var expected_activity := String(some_npc.resolve_schedule(int(Clock.hour)).get("activity", ""))
 	check(some_npc.current_activity == expected_activity, "a woken NPC is doing what the schedule says now")
@@ -873,6 +908,13 @@ func _run() -> void:
 		main.chunks.resync(player.global_position)
 		await frames(3)
 		check(main.chunks.regrown_total > 0, "resources regrow while their chunk is unloaded")
+		# The away report is flushed from the main _process: wait on idle
+		# frames for the toast rather than counting physics frames.
+		await until(func() -> bool:
+			for i in range(regrow_toasts, _toasts.size()):
+				if String(_toasts[i]).contains("wilds recover"):
+					return true
+			return false)
 		var reported := false
 		for i in range(regrow_toasts, _toasts.size()):
 			if String(_toasts[i]).contains("wilds recover"):
@@ -1953,6 +1995,29 @@ func _run() -> void:
 	player._strike()
 	check(melee_mark.hp < melee_hp_before, "a melee art still resolves its own hitbox")
 
+	# Lifesteal heals once per swing but must never end the swing: with a
+	# leeching blow, every body in the arc still takes its damage.
+	var leech_near := Dummy.new()
+	leech_near.ilvl = 1
+	leech_near.aggressive = false
+	main.add_child(leech_near)
+	leech_near.hp_max = 60000.0
+	leech_near.hp = 60000.0
+	leech_near.global_position = player.global_position + Vector2(24, 0)
+	var leech_far := Dummy.new()
+	leech_far.ilvl = 1
+	leech_far.aggressive = false
+	main.add_child(leech_far)
+	leech_far.hp_max = 60000.0
+	leech_far.hp = 60000.0
+	leech_far.global_position = player.global_position + Vector2(52, 0)
+	var leech_attack: Dictionary = DB.technique("tech.sword.azure_cleave").duplicate()
+	leech_attack["lifesteal"] = 0.1
+	player._current_attack = leech_attack
+	player._strike()
+	check(leech_near.hp < 60000.0 and leech_far.hp < 60000.0,
+		"a lifesteal swing still cuts every body in its arc")
+
 	player.selected_technique = 0
 	var cycled_name := player.cycle_technique()
 	check(player.selected_technique == 1 and cycled_name != "", "Q brings the next known art to hand")
@@ -2351,6 +2416,14 @@ func _run() -> void:
 	var m37_frozen_left := Game.hitstop.remaining
 	await frames(3)
 	check(m37_dummy.global_position == m37_frozen_at, "a frozen enemy does not move")
+	# The freeze is ticked by real _process time, and physics frames are not
+	# real time: under load the engine catches physics up in batches inside
+	# one iteration, so three physics frames can pass with no idle tick at
+	# all. Wait on idle frames until the clock has visibly run instead.
+	var m37_ticks := 0
+	while Game.hitstop.remaining >= m37_frozen_left and Game.hitstop.is_frozen() and m37_ticks < 10000:
+		await get_tree().process_frame
+		m37_ticks += 1
 	check(Game.hitstop.remaining < m37_frozen_left or not Game.hitstop.is_frozen(), "the freeze clock runs in real time")
 	Game.hitstop.clear()
 
@@ -3460,13 +3533,15 @@ func _run() -> void:
 	check(not _toasts.is_empty() and String(_toasts[_toasts.size() - 1]).contains("joins you"),
 		"joining is announced")
 
-	# The follower keeps station behind the player.
+	# The follower keeps station behind the player. Companions are directed
+	# from the main _process, so the wait runs on idle frames until the
+	# guard has genuinely closed ground, however physics frames batch.
 	player.global_position = main.settlement.position_for("plaza") + Vector2(0, 260)
 	var m51_far := m51_guard.global_position.distance_to(player.global_position)
-	await frames(40)
+	await until(func() -> bool: return m51_guard.global_position.distance_to(player.global_position) < m51_far, 60000)
 	var m51_near := m51_guard.global_position.distance_to(player.global_position)
 	check(m51_near < m51_far, "a companion follows the player")
-	await frames(80)
+	await until(func() -> bool: return m51_guard.global_position.distance_to(player.global_position) < 180.0, 60000)
 	check(m51_guard.global_position.distance_to(player.global_position) < 180.0,
 		"a companion closes to formation")
 
