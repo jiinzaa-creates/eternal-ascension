@@ -1427,6 +1427,21 @@ func _run() -> void:
 	player.equipment = helm_before
 	player.rebuild_stats()
 
+	# Condition is per piece: a broken chest must not strip a sound helm.
+	if helm_before.has("armor") and typeof(helm_before["armor"]) == TYPE_DICTIONARY \
+			and not (helm_before["armor"] as Dictionary).is_empty():
+		var broken_kit: Dictionary = helm_before.duplicate(true)
+		var chest: Dictionary = (broken_kit["armor"] as Dictionary).duplicate(true)
+		chest["durability"] = 0.0
+		broken_kit["armor"] = chest
+		broken_kit["helmet"] = helm_found
+		player.equipment = broken_kit
+		player.rebuild_stats()
+		check(player.stats.armor() >= float(helm_found.get("armor", 0.0)) - 0.01,
+			"a broken chest leaves the sound helm standing")
+		player.equipment = helm_before
+		player.rebuild_stats()
+
 	# --- a second family is its own site, layout and population --------------
 	var family_site: Dictionary = {}
 	var family_open_day := int(access_day)
