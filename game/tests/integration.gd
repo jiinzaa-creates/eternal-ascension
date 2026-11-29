@@ -3447,6 +3447,44 @@ func _run() -> void:
 		"a friend greets the player differently")
 	main._close_dialogue()
 
+	# A purse can be lifted under cover of talk, once per person per day.
+	# The roll is a seeded stream, so the outcome is computed, not hoped for.
+	var steal_before: int = Game.spirit_stones
+	var notoriety_before: int = Game.notoriety
+	main._talk(m50_guard)
+	var steal_index := -1
+	var steal_choices: Array = main.dialogue_choices()
+	for ci in steal_choices.size():
+		if String((steal_choices[ci] as Dictionary).get("id", "")) == "steal":
+			steal_index = ci
+	check(steal_index >= 0, "a conversation offers a liftable purse")
+	var guard_roll := Rng.stream("theft", abs(m50_guard.npc_id.hash()), Clock.day).randf()
+	var guard_chance := Theft.success_chance(player.attrs.get_attr("dex"), m50_guard.realm, true)
+	main._dialogue_choose(steal_index)
+	check(NpcDb.theft_day(Game.npc_memory, m50_guard.npc_id) == Clock.day, "the attempt spends the day")
+	if guard_roll < guard_chance:
+		check(Game.spirit_stones > steal_before, "a clean lift pays")
+		check(main.dialogue_open, "a clean lift leaves the talk standing")
+		main._close_dialogue()
+	else:
+		check(Game.spirit_stones == steal_before, "a caught hand takes nothing")
+		check(not main.dialogue_open, "a catch ends the conversation")
+		check(m50_guard.reacting(), "the victim answers the caught hand")
+		check(Game.notoriety > notoriety_before, "a catch puts a name in the watch's ledger")
+		m50_guard.stand_down()
+	main._talk(m50_guard)
+	var steal_again := false
+	for ci in main.dialogue_choices().size():
+		if String((main.dialogue_choices()[ci] as Dictionary).get("id", "")) == "steal":
+			steal_again = true
+	check(not steal_again, "one purse a day is all a person carries")
+	main._close_dialogue()
+	# The catch costs the guard's warmth by design; the warning check
+	# below is about the bond, so hand the world back as it was found.
+	Game.npc_memory[m50_guard.npc_id] = {"met": true, "talks": 3, "last_day": Clock.day, "regard": 30}
+	Game.spirit_stones = steal_before
+	Game.notoriety = notoriety_before
+
 	var m50_threat := Dummy.new()
 	m50_threat.aggressive = true
 	main.world.add_child(m50_threat)

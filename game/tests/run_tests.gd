@@ -7479,6 +7479,31 @@ func _options_tests() -> void:
 	check(NpcDb.kind_day(dlg_memory, "npc.test") == 12, "the kind day is remembered")
 	var dlg_clean: Dictionary = NpcDb.sanitize_memory(dlg_memory)
 	check(NpcDb.kind_day(dlg_clean, "npc.test") == 12, "the kind day survives a save round trip")
+	check(NpcDb.theft_day(dlg_clean, "npc.test") == -1, "a save from before purses has no theft day")
+	NpcDb.note_theft_day(dlg_memory, "npc.test", 12)
+	check(NpcDb.theft_day(dlg_memory, "npc.test") == 12, "the theft day is remembered")
+	var dlg_clean2: Dictionary = NpcDb.sanitize_memory(dlg_memory)
+	check(NpcDb.theft_day(dlg_clean2, "npc.test") == 12, "the theft day survives a save round trip")
+	check(abs(Theft.success_chance(10, 1, false) - 0.5) < 0.001, "an average hand lifts an ordinary purse half the time")
+	check(Theft.success_chance(10, 1, true) < Theft.success_chance(10, 1, false), "a guard's purse is harder to lift")
+	check(Theft.success_chance(10, 6, false) < Theft.success_chance(10, 1, false), "a higher realm is harder to rob")
+	check(Theft.success_chance(200, 1, false) == Theft.MAX_CHANCE, "no hand is ever certain")
+	check(Theft.success_chance(-100, 12, true) == Theft.MIN_CHANCE, "no mark is ever hopeless")
+	for voice_name in Theft.PURSES.keys():
+		var span: Array = Theft.PURSES[voice_name]
+		var lo := int(span[0])
+		var hi := int(span[1])
+		var in_range := true
+		for pick in range(-50, 50):
+			var stones := Theft.purse_stones(voice_name, pick)
+			if stones < lo or stones > hi:
+				in_range = false
+		check(in_range, "the %s purse pays inside its span" % voice_name)
+	check(Theft.purse_stones("no_such_voice", 3) >= 4 and Theft.purse_stones("no_such_voice", 3) <= 15,
+		"an unknown station pays as townsfolk")
+	for voice_name in Dialogue.voices().keys():
+		check(Dialogue.steal_line(voice_name, true) != "" and Dialogue.steal_line(voice_name, false) != "",
+			"the %s voice can be robbed both ways" % voice_name)
 	check(String(Options.LABELS.get("open_record", "")) == "Cultivator's Record", "the record window is labelled")
 	check(options.binding_label("open_record") == "F5", "the record key reads F5")
 	check(options.binding_of("dodge") == KEY_SPACE, "dodge starts on the authored key")
