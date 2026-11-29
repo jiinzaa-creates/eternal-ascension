@@ -20,9 +20,17 @@ const MAX_ROLLS := 4
 ## the wild table silently, so validation requires every one of them.
 const REQUIRED_SOURCES: Array[String] = [
 	"kill.wild", "kill.magic", "kill.elite", "kill.rare", "kill.champion", "kill.boss", "kill.world_boss",
+	"kill.wild.forest", "kill.wild.demonic",
 	"chest.common", "chest.sealed", "chest.ruin",
 	"inheritance.altar",
 ]
+## Biome flavours a kill source can take (Itemization Phase E): a kill in
+## the Ancient Forest rolls `kill.wild.forest` when that table exists, a
+## kill in the Withered Blight `kill.wild.demonic`. Data decides the rest:
+## a source with no variant table keeps its base table in any biome.
+const BIOME_VARIANTS := {"biome.forest": "forest", "biome.corrupted": "demonic"}
+## Unknown sources that have already been reported, so a typo logs once.
+static var _warned: Dictionary = {}
 
 var db: Node
 var rng: Node
@@ -35,31 +43,42 @@ func _init(database: Node, rng_node: Node) -> void:
 
 ## The table for a source, or the wild table for an unknown one. Returning the
 ## fallback rather than {} keeps a typo from silently deleting a whole source.
-func table(source: String) -> Dictionary:
+## A context can name the biome the source happened in; a kill source with
+## a biome variant table in data resolves to the variant (Phase E).
+func table(source: String, context: Dictionary = {}) -> Dictionary:
 	if db == null:
 		return {}
+	var biome := String(context.get("biome", ""))
+	if biome != "" and source.begins_with("kill.") and BIOME_VARIANTS.has(biome):
+		var variant: Dictionary = db.loot_table(source + "." + String(BIOME_VARIANTS[biome]))
+		if not variant.is_empty():
+			return variant
 	var entry: Dictionary = db.loot_table(source)
 	if not entry.is_empty():
 		return entry
 	if source == DEFAULT_TABLE:
 		return {}
+	if not _warned.has(source):
+		_warned[source] = true
+		push_error("Loot: unknown table '%s'; paying the wild table instead." % source)
 	return db.loot_table(DEFAULT_TABLE)
 
 
 ## Rolls a named source. `key` and `counter` are the same coordinates ItemGen
 ## takes: the same kill yields the same drops.
-func roll(source: String, ilvl: int, key: int = 0, counter: int = 0) -> Dictionary:
-	var entry := table(source)
+func roll(source: String, ilvl: int, key: int = 0, counter: int = 0, context: Dictionary = {}) -> Dictionary:
+	var entry := table(source, context)
 	if entry.is_empty():
-		return {"table": source, "items": [], "stones": 0}
+		return {"table": source, "resolved_table": source, "items": [], "stones": 0, "materials": []}
 	var rolled := roll_with(entry, ilvl, key, counter)
 	rolled["table"] = source
+	rolled["resolved_table"] = String(entry.get("id", source))
 	return rolled
 
 
 ## Rolls an explicit table, for tests and for content outside the registry.
 func roll_with(entry: Dictionary, ilvl: int, key: int = 0, counter: int = 0) -> Dictionary:
-	var out := {"table": String(entry.get("id", DEFAULT_TABLE)), "items": [], "stones": 0}
+	var out := {"table": String(entry.get("id", DEFAULT_TABLE)), "items": [], "stones": 0, "materials": []}
 	if entry.is_empty():
 		return out
 	var r: RandomNumberGenerator = rng.stream("loot." + String(out["table"]), key, counter)
@@ -80,6 +99,12 @@ func roll_with(entry: Dictionary, ilvl: int, key: int = 0, counter: int = 0) -> 
 			continue
 		out["items"].append(item)
 	out["stones"] = roll_stones(entry, r)
+	# A table can name a material the ground itself gives up (Phase E):
+	# drawn last, so it can never reshuffle the items above. The kinds
+	# are the standing material vocabulary; the scene builds the items.
+	var material_drop: Dictionary = entry.get("material_drop", {})
+	if not material_drop.is_empty() and r.randf() < float(material_drop.get("chance", 0.0)):
+		out["materials"] = [String(material_drop.get("kind", ""))]
 	return out
 
 

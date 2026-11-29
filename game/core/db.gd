@@ -1536,6 +1536,18 @@ func _validate_loot(problems: Array) -> void:
 			var stone_high := int((stones as Array)[1])
 			if stone_low < 0 or stone_high < stone_low:
 				problems.append("loot table %s has an invalid stone range" % id)
+		# A table's material gift (Phase E) names one of the standing
+		# material kinds at a sane chance, or names nothing at all.
+		var material_drop: Variant = entry.get("material_drop", {})
+		if typeof(material_drop) != TYPE_DICTIONARY:
+			problems.append("loot table %s has a malformed material drop" % id)
+		elif not (material_drop as Dictionary).is_empty():
+			var kind := String((material_drop as Dictionary).get("kind", ""))
+			var chance := float((material_drop as Dictionary).get("chance", 0.0))
+			if not ["herb", "ore", "marrow"].has(kind):
+				problems.append("loot table %s drops an unknown material %s" % [id, kind])
+			if chance <= 0.0 or chance > 1.0:
+				problems.append("loot table %s has an out-of-range material chance" % id)
 
 
 ## A technique's delivery declares its own payload. `melee` is the default, so

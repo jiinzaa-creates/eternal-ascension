@@ -243,6 +243,84 @@
 			]
 		},
 		{
+			"id": "kill.wild.forest",
+			"name": "Forest wilds",
+			"rolls": [
+				1,
+				1
+			],
+			"empty_chance": 0.0,
+			"ilvl_bonus": 0,
+			"min_rarity": 0,
+			"rarity_weights": [
+				55,
+				27,
+				13,
+				5
+			],
+			"slot_weights": {
+				"weapon": 14,
+				"armor": 14,
+				"ring": 12,
+				"talisman": 12,
+				"necklace": 8,
+				"artifact": 6,
+				"consumable": 52,
+				"helmet": 6,
+				"gloves": 8,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 5
+			},
+			"stones": [
+				0,
+				0
+			],
+			"material_drop": {
+				"kind": "herb",
+				"chance": 0.35
+			}
+		},
+		{
+			"id": "kill.wild.demonic",
+			"name": "Demonic wilds",
+			"rolls": [
+				1,
+				1
+			],
+			"empty_chance": 0.0,
+			"ilvl_bonus": 0,
+			"min_rarity": 0,
+			"rarity_weights": [
+				45,
+				32,
+				16,
+				7
+			],
+			"slot_weights": {
+				"weapon": 24,
+				"armor": 22,
+				"ring": 12,
+				"talisman": 14,
+				"necklace": 8,
+				"artifact": 8,
+				"consumable": 26,
+				"helmet": 8,
+				"gloves": 8,
+				"boots": 6,
+				"belt": 6,
+				"bracelet": 5
+			},
+			"stones": [
+				4,
+				12
+			],
+			"material_drop": {
+				"kind": "marrow",
+				"chance": 0.35
+			}
+		},
+		{
 			"id": "chest.common",
 			"name": "Container",
 			"rolls": [
@@ -450,6 +528,333 @@
 				0,
 				0
 			]
+		},
+		{
+			"id": "realm.ancient_tomb",
+			"name": "Ancient tomb",
+			"rolls": [
+				1,
+				2
+			],
+			"empty_chance": 0.0,
+			"ilvl_bonus": 2,
+			"min_rarity": 1,
+			"rarity_weights": [
+				10,
+				40,
+				35,
+				15
+			],
+			"slot_weights": {
+				"weapon": 20,
+				"armor": 18,
+				"ring": 16,
+				"talisman": 20,
+				"necklace": 10,
+				"artifact": 16,
+				"consumable": 24,
+				"helmet": 8,
+				"gloves": 6,
+				"boots": 6,
+				"belt": 6,
+				"bracelet": 8
+			},
+			"stones": [
+				10,
+				30
+			]
+		},
+		{
+			"id": "realm.immortal_ruin",
+			"name": "Immortal ruin",
+			"rolls": [
+				2,
+				2
+			],
+			"empty_chance": 0.0,
+			"ilvl_bonus": 5,
+			"min_rarity": 2,
+			"rarity_weights": [
+				0,
+				0,
+				45,
+				55
+			],
+			"slot_weights": {
+				"weapon": 26,
+				"armor": 24,
+				"ring": 18,
+				"talisman": 18,
+				"necklace": 10,
+				"artifact": 14,
+				"consumable": 6,
+				"helmet": 8,
+				"gloves": 8,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 8
+			},
+			"stones": [
+				40,
+				90
+			]
+		},
+		{
+			"id": "realm.beast_realm",
+			"name": "Beast realm",
+			"rolls": [
+				1,
+				2
+			],
+			"empty_chance": 0.0,
+			"ilvl_bonus": 1,
+			"min_rarity": 0,
+			"rarity_weights": [
+				35,
+				38,
+				20,
+				7
+			],
+			"slot_weights": {
+				"weapon": 16,
+				"armor": 16,
+				"ring": 12,
+				"talisman": 12,
+				"necklace": 8,
+				"artifact": 6,
+				"consumable": 48,
+				"helmet": 6,
+				"gloves": 6,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 5
+			},
+			"stones": [
+				0,
+				10
+			],
+			"material_drop": {
+				"kind": "herb",
+				"chance": 0.5
+			}
+		},
+		{
+			"id": "realm.forgotten_battlefield",
+			"name": "Forgotten battlefield",
+			"rolls": [
+				1,
+				2
+			],
+			"empty_chance": 0.0,
+			"ilvl_bonus": 1,
+			"min_rarity": 1,
+			"rarity_weights": [
+				0,
+				45,
+				40,
+				15
+			],
+			"slot_weights": {
+				"weapon": 38,
+				"armor": 30,
+				"ring": 12,
+				"talisman": 12,
+				"necklace": 8,
+				"artifact": 6,
+				"consumable": 8,
+				"helmet": 10,
+				"gloves": 8,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 5
+			},
+			"stones": [
+				5,
+				20
+			]
+		},
+		{
+			"id": "realm.heavenly_garden",
+			"name": "Heavenly garden",
+			"rolls": [
+				1,
+				2
+			],
+			"empty_chance": 0.0,
+			"ilvl_bonus": 1,
+			"min_rarity": 0,
+			"rarity_weights": [
+				30,
+				40,
+				22,
+				8
+			],
+			"slot_weights": {
+				"weapon": 14,
+				"armor": 14,
+				"ring": 14,
+				"talisman": 16,
+				"necklace": 10,
+				"artifact": 8,
+				"consumable": 52,
+				"helmet": 6,
+				"gloves": 6,
+				"boots": 6,
+				"belt": 6,
+				"bracelet": 8
+			},
+			"stones": [
+				5,
+				15
+			],
+			"material_drop": {
+				"kind": "herb",
+				"chance": 0.5
+			}
+		},
+		{
+			"id": "realm.abandoned_sect",
+			"name": "Abandoned sect",
+			"rolls": [
+				1,
+				2
+			],
+			"empty_chance": 0.0,
+			"ilvl_bonus": 2,
+			"min_rarity": 1,
+			"rarity_weights": [
+				8,
+				42,
+				35,
+				15
+			],
+			"slot_weights": {
+				"weapon": 30,
+				"armor": 22,
+				"ring": 12,
+				"talisman": 14,
+				"necklace": 8,
+				"artifact": 8,
+				"consumable": 30,
+				"helmet": 8,
+				"gloves": 8,
+				"boots": 6,
+				"belt": 6,
+				"bracelet": 6
+			},
+			"stones": [
+				10,
+				25
+			]
+		},
+		{
+			"id": "realm.trial_realm",
+			"name": "Trial realm",
+			"rolls": [
+				1,
+				2
+			],
+			"empty_chance": 0.0,
+			"ilvl_bonus": 1,
+			"min_rarity": 1,
+			"rarity_weights": [
+				15,
+				45,
+				30,
+				10
+			],
+			"slot_weights": {
+				"weapon": 24,
+				"armor": 22,
+				"ring": 16,
+				"talisman": 16,
+				"necklace": 8,
+				"artifact": 8,
+				"consumable": 14,
+				"helmet": 8,
+				"gloves": 8,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 6
+			},
+			"stones": [
+				10,
+				30
+			]
+		},
+		{
+			"id": "realm.spatial_fracture",
+			"name": "Spatial fracture",
+			"rolls": [
+				1,
+				2
+			],
+			"empty_chance": 0.0,
+			"ilvl_bonus": 3,
+			"min_rarity": 1,
+			"rarity_weights": [
+				5,
+				35,
+				40,
+				20
+			],
+			"slot_weights": {
+				"weapon": 18,
+				"armor": 16,
+				"ring": 18,
+				"talisman": 22,
+				"necklace": 12,
+				"artifact": 20,
+				"consumable": 10,
+				"helmet": 6,
+				"gloves": 6,
+				"boots": 6,
+				"belt": 6,
+				"bracelet": 12
+			},
+			"stones": [
+				15,
+				40
+			]
+		},
+		{
+			"id": "realm.forbidden_domain",
+			"name": "Forbidden domain",
+			"rolls": [
+				2,
+				2
+			],
+			"empty_chance": 0.0,
+			"ilvl_bonus": 4,
+			"min_rarity": 2,
+			"rarity_weights": [
+				0,
+				0,
+				50,
+				50
+			],
+			"slot_weights": {
+				"weapon": 26,
+				"armor": 24,
+				"ring": 16,
+				"talisman": 18,
+				"necklace": 10,
+				"artifact": 14,
+				"consumable": 12,
+				"helmet": 8,
+				"gloves": 8,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 8
+			},
+			"stones": [
+				25,
+				60
+			],
+			"material_drop": {
+				"kind": "marrow",
+				"chance": 0.4
+			}
 		}
 	]
 }

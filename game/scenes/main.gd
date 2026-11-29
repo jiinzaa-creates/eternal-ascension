@@ -9179,23 +9179,56 @@ func _found_item(item: Dictionary) -> Dictionary:
 
 
 func _drop_loot(source: String, at: Vector2, ilvl: int, key: int, offset: float = 0.0) -> Dictionary:
-	var result := Loot.new(DB, Rng).roll(source, maxi(1, ilvl), key, ground_items.size())
+	# The ground the spoils fall on flavours them (Itemization Phase E):
+	# a kill in the Ancient Forest rolls its forest table, one in the
+	# Blight its demonic. Inside a hidden realm the chunks are not the
+	# overworld's, so no biome context is claimed there. Provenance is
+	# stamped with the table actually rolled, so variant spoils say so.
+	var context: Dictionary = {}
+	if realm_instance == null:
+		context["biome"] = String(DB.biome(Biome.for_chunk(chunks.world_to_chunk(at), Game.world_seed)).get("id", ""))
+	var result := Loot.new(DB, Rng).roll(source, maxi(1, ilvl), key, ground_items.size(), context)
+	var resolved := String(result.get("resolved_table", source))
 	var items: Array = result.get("items", [])
 	for i in items.size():
 		var item: Dictionary = _found_item(items[i])
-		item["source"] = source
+		item["source"] = resolved
 		ground_items.append({
 			"x": at.x + offset + float(i) * 9.0,
 			"y": at.y + 10.0,
 			"item": item,
 		})
 		Bus.item_dropped.emit(item, at)
+	for kind in (result.get("materials", []) as Array):
+		var material := _make_material(String(kind))
+		if material.is_empty():
+			continue
+		material["source"] = resolved
+		ground_items.append({
+			"x": at.x + offset + float(items.size()) * 9.0,
+			"y": at.y + 10.0,
+			"item": material,
+		})
+		Bus.item_dropped.emit(material, at)
 	var stones := int(result.get("stones", 0))
 	if stones > 0:
 		Game.spirit_stones += stones
 		Bus.player_stats_changed.emit()
 		Bus.toast.emit("%d spirit stones among the spoils." % stones)
 	return result
+
+
+## The standing material factories behind one name, for table-driven
+## material drops (Itemization Phase E).
+func _make_material(kind: String) -> Dictionary:
+	match kind:
+		"herb":
+			return _make_herb()
+		"ore":
+			return _make_ore()
+		"marrow":
+			return _make_marrow()
+	return {}
 
 
 func _on_enemy_died(at: Vector2, ilvl: int) -> void:
