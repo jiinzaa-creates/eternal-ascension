@@ -1871,6 +1871,16 @@ func _realm_tests() -> void:
 	check(Occurrences.incursion_species(incursion_state, 5) == "beast.moonfang", "and names the flooding species")
 	var fate := Occurrences.resolve({"kind": "expedition", "sect_id": "sect.azure_cloud", "started_day": 2}, 99)
 	check(String(fate.get("sect_id", "")) == "sect.azure_cloud" and int(fate.get("strength", 0)) != 0, "an expedition's fate moves its sect")
+	var crisis_state := {"kind": "crisis", "region_index": 2, "species_id": "", "sect_id": "sect.azure_cloud", "rival_id": "sect.blood_moon", "family": "", "started_day": 1, "ends_day": 4, "progress": 0}
+	check(Occurrences.sanitize(crisis_state) == crisis_state, "a crisis survives its own sanitize, rival and all")
+	check(approx(Occurrences.price_factor(crisis_state, 2), 1.15), "a crisis hardens its region's prices")
+	check(approx(Occurrences.price_factor(crisis_state, 3), 1.0), "and no other region's")
+	var master_state := {"kind": "master", "region_index": 4, "species_id": "", "sect_id": "sect.azure_cloud", "rival_id": "", "family": "", "started_day": 1, "ends_day": 4, "progress": 0}
+	check(Occurrences.spawn_bonus(master_state, 4) == -3, "a wandering master calms his region's wilds")
+	var crisis_fate := Occurrences.resolve(crisis_state, 99)
+	check(String(crisis_fate.get("rival_id", "")) == "sect.blood_moon" and int(crisis_fate.get("rival_treasury", 0)) == -30, "a crisis bleeds both houses")
+	var master_fate := Occurrences.resolve(master_state, 99)
+	check(int(master_fate.get("strength", 0)) == 4, "a master's teaching strengthens his hosts")
 	var bounty_log := QuestLog.new()
 	var bounty_def := Bounties.generate(10, 4242, 3)
 	check(String(bounty_def.get("id", "")).begins_with("quest.bounty."), "a generated bounty carries a board id")

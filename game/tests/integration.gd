@@ -648,6 +648,28 @@ func _run() -> void:
 	player.equipment = set_gear
 	player.rebuild_stats()
 
+	# Occurrences (M66): a wandering master's departure strengthens
+	# his host sect through the real day tick.
+	var occ_world_before: Dictionary = Game.sect_world.duplicate(true)
+	var occ_sects: Dictionary = Game.sect_world.get("sects", {})
+	if not occ_sects.is_empty():
+		var host_id := String(occ_sects.keys()[0])
+		var host_before := int((occ_sects[host_id] as Dictionary).get("strength", 0))
+		var occ_day := Clock.day
+		Clock.day = occ_day + 5
+		Game.occurrence = {"kind": "master", "region_index": 0, "species_id": "",
+			"sect_id": host_id, "rival_id": "", "family": "",
+			"started_day": occ_day, "ends_day": occ_day + 3, "progress": 0}
+		main._occurrence_day = occ_day + 4
+		main._tick_occurrence()
+		var sects_after: Dictionary = Game.sect_world.get("sects", {})
+		var host_after := int((sects_after[host_id] as Dictionary).get("strength", 0))
+		check(host_after == mini(130, host_before + 4), "a departing master leaves his hosts stronger")
+		Clock.day = occ_day
+	Game.sect_world = occ_world_before
+	Game.occurrence = {}
+	main._occurrence_day = Clock.day
+
 	var herbs := 0
 	for node in main.interactables:
 		if node.kind == Interactable.Kind.HERB and herbs < 2:
