@@ -779,6 +779,29 @@ func _run() -> void:
 	player.cultivation.realm = art_realm
 	player.rebuild_stats()
 
+	# Tournaments (M57): the day tick holds a house's internal
+	# competition, and its books move as the resolution promised.
+	var tourney_world_before: Dictionary = Game.sect_world.duplicate(true)
+	var tourney_day_before := Clock.day
+	main._tick_tournament()
+	var tourney_target := Clock.day + 1
+	while not Tournaments.is_tournament_day(tourney_target):
+		tourney_target += 1
+	var tourney_host := Tournaments.host_for(tourney_target, Game.sect_world)
+	check(tourney_host != "", "a host stands for the coming tournament")
+	var tourney_entry: Dictionary = (Game.sect_world.get("sects", {}) as Dictionary).get(tourney_host, {})
+	var tourney_strength := int(tourney_entry.get("strength", 0))
+	var tourney_treasury := int(tourney_entry.get("treasury", 0))
+	var tourney_outcome := Tournaments.resolve(tourney_target, Game.world_seed, tourney_host)
+	Clock.day = tourney_target
+	main._tick_tournament()
+	var tourney_after: Dictionary = (Game.sect_world.get("sects", {}) as Dictionary).get(tourney_host, {})
+	check(int(tourney_after.get("strength", 0)) == clampi(tourney_strength + int(tourney_outcome["strength"]), 0, 130), "the tournament sharpens its host")
+	check(int(tourney_after.get("treasury", 0)) == clampi(tourney_treasury + int(tourney_outcome["treasury"]), -100, 2000), "and the prizes come out of its treasury")
+	Game.sect_world = tourney_world_before
+	Clock.day = tourney_day_before
+	main._tournament_day = 0
+
 	var herbs := 0
 	for node in main.interactables:
 		if node.kind == Interactable.Kind.HERB and herbs < 2:
@@ -2715,12 +2738,25 @@ func _run() -> void:
 	check(ai_archer.state == "windup", "an archer winds up a bolt at range")
 	player.hp = player.hp_max
 	player._iframes = 0.0
+	# The bolt flies on idle time and lands through the evade
+	# roll: a physics-frame wait can starve the flight under
+	# load (CI failed this once against local passes), and a
+	# slip reads as a miss. Poll on idle frames, evasion out.
+	var bolt_dex := player.attrs.get_attr("dex")
+	player.attrs.add("dex", -bolt_dex)
+	player.rebuild_stats()
+	var bolt_agi := player.stats.base.get_attr("agi")
+	player.stats.base.add("agi", -bolt_agi)
+	var bolt_body := player.stats.realm_body_bonus
+	player.stats.realm_body_bonus = 0
+	player.stats.add_pct["evasion"] = 0.0
+	player.stats.flat_attrs["agi"] = 0.0
 	var ai_ranged_hp := player.hp
 	var ai_saw_bolt := false
 	var ai_kept_distance := true
 	var ai_bolt_hit := false
-	for i in 150:
-		await get_tree().physics_frame
+	for i in 600:
+		await get_tree().process_frame
 		for ai_bolt_body in get_tree().get_nodes_in_group("projectile"):
 			if is_instance_valid(ai_bolt_body) and String(ai_bolt_body.faction) == "enemy":
 				ai_saw_bolt = true
@@ -2732,6 +2768,10 @@ func _run() -> void:
 	check(ai_saw_bolt, "an archer fires a Qi bolt instead of closing")
 	check(ai_kept_distance, "an archer keeps its distance")
 	check(ai_bolt_hit, "an enemy bolt lands through the player's own take_hit")
+	player.attrs.add("dex", bolt_dex)
+	player.stats.base.add("agi", bolt_agi)
+	player.stats.realm_body_bonus = bolt_body
+	player.rebuild_stats()
 	ai_archer.queue_free()
 	await frames(2)
 
