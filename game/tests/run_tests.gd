@@ -8820,6 +8820,12 @@ func _animation_tests() -> void:
 	check(Animator.state_for(0.0, false, true, false, true, false, false) == "hurt", "hurt overrides attacking")
 	check(Animator.state_for(0.0, false, false, false, false, true, false) == "meditate", "meditation has its own clip")
 	check(Animator.state_for(0.0, false, false, false, false, false, true) == "dead", "death has absolute priority")
+	check(Animator.state_for(0.0, false, false, false, false, false, false, false, true) == "block", "a held guard has its own clip")
+	check(Animator.state_for(0.0, false, false, false, false, false, false, true) == "cast", "a cast is not a swing")
+	check(Animator.state_for(0.0, false, true, false, false, false, false, true) == "attack", "a swing still outranks a cast")
+	check(Animator.state_for(0.0, false, false, false, true, false, false, false, false, false, true) == "stagger", "a broken poise staggers, past even hurt")
+	check(Animator.state_for(0.0, false, false, false, false, false, false, false, false, true) == "interact", "using the world has its own clip")
+	check(Animator.pose("block", 0.3) != Animator.pose("idle", 0.3) and Animator.pose("cast", 0.3) != Animator.pose("idle", 0.3) and Animator.pose("stagger", 0.3) != Animator.pose("hurt", 0.3), "the new poses are their own, not idle's or hurt's")
 
 	var animator := Animator.new()
 	check(animator.update(0.5, 0.0, false, false, false, false, false, false) == "idle", "the animator starts idle")

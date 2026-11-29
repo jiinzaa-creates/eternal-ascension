@@ -994,6 +994,15 @@ func _run() -> void:
 	main.bosses_slain = rep_bosses_before
 	Game.sect_seat_won = rep_seat_before
 
+	# Animator breadth (M06): a held guard shows the block
+	# clip through the player's real animation sync.
+	var guard_was_held := player._guard_held
+	player._guard_held = true
+	player._sync_animation(0.016)
+	check(player.animator.state == "block", "a held guard braces in the block clip")
+	player._guard_held = guard_was_held
+	player._sync_animation(0.016)
+
 	var herbs := 0
 	for node in main.interactables:
 		if node.kind == Interactable.Kind.HERB and herbs < 2:
