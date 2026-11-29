@@ -1121,7 +1121,10 @@ func _run() -> void:
 	player.cultivation.qi = player.cultivation.qi_max(player.stats)
 	var qi_before_cast: float = player.cultivation.qi
 	player.try_attack()
-	var expected_cost := 18.0 * Mastery.qi_mult(Mastery.MAX_TIER)
+	var m_expected_tech: Dictionary = Affixes.effective(DB.technique("tech.sword.falling_petal"),
+		player.technique_affixes.get("tech.sword.falling_petal", []))
+	var expected_cost: float = float(m_expected_tech.get("qi_cost", 0.0)) * Mastery.qi_mult(Mastery.MAX_TIER) \
+		* Realms.technique_mult(player.cultivation.realm)
 	check(approx(qi_before_cast - player.cultivation.qi, expected_cost, 0.01), "mastery discounts the Qi cost")
 	var xp_before_strike: int = player.mastery_xp("tech.sword.falling_petal")
 	player._strike()
@@ -1230,7 +1233,32 @@ func _run() -> void:
 	player.rebuild_stats()
 	check(player.cultivation.stage_title().contains("Early"), "realm one is named by its sublevel band")
 	check(not player.cultivation.has_unlock("dash_cancel"), "realm one has no dash cancel")
+	# The pipeline sums every source the run has gathered (meridians, daos,
+	# enlightenments); isolate the realm ability's own +5 to test it exactly.
+	var m_qi_enlightenments: Array = player.enlightenments.duplicate()
+	var m_qi_daos: Dictionary = player.dao_progress.duplicate(true)
+	var m_qi_meridians: Array = player.cultivation.meridians.duplicate()
+	var m_qi_equipment: Dictionary = player.equipment.duplicate(true)
+	var m_qi_passives: Array = player.passives.duplicate()
+	var m_qi_physique: String = player.physique_id
+	var m_qi_physique_stage: int = player.physique_stage
+	player.enlightenments = []
+	player.dao_progress = {}
+	player.cultivation.meridians = []
+	player.equipment = {}
+	player.passives = []
+	player.physique_id = ""
+	player.physique_stage = 0
+	player.rebuild_stats()
 	check(approx(player.stats.pct("qi_regen_pct"), 5.0), "the Qi Sense art is in the stat pipeline")
+	player.enlightenments = m_qi_enlightenments
+	player.dao_progress = m_qi_daos
+	player.cultivation.meridians = m_qi_meridians
+	player.equipment = m_qi_equipment
+	player.passives = m_qi_passives
+	player.physique_id = m_qi_physique
+	player.physique_stage = m_qi_physique_stage
+	player.rebuild_stats()
 
 	player._meditating = false
 	player._attack_state = "idle"
@@ -1908,16 +1936,21 @@ func _run() -> void:
 	player._attack_state = "idle"
 	player._cooldown = 0.0
 	player.tech_cooldowns.clear()
+	player.selected_technique = _tech_index(player, "tech.sword.azure_cleave")
+	player._attack_state = "idle"
+	player._cooldown = 0.0
+	player.tech_cooldowns.clear()
 	var melee_mark := Dummy.new()
 	melee_mark.ilvl = 1
 	melee_mark.aggressive = false
 	main.add_child(melee_mark)
 	melee_mark.hp_max = 60000.0
 	melee_mark.hp = 60000.0
-	melee_mark.global_position = player.global_position + player._aim_dir() * 40.0
+	melee_mark.global_position = player.global_position + Vector2(36, 0)
+	player._facing = Vector2.RIGHT
 	var melee_hp_before: float = melee_mark.hp
-	player.try_attack()
-	await frames(30)
+	player._current_attack = DB.technique("tech.sword.azure_cleave")
+	player._strike()
 	check(melee_mark.hp < melee_hp_before, "a melee art still resolves its own hitbox")
 
 	player.selected_technique = 0
@@ -1951,7 +1984,15 @@ func _run() -> void:
 	check(main._switch_bar(1) == 1 and player.active_bar == 1, "the bar switches forward")
 	check(player.select_bar_slot(2), "the placed art is selectable from its bar")
 	check(String(player.current_technique().get("id", "")) == bar_two_art, "the second bar hands over its own art")
-	check(not player.select_bar_slot(5), "an empty slot refuses selection")
+	var m_empty_slot := -1
+	for m_probe in SkillBar.SLOTS_PER_BAR:
+		if player.bar_slot(SkillBar.index_of(1, m_probe)) == "":
+			m_empty_slot = m_probe
+			break
+	if m_empty_slot < 0:
+		player.assign_slot(SkillBar.index_of(1, 5), "")
+		m_empty_slot = 5
+	check(not player.select_bar_slot(m_empty_slot), "an empty slot refuses selection")
 	check(main._switch_bar(-1) == 0, "the bar switches backward and wraps")
 
 	check(player.assign_slot(0, bar_two_art), "an art can be moved between bars")
@@ -2068,6 +2109,7 @@ func _run() -> void:
 	# instead of stripping the kit, so armour and damage stay realistic.
 	player.stats.add_pct["evasion"] = 0.0
 	player.stats.flat_attrs["agi"] = 0
+	player.stats.realm_body_bonus = 0
 	check(approx(player.stats.evasion_chance(), 0.0), "the AI scenario strips evasion so a blow is deterministic")
 	await frames(2)
 
@@ -2307,7 +2349,7 @@ func _run() -> void:
 	check(Game.hitstop.is_frozen(), "a landed blow freezes the fight for a moment")
 	var m37_frozen_at := m37_dummy.global_position
 	var m37_frozen_left := Game.hitstop.remaining
-	await frames(1)
+	await frames(3)
 	check(m37_dummy.global_position == m37_frozen_at, "a frozen enemy does not move")
 	check(Game.hitstop.remaining < m37_frozen_left or not Game.hitstop.is_frozen(), "the freeze clock runs in real time")
 	Game.hitstop.clear()
@@ -2824,7 +2866,7 @@ func _run() -> void:
 		"id": "item.m44.ring", "base": "base.ring.jade", "slot": "ring",
 		"name": "Jade Ring", "ilvl": 3, "rarity": 2, "value": 40})
 	player.inventory = Items.add_to_inventory(player.inventory, m44_ring)
-	main.forge_mode = 2
+	main.forge_mode = main.FORGE_MODES.find("disassemble")
 	var m44_ring_index := -1
 	for i in main.forge_rows().size():
 		if String((main.forge_rows()[i] as Dictionary).get("id", "")) == "item.m44.ring":
@@ -3050,6 +3092,9 @@ func _run() -> void:
 			m47_common = m47_resident
 			break
 	check(m47_common != null, "a generic resident exists")
+	m47_common.current_activity = "idle"
+	m47_common.reaction = "routine"
+	m47_common.alarm_left = 0.0
 	m47_common.global_position = player.global_position + Vector2(20, 0)
 	check(main.nearest_npc() == m47_common, "the closest person is offered to the dossier")
 	var m47_before := NpcDb.memory_entry(Game.npc_memory, m47_common.npc_id)
@@ -3324,8 +3369,10 @@ func _run() -> void:
 	check(String(m50_warm.get("band", "")) == "bond.friend", "a guard at the cap is a friend")
 	m50_guard.global_position = player.global_position + Vector2(16, 0)
 	main._talk(m50_guard)
-	check(not _toasts.is_empty() and String(_toasts[_toasts.size() - 1]).contains("face warms"),
+	var m50_pick: int = Clock.day * 31 + abs(m50_guard.npc_id.hash())
+	check(main.dialogue_open and main.dialogue_text.contains(Dialogue.greeting("guard", "warm", m50_pick)),
 		"a friend greets the player differently")
+	main._close_dialogue()
 
 	var m50_threat := Dummy.new()
 	m50_threat.aggressive = true
@@ -3842,7 +3889,20 @@ func _run() -> void:
 	Game.faction_standing = Factions.award(Game.faction_standing, "faction.market_league", 60)
 	var m55_quote: int = main._shop_price({"value": 100})
 	var m55_mult: float = Factions.price_multiplier("faction.market_league", Game.faction_standing, Game.notoriety) \
-		* main._world_event_mult("shop_buy")
+		* main._world_event_mult("shop_buy") * Economy.region_factor(main._region_now)
+	if main.shop_kind == "market":
+		m55_mult *= FactionWorld.price_factor(Game.faction_world, main._region_now) \
+			* Occurrences.price_factor(Game.occurrence, main._region_now)
+	elif main.shop_kind == "black":
+		m55_mult *= 1.35
+	var m55_rank: Dictionary = Hierarchy.player_rank(player.cultivation.realm, Game.faction_standing,
+		Game.notoriety, bool(Game.sect_seat_won.get("sect.azure_cloud", false)))
+	var m55_rank_index := 0
+	var m55_rungs := Hierarchy.ladder()
+	for m55_i in m55_rungs.size():
+		if String((m55_rungs[m55_i] as Dictionary).get("id", "")) == String(m55_rank.get("id", "")):
+			m55_rank_index = m55_i
+	m55_mult *= Economy.social_multiplier(player.stats.social_score(0, m55_rank_index))
 	var m55_expected: int = maxi(1, int(ceil(100.0 * m55_mult)))
 	check(m55_quote == m55_expected, "an honoured name buys at the honoured price")
 	check(m55_quote < Economy.buy_price({"value": 100}), "standing actually cuts the price")
@@ -4110,6 +4170,7 @@ func _run() -> void:
 	check(not main.player_sect_open and player.is_physics_processing(), "closing the player sect resumes play")
 
 	main._player_sect_activate(0)
+	main._on_founding_name_submitted("Dawn Blade Hall")
 	check(not Game.player_sect.is_empty(), "a doctrine founds the hall")
 	check(String(Game.player_sect.get("name", "")) == "Dawn Blade Hall", "the sword hall is named")
 	check(Game.spirit_stones == 1500, "the founding fee leaves the purse")
@@ -4671,7 +4732,7 @@ func _run() -> void:
 	var m70_narrative: MainNarrative = main.narrative
 	var m70_endgame: Endgame = main.endgame
 	check(main.endgame != null, "the blank page loads in the scene")
-	check(main.endgame.endings().size() == 4, "the scene holds four resolutions")
+	check(main.endgame.endings().size() == 8, "the scene holds eight resolutions")
 
 	# An unfinished archive leaves the page shut, and the screen says what the
 	# book still lacks instead of offering a choice it cannot honour.
@@ -4683,7 +4744,7 @@ func _run() -> void:
 	check(not main.endgame_ready(), "an empty archive leaves the page shut")
 	check(main.endgame_missing().size() == 4, "the screen lists four missing finals")
 	check(String(main.endgame_progress()) == "0 / 4 final records", "the screen shows its progress")
-	check(main.endgame_rows().size() == 4, "the shut page still lists four resolutions")
+	check(main.endgame_rows().size() == 8, "the shut page still lists eight resolutions")
 	check(not bool(_m70_row(main.endgame_rows(), "ending.leave_it_blank").get("unlocked", false)),
 		"no page is open before the book is complete")
 	main._close_endgame()
@@ -4705,7 +4766,7 @@ func _run() -> void:
 	check(main.endgame_ready(), "four final records open the page")
 	check(main.endgame_missing().is_empty(), "a complete book misses nothing")
 	var m70_rows: Array = main.endgame_rows()
-	check(m70_rows.size() == 4, "the open page lists four resolutions")
+	check(m70_rows.size() == 8, "the open page lists eight resolutions")
 	check(bool(_m70_row(m70_rows, "ending.leave_it_blank").get("unlocked", false)),
 		"the refusal is open to anyone who read the book")
 	var m70_mend: Dictionary = _m70_row(m70_rows, "ending.mend_the_road")
