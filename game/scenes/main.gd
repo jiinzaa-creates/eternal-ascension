@@ -1516,9 +1516,9 @@ func _shop_price(item: Dictionary) -> int:
 	if shop_kind == "black":
 		mult *= 1.35
 	# And presence moves it too (R5): CHAR's social score - the
-	# player's Azure rank standing in for the rank term - finally
-	# has a consumer. Reputation tier has no source system yet, so
-	# it honestly contributes nothing.
+	# player's Azure rank standing in for the rank term, and
+	# reputation's tier counted from the world's account of
+	# their deeds (Reputation).
 	if player != null:
 		var rank_entry := Hierarchy.player_rank(player.cultivation.realm, Game.faction_standing,
 			Game.notoriety, bool(Game.sect_seat_won.get("sect.azure_cloud", false)))
@@ -1527,7 +1527,7 @@ func _shop_price(item: Dictionary) -> int:
 		for i in rungs.size():
 			if String((rungs[i] as Dictionary).get("id", "")) == String(rank_entry.get("id", "")):
 				rank_index = i
-		mult *= Economy.social_multiplier(player.stats.social_score(0, rank_index))
+		mult *= Economy.social_multiplier(player.stats.social_score(Reputation.tier(_reputation_facts()), rank_index))
 	return maxi(1, int(ceil(float(Economy.buy_price(item)) * mult)))
 
 
@@ -5851,6 +5851,12 @@ func cultivation_rows() -> Array:
 		int(round(player.breakthrough_chance_estimate() * 100.0)), c.breakthrough_attempts, c.failures]})
 	rows.append({"label": "Meridians", "detail": "contamination %d%% - preparation %d" % [int(c.contamination), c.preparation]})
 	rows.append({"label": "Spirit root", "detail": "tier %d" % c.root_tier})
+	var rep_facts := _reputation_facts()
+	var rep_tier := Reputation.tier(rep_facts)
+	var rep_detail := "%s - %d points of witnessed deeds" % [Reputation.name_of(rep_tier), Reputation.points(rep_facts)]
+	if Reputation.to_next(rep_facts) > 0:
+		rep_detail += ", %d to %s" % [Reputation.to_next(rep_facts), Reputation.name_of(rep_tier + 1)]
+	rows.append({"label": "Reputation", "detail": rep_detail})
 	var method: Dictionary = Methods.find(c.method_id)
 	rows.append({"label": "Method", "detail": "%s - insight %d" % [
 		String(method.get("name", c.method_id)), int(c.method_insight.get(c.method_id, 0))]})
@@ -8627,6 +8633,22 @@ func _after_kill(ilvl: int) -> void:
 ## The deeds the road keeps count of, read from the counters the game
 ## already keeps (Directive 2.9). One place assembles them so the
 ## checker and the Titles page can never disagree about the numbers.
+## The world's account, in the shape Reputation counts:
+## deeds witnessed, bosses felled, a seat held.
+func _reputation_facts() -> Dictionary:
+	var seat := false
+	for key in Game.sect_seat_won.keys():
+		if bool(Game.sect_seat_won[key]):
+			seat = true
+	return {
+		"deeds": Game.achievements.size(),
+		"trials": Game.trial_step,
+		"bosses": bosses_slain.size(),
+		"seat": seat,
+		"realm": player.cultivation.realm if player != null else 1,
+	}
+
+
 func _achievement_facts() -> Dictionary:
 	return {
 		"kills": Game.kills,
