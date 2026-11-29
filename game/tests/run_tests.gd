@@ -7440,12 +7440,21 @@ func _options_tests() -> void:
 	check(options.adjust_volume(-500) == 0, "volume stops at silence")
 
 	# Bindings: defaults come from Settings, conflicts displace, unbind clears.
-	check(Options.REBINDABLE.size() == 27, "the controls page owns twenty-seven keys")
-	check(options.binding_of("open_realms") == KEY_F9, "the realm ladder starts on F9")
-	check(options.binding_of("open_passives") == KEY_F8, "the passive collection starts on F8")
-	check(options.binding_of("open_journal") == KEY_F7, "the quest journal starts on F7")
+	check(Options.REBINDABLE.size() == 23, "the controls page owns twenty-three keys")
+	check(options.binding_of("open_record") == KEY_F5, "the cultivator's record starts on F5")
+	check(not Options.REBINDABLE.has("open_library") and not Options.REBINDABLE.has("open_realms"), "the record's tabs share one key, not five")
 
 	# --- dialogue: voices, bands, the kind-word check, and regard memory ---
+	# --- the scene scripts parse (the unit suite never loads them otherwise) ---
+	check(load("res://scenes/main.gd") != null, "the main scene script parses")
+	check(load("res://ui/hud.gd") != null, "the HUD script parses")
+
+	# --- tooltips: the label leads, the detail wraps ---
+	check(Hud.tooltip_lines("Realm", "") == ["Realm"], "a tooltip with no detail is the label alone")
+	check(Hud.tooltip_lines("", "short text") == ["short text"], "a short detail stays on one line")
+	check(Hud.tooltip_lines("L", "one two three four five six", 11) == ["L", "one two", "three four", "five six"], "a long detail wraps at the width")
+	check(Hud.tooltip_lines("", "averyverylongword indeed", 6) == ["averyverylongword", "indeed"], "a long word keeps its own line")
+
 	check(Dialogue.validate().is_empty(), "the dialogue voices validate: %s" % str(Dialogue.validate()))
 	check(Dialogue.voices().size() == 5, "five voices are authored")
 	check(Dialogue.voice_for("Guard", "", "") == "guard", "a guard speaks as a guard")
@@ -7470,10 +7479,8 @@ func _options_tests() -> void:
 	check(NpcDb.kind_day(dlg_memory, "npc.test") == 12, "the kind day is remembered")
 	var dlg_clean: Dictionary = NpcDb.sanitize_memory(dlg_memory)
 	check(NpcDb.kind_day(dlg_clean, "npc.test") == 12, "the kind day survives a save round trip")
-	check(options.binding_of("open_library") == KEY_F6, "the technique library starts on F6")
-	check(options.binding_of("open_cultivation") == KEY_F5, "the cultivation screen starts on F5")
-	check(String(Options.LABELS.get("open_cultivation", "")) == "Cultivation", "the cultivation screen is labelled")
-	check(options.binding_label("open_cultivation") == "F5", "the cultivation key reads F5")
+	check(String(Options.LABELS.get("open_record", "")) == "Cultivator's Record", "the record window is labelled")
+	check(options.binding_label("open_record") == "F5", "the record key reads F5")
 	check(options.binding_of("dodge") == KEY_SPACE, "dodge starts on the authored key")
 	check(options.binding_of("not_an_action") == 0, "an unknown action has no binding")
 	options.rebind("dodge", KEY_Q)
