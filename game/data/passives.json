@@ -869,7 +869,7 @@
       "desc": "A sect that leans on you teaches you to stand like it. Borne with the title Pillar of the Sect.",
       "mods": [
         {
-          "stat": "cha",
+          "stat": "char",
           "value": 3
         }
       ]

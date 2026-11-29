@@ -307,6 +307,228 @@
         "amount": 5.0,
         "text": "Restores 5 Qi for every kill - the lesson, applied"
       }
+    },
+    {
+      "id": "item.unique.heaven_shard",
+      "name": "Shard of the Broken Heaven",
+      "base": "base.sword.heavy_saber",
+      "slot": "weapon",
+      "ilvl": 8,
+      "rarity": 3,
+      "value": 540,
+      "source": "boss.immortal_ruin",
+      "set": "set.broken_heaven",
+      "lore": "A fragment of the firmament the Broken Heaven warden still guards. It hums when the sky is clear.",
+      "effect": {
+        "id": "qi_on_kill",
+        "amount": 6.0,
+        "text": "Restores 6 Qi for every kill"
+      },
+      "mods": [
+        {
+          "id": "prefix.skyrend",
+          "stat": "physical_damage_pct",
+          "value": 30.0,
+          "text": "+30% physical damage"
+        },
+        {
+          "id": "prefix.ruinous",
+          "stat": "crit_damage",
+          "value": 35.0,
+          "text": "+35% critical damage"
+        },
+        {
+          "id": "suffix.swift",
+          "stat": "dex",
+          "value": 5.0,
+          "text": "+5 DEX"
+        }
+      ]
+    },
+    {
+      "id": "item.unique.firmament_robe",
+      "name": "Robe of the Fallen Firmament",
+      "base": "base.robe.cloud_silk",
+      "slot": "armor",
+      "ilvl": 8,
+      "rarity": 3,
+      "value": 500,
+      "source": "sect.frozen_heaven",
+      "set": "set.broken_heaven",
+      "lore": "Woven on Frozen Heaven's looms from cloud that fell and never rose. It is colder than the mountain air.",
+      "effect": {
+        "id": "mend_on_kill",
+        "amount": 4.0,
+        "text": "Restores 4 health for every kill"
+      },
+      "mods": [
+        {
+          "id": "prefix.vast",
+          "stat": "qi_max_pct",
+          "value": 12.0,
+          "text": "+12% maximum Qi"
+        },
+        {
+          "id": "suffix.warded",
+          "stat": "physical_resist",
+          "value": 6.0,
+          "text": "+6% physical resistance"
+        },
+        {
+          "id": "suffix.stillness",
+          "stat": "wis",
+          "value": 4.0,
+          "text": "+4 WIS"
+        }
+      ]
+    },
+    {
+      "id": "item.unique.cracked_mirror",
+      "name": "Heaven's Cracked Mirror",
+      "base": "base.artifact.bronze_mirror",
+      "slot": "artifact",
+      "ilvl": 8,
+      "rarity": 3,
+      "value": 520,
+      "source": "sect.void_scripture",
+      "set": "set.broken_heaven",
+      "lore": "The Void Scripture keeps it wrapped in black silk. What it reflects is the sky as it was before the breaking.",
+      "effect": {
+        "id": "qi_on_kill",
+        "amount": 4.0,
+        "text": "Restores 4 Qi for every kill"
+      },
+      "mods": [
+        {
+          "id": "prefix.trueglass",
+          "stat": "crit_chance",
+          "value": 6.0,
+          "text": "+6% critical chance"
+        },
+        {
+          "id": "suffix.stillness",
+          "stat": "wis",
+          "value": 5.0,
+          "text": "+5 WIS"
+        },
+        {
+          "id": "prefix.spirit_bound",
+          "stat": "cult_speed_pct",
+          "value": 10.0,
+          "text": "+10% cultivation speed"
+        }
+      ]
+    },
+    {
+      "id": "item.unique.verdict_seal",
+      "name": "Seal of the Final Verdict",
+      "base": "base.artifact.jade_seal",
+      "slot": "artifact",
+      "ilvl": 7,
+      "rarity": 3,
+      "value": 470,
+      "source": "boss.trial_realm",
+      "set": "set.examiners_regalia",
+      "lore": "The Examiner stamps one seal per soul judged. This one was never lifted from the page.",
+      "effect": {
+        "id": "mend_on_kill",
+        "amount": 5.0,
+        "text": "Restores 5 health for every kill"
+      },
+      "mods": [
+        {
+          "id": "suffix.stillness",
+          "stat": "wis",
+          "value": 6.0,
+          "text": "+6 WIS"
+        },
+        {
+          "id": "suffix.graced",
+          "stat": "char",
+          "value": 3.0,
+          "text": "+3 CHA"
+        },
+        {
+          "id": "prefix.spirit_bound",
+          "stat": "cult_speed_pct",
+          "value": 8.0,
+          "text": "+8% cultivation speed"
+        }
+      ]
+    },
+    {
+      "id": "item.unique.measuring_blade",
+      "name": "Examiner's Measuring Blade",
+      "base": "base.sword.iron_jian",
+      "slot": "weapon",
+      "ilvl": 7,
+      "rarity": 3,
+      "value": 480,
+      "source": "sect.heavenly_sword",
+      "set": "set.examiners_regalia",
+      "lore": "Heavenly Sword forges one for every examiner they lend the trial realm. Each is exactly one arm's length — whose arm is the first test.",
+      "effect": {
+        "id": "qi_on_kill",
+        "amount": 5.0,
+        "text": "Restores 5 Qi for every kill"
+      },
+      "mods": [
+        {
+          "id": "prefix.gleaming",
+          "stat": "physical_damage_pct",
+          "value": 26.0,
+          "text": "+26% physical damage"
+        },
+        {
+          "id": "prefix.trueglass",
+          "stat": "crit_chance",
+          "value": 5.0,
+          "text": "+5% critical chance"
+        },
+        {
+          "id": "suffix.swift",
+          "stat": "dex",
+          "value": 4.0,
+          "text": "+4 DEX"
+        }
+      ]
+    },
+    {
+      "id": "item.unique.assessed_chain",
+      "name": "Chain of the Assessed",
+      "base": "base.necklace.spirit_chain",
+      "slot": "necklace",
+      "ilvl": 7,
+      "rarity": 3,
+      "value": 440,
+      "source": "sect.celestial_formation",
+      "set": "set.examiners_regalia",
+      "lore": "Every link is a question the formation sect once failed to answer. Wearing it, you carry their homework.",
+      "effect": {
+        "id": "mend_on_kill",
+        "amount": 3.0,
+        "text": "Restores 3 health for every kill"
+      },
+      "mods": [
+        {
+          "id": "suffix.stillness",
+          "stat": "wis",
+          "value": 4.0,
+          "text": "+4 WIS"
+        },
+        {
+          "id": "prefix.vast",
+          "stat": "qi_max_pct",
+          "value": 8.0,
+          "text": "+8% maximum Qi"
+        },
+        {
+          "id": "suffix.cloud",
+          "stat": "move_speed_pct",
+          "value": 4.0,
+          "text": "+4% movement speed"
+        }
+      ]
     }
   ],
   "sets": [
@@ -337,6 +559,70 @@
             {
               "stat": "health_regen",
               "value": 0.4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set.broken_heaven",
+      "name": "Broken Heaven",
+      "bonuses": [
+        {
+          "count": 2,
+          "mods": [
+            {
+              "stat": "crit_chance",
+              "value": 5.0
+            },
+            {
+              "stat": "attack_speed_pct",
+              "value": 6.0
+            }
+          ]
+        },
+        {
+          "count": 3,
+          "mods": [
+            {
+              "stat": "physical_damage_pct",
+              "value": 8.0
+            },
+            {
+              "stat": "qi_regen_flat",
+              "value": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set.examiners_regalia",
+      "name": "Examiner's Regalia",
+      "bonuses": [
+        {
+          "count": 2,
+          "mods": [
+            {
+              "stat": "wis",
+              "value": 4.0
+            },
+            {
+              "stat": "char",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "count": 3,
+          "mods": [
+            {
+              "stat": "cult_speed_pct",
+              "value": 12.0
+            },
+            {
+              "stat": "health_regen",
+              "value": 0.5
             }
           ]
         }
