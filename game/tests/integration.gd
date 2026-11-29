@@ -428,6 +428,38 @@ func _run() -> void:
 		main._try_pickup()
 		check(Items.total_count(player.inventory) == inventory_before + 1, "dropped loot can be picked up")
 
+	# Identify (Directive 12.2): a boss's spoils arrive unread, and the
+	# satchel's appraisal wakes the piece for stones.
+	var id_stones_had: int = Game.spirit_stones
+	main.ground_items.clear()
+	main._drop_loot("kill.boss", player.global_position, 6, 4242)
+	check(main.ground_items.size() == 2, "a boss drops two pieces")
+	var found_entry: Dictionary = main.ground_items[0]
+	var found_piece: Dictionary = found_entry["item"]
+	check(Items.is_unidentified(found_piece), "found gear of real make arrives unread")
+	check(Items.label(found_piece).begins_with("Unidentified "), "an unread piece shows only its shape")
+	check((found_piece.get("mods", []) as Array).size() > 0, "the unread piece carries sleeping mods")
+	player.global_position = Vector2(float(found_entry["x"]), float(found_entry["y"]))
+	main._try_pickup()
+	var bag_index := -1
+	for i in player.inventory.size():
+		if String((player.inventory[i] as Dictionary).get("id", "")) == String(found_piece.get("id", "")):
+			bag_index = i
+	check(bag_index >= 0, "the unread piece is carried")
+	Game.spirit_stones = 500
+	var id_cost := Items.identify_cost(found_piece)
+	main.gear_index = bag_index
+	main.use_selected_item()
+	check(Game.spirit_stones == 500 - id_cost, "appraisal costs its stones")
+	var read_piece: Dictionary = player.inventory[bag_index]
+	check(not Items.is_unidentified(read_piece), "appraisal wakes the piece")
+	check(String(read_piece.get("name", "")) == String(found_piece.get("name", "")), "appraisal reveals the rolled name, not a new one")
+	check((read_piece.get("mods", []) as Array).size() == (found_piece.get("mods", []) as Array).size(), "appraisal keeps every mod")
+	# Hand the world back: the piece and the stones were this block's own.
+	player.inventory.remove_at(bag_index)
+	main.ground_items.clear()
+	Game.spirit_stones = id_stones_had
+
 	var herbs := 0
 	for node in main.interactables:
 		if node.kind == Interactable.Kind.HERB and herbs < 2:

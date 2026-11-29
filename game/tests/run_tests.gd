@@ -233,6 +233,13 @@ func _stat_pipeline_tests() -> void:
 	check(geared.physical_resist() > bare.physical_resist(), "resistance affix applies")
 	check(geared.max_qi_mult() > bare.max_qi_mult(), "Qi affix applies")
 
+	var unread := StatBlock.new(attrs)
+	var unread_weapon: Dictionary = weapon.duplicate()
+	unread_weapon["unidentified"] = true
+	unread.rebuild({"weapon": unread_weapon}, [], 1, 1.0)
+	check(unread.weapon_damage() == 12.0, "an unread weapon still cuts with its base")
+	check(unread.get_attr("str") == 10, "an unread weapon's affixes sleep until appraisal")
+
 	var crit_gear := StatBlock.new(attrs)
 	crit_gear.rebuild({"ring": {"name": "Crit Ring", "slot": "ring", "base_damage": 0.0, "armor": 0.0,
 		"mods": [{"stat": "crit_chance", "value": 7.0}]}}, [], 1, 1.0)
@@ -2960,6 +2967,20 @@ func _procedural_generation_tests() -> void:
 		{"id": "prefix.swift", "stat": "attack_speed_pct", "value": 5.0, "text": "+5%"},
 	]})
 	check(int(((untiered["mods"] as Array)[0] as Dictionary)["tier"]) == 1, "a mod without a tier reads as tier one")
+
+	# Identify (Directive 12.2): found gear keeps its truth under a mask.
+	var found := Items.normalize_item({"id": "item.test.found", "slot": "weapon", "name": "Ember Jian", "base": "base.sword.iron_jian", "base_name": "Iron Jian", "base_damage": 9.0, "ilvl": 4, "rarity": 2, "value": 40, "unidentified": true, "mods": [
+		{"id": "prefix.sharpened", "stat": "physical_damage_pct", "value": 12.0, "tier": 1, "text": "+12% physical damage"},
+	]})
+	check(Items.is_unidentified(found), "the canonical item keeps the unread mark")
+	check(not Items.is_unidentified(tiered), "an unmarked item reads as known")
+	check(Items.label(found) == "Unidentified Iron Jian", "an unread piece shows only its shape")
+	check(Items.identify_cost(found) == 40, "appraisal is priced by depth and rarity")
+	var read_piece := Items.identified(found)
+	check(not Items.is_unidentified(read_piece), "appraisal clears the mark")
+	check(String(read_piece.get("name", "")) == "Ember Jian", "appraisal reveals the true name, not a new roll")
+	check((read_piece.get("mods", []) as Array).size() == 1, "appraisal keeps the piece's mods")
+	check(Items.label(read_piece) == "Ember Jian", "a read piece shows its name")
 
 
 # -------------------------------------------------------- equipment rules ----
