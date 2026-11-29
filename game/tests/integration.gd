@@ -1413,6 +1413,20 @@ func _run() -> void:
 		if String((player.inventory[hi] as Dictionary).get("id", "")) == "item.test.heirloom":
 			player.inventory.remove_at(hi)
 
+	# A helm in the living world (Itemization Phase C): generated, worn,
+	# and counted by the player's own stat sheet.
+	var helm_found := ItemGen.new(DB, Rng).generate(6, 60606, 0, 3, "helmet")
+	check(not helm_found.is_empty() and String(helm_found.get("slot", "")) == "helmet",
+		"a treasure helm can be found")
+	var helm_before: Dictionary = player.equipment.duplicate(true)
+	var armor_before: float = player.stats.armor()
+	player.equipment["helmet"] = helm_found
+	player.rebuild_stats()
+	check(player.stats.armor() >= armor_before + float(helm_found.get("armor", 0.0)) - 0.01,
+		"the worn helm's armour lands on the sheet")
+	player.equipment = helm_before
+	player.rebuild_stats()
+
 	# --- a second family is its own site, layout and population --------------
 	var family_site: Dictionary = {}
 	var family_open_day := int(access_day)

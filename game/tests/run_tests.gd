@@ -3237,6 +3237,58 @@ func _procedural_generation_tests() -> void:
 	check(rolled >= 0.02 and rolled <= 0.04 and approx(rolled * 100.0, round(rolled * 100.0)),
 		"the shared value roll keeps fractions on their fine grid")
 
+	# Bases and slots (Itemization Phase C): kinds completed, body covered.
+	check(DB.weapon_types.size() == 13, "thirteen weapon kinds stand in the book")
+	var bases_per_kind: Dictionary = {}
+	for base_entry in DB.bases_for("weapon"):
+		var kind_id := String((base_entry as Dictionary).get("weapon_type", ""))
+		bases_per_kind[kind_id] = int(bases_per_kind.get(kind_id, 0)) + 1
+	var kinds_deep := true
+	for kind_entry in DB.weapon_types:
+		var kind_id := String((kind_entry as Dictionary).get("id", ""))
+		if kind_id != "fist" and int(bases_per_kind.get(kind_id, 0)) < 2:
+			kinds_deep = false
+	check(kinds_deep, "every equippable kind holds at least two bases")
+	for kind_id in ["dagger", "fan", "greatsword", "polearm"]:
+		var payload := Weapons.attack_payload(DB.weapon_type(kind_id), 0)
+		check(not payload.is_empty() and float(payload.get("damage_mult", 0.0)) > 0.0,
+			"the %s kind fights" % kind_id)
+	var passives_ok := true
+	for pid in ["passive.quiet_edge", "passive.gathering_wind", "passive.falling_mountain", "passive.long_haft"]:
+		if DB.passive(pid).is_empty():
+			passives_ok = false
+	check(passives_ok, "each new kind teaches a real passive")
+	var dirk := Items.normalize_item({"id": "item.test.dirk", "slot": "weapon", "name": "Widow's Dirk",
+		"base": "base.dagger.widow_dirk", "weapon_type": "dagger"})
+	check(Weapons.type_id_for(dirk) == "dagger", "a dirk fights as a dagger")
+
+	check(Items.WORN_KEYS.size() == 12, "the body wears twelve keys now")
+	for slot in ["helmet", "gloves", "boots", "belt", "bracelet"]:
+		check(DB.bases_for(slot).size() >= 2, "the %s shelf holds two bases" % slot)
+		check(DB.affixes_for(slot, "prefix").size() >= 4 and DB.affixes_for(slot, "suffix").size() >= 4,
+			"the %s pool rolls both halves deep" % slot)
+		var rolled_piece := generator.generate(12, 26000 + slot.length() * 7, 0, 3, slot)
+		check(String(rolled_piece.get("slot", "")) == slot and (rolled_piece.get("mods", []) as Array).size() >= 4,
+			"a treasure %s rolls its lines" % slot)
+	var crown := Items.normalize_item({"id": "item.test.crown", "slot": "helmet", "name": "Spirit Crown",
+		"base": "base.helmet.spirit_crown", "base_name": "Spirit Crown", "armor": 7.0})
+	var crowned := StatBlock.new(Attributes.new())
+	crowned.rebuild({"helmet": crown}, [], 1, 1.0)
+	check(approx(crowned.armor(), 7.0), "a helm's armour counts")
+	check(approx(crowned.pct("qi_max_pct"), 5.0), "a crown's nature counts with it")
+	var legacy_weapon := Items.normalize_item({"id": "item.test.legacy", "slot": "weapon", "name": "Iron Jian",
+		"base": "base.sword.iron_jian", "base_name": "Iron Jian", "base_damage": 8.0})
+	var legacy := StatBlock.new(Attributes.new())
+	legacy.rebuild({"weapon": legacy_weapon}, [], 1, 1.0)
+	var legacy_padded := StatBlock.new(Attributes.new())
+	legacy_padded.rebuild({"weapon": legacy_weapon, "helmet": {}, "bracelet": {}}, [], 1, 1.0)
+	check(approx(legacy_padded.armor(), legacy.armor()) and approx(legacy_padded.pct("qi_max_pct"), legacy.pct("qi_max_pct")),
+		"a pre-expansion kit rebuilds untouched by the new keys")
+	var bangle := Items.normalize_item({"id": "item.test.bangle", "slot": "bracelet", "name": "Jade Bangle",
+		"base": "base.bracelet.jade_bangle"})
+	check(Items.has_durability(crown) and Items.max_durability("helmet") > 0.0 and not Items.has_durability(bangle),
+		"armour pieces wear; jewellery does not")
+
 
 # -------------------------------------------------------- equipment rules ----
 
