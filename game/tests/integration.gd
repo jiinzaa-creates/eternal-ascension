@@ -460,6 +460,49 @@ func _run() -> void:
 	main.ground_items.clear()
 	Game.spirit_stones = id_stones_had
 
+	# Achievements and titles (Directive 2.9): the dummy kills above were
+	# real play, so the first deed should already be earned through them.
+	var ach_kills: int = Game.kills
+	var ach_earned: Array = Game.achievements.duplicate()
+	var ach_borne: String = Game.borne_title
+	var ach_passives: Array = player.passives.duplicate()
+	check(Game.achievements.has("ach.first_blood"), "kills in play earn the first deed")
+	check(player.passives.has("passive.title.blooded"), "the deed teaches its gift into the collection")
+	check(Game.borne_title == "Blooded", "the first title ever earned is borne at once")
+	Game.borne_title = ""
+	player.rebuild_stats()
+	var ach_bare_mult: float = player.stats.physical_mult()
+	Game.borne_title = "Blooded"
+	player.rebuild_stats()
+	check(player.stats.physical_mult() > ach_bare_mult, "the borne gift rides the pipeline")
+	Game.kills = 100
+	main._check_achievements()
+	check(Game.achievements.has("ach.hundred_falls"), "a hundred kills earns the second deed")
+	check(Game.borne_title == "Blooded", "a later title waits for the bearer's choice")
+	check(player.active_passives().has("passive.title.blooded"), "the borne gift is the active one")
+	check(not player.active_passives().has("passive.title.slayer"), "an unborne gift sleeps")
+	main._bear_title_at(1)
+	check(Game.borne_title == "Slayer of Hundreds", "the Record bears the chosen title")
+	check(player.active_passives().has("passive.title.slayer"), "bearing wakes the new gift")
+	check(not player.active_passives().has("passive.title.blooded"), "the set-down gift sleeps")
+	var title_rows: Array = main.titles_rows()
+	check(title_rows.size() == Achievements.all().size(), "the Titles page lists every deed")
+	check(String((title_rows[1] as Dictionary).get("detail", "")).contains("BORNE"), "the Titles page marks the borne name")
+	Save.delete_slot(107)
+	main._save(107)
+	Game.achievements = []
+	Game.borne_title = ""
+	main._load_game(107)
+	check(Game.achievements.has("ach.hundred_falls"), "deeds survive a save")
+	check(Game.borne_title == "Slayer of Hundreds", "the borne name survives a save")
+	Save.delete_slot(107)
+	# Hand the world back.
+	Game.kills = ach_kills
+	Game.achievements = ach_earned
+	Game.borne_title = ach_borne
+	player.passives = ach_passives
+	player.rebuild_stats()
+
 	var herbs := 0
 	for node in main.interactables:
 		if node.kind == Interactable.Kind.HERB and herbs < 2:

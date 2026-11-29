@@ -7525,6 +7525,24 @@ func _options_tests() -> void:
 	for voice_name in Dialogue.voices().keys():
 		check(Dialogue.steal_line(voice_name, true) != "" and Dialogue.steal_line(voice_name, false) != "",
 			"the %s voice can be robbed both ways" % voice_name)
+
+	# Achievements and titles (Directive 2.9): deeds, thresholds, gifts.
+	check(Achievements.all().size() == 14, "fourteen deeds are authored")
+	var blood := Achievements.find("ach.first_blood")
+	check(not blood.is_empty(), "the first deed is on the roll")
+	check(not Achievements.met(blood, {"kills": 0}), "no kills, no deed")
+	check(Achievements.met(blood, {"kills": 1}), "the first kill meets the deed")
+	check(Achievements.newly_met({"kills": 1}, []).size() == 1, "one deed wakes at one kill")
+	check(Achievements.newly_met({"kills": 1}, ["ach.first_blood"]).is_empty(), "an earned deed never re-grants")
+	check(Achievements.newly_met({"kills": 100, "realm": 3}, []).size() == 3, "deeds wake together, in order")
+	check(Achievements.passive_of("Blooded") == "passive.title.blooded", "a title names its gift")
+	check(Achievements.passive_of("No Such Name") == "", "an unknown title has no gift")
+	check(String(Passives.find(Achievements.passive_of("Blooded")).get("source", "")) == "Title",
+		"the gift is a Title-sourced passive")
+	check(Achievements.progress_line(blood, {"kills": 0}) == "kills 0 / 1", "a locked deed shows its road")
+	check(Achievements.sanitize(["ach.first_blood", "ach.nope", "ach.first_blood"]) == ["ach.first_blood"],
+		"a save keeps known deeds once each")
+
 	check(String(Options.LABELS.get("open_record", "")) == "Cultivator's Record", "the record window is labelled")
 	check(options.binding_label("open_record") == "F5", "the record key reads F5")
 	check(options.binding_of("dodge") == KEY_SPACE, "dodge starts on the authored key")
