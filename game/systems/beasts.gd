@@ -173,6 +173,62 @@ static func roll(table: Array, biome_id: String, r: RandomNumberGenerator) -> Di
 	return (pool[index] as Dictionary)["species"]
 
 
+## Migration: a species' grounds breathe with the calendar. In
+## each 91-day season the herd crowds one of its biomes (the
+## authored list, rotating with the season) at double weight
+## and is gone from the biome two steps along the rotation -
+## it is somewhere else, and the wilds there know it. Species
+## with fewer than three biomes stay put. A pure function of
+## the day, like the rest of the world layer.
+const SEASON_DAYS := 91
+
+
+static func season_of(day: int) -> int:
+	return (maxi(0, day) / SEASON_DAYS) % 4
+
+
+static func effective_weight(species: Dictionary, biome_id: String, day: int) -> int:
+	var biomes: Dictionary = species.get("biomes", {})
+	if not biomes.has(biome_id):
+		return 0
+	var base := int(biomes[biome_id])
+	var keys := biomes.keys()
+	if keys.size() < 3:
+		return base
+	var season := season_of(day)
+	if String(keys[season % keys.size()]) == biome_id:
+		return base * 2
+	if String(keys[(season + 2) % keys.size()]) == biome_id:
+		return 0
+	return base
+
+
+## The residents of a biome on a given day, migration applied.
+static func residents_on(table: Array, biome_id: String, day: int) -> Array:
+	var out: Array = []
+	for species in all(table):
+		var weight := effective_weight(species, biome_id, day)
+		if weight > 0:
+			out.append({"species": species, "weight": weight})
+	return out
+
+
+## One beast for a biome on a given day. An empty result means
+## everything that lives there has migrated away, and the
+## caller should spawn a humanoid instead.
+static func roll_on(table: Array, biome_id: String, r: RandomNumberGenerator, day: int) -> Dictionary:
+	var pool := residents_on(table, biome_id, day)
+	if pool.is_empty():
+		return {}
+	var weights: Array = []
+	for entry in pool:
+		weights.append(int((entry as Dictionary)["weight"]))
+	var index := Rng.pick_weighted(weights, r)
+	if index < 0 or index >= pool.size():
+		return {}
+	return (pool[index] as Dictionary)["species"]
+
+
 ## The shape `Dummy.apply_biome_enemy()` expects, so a beast and a humanoid take
 ## exactly the same stat path.
 static func enemy_entry(species: Dictionary) -> Dictionary:

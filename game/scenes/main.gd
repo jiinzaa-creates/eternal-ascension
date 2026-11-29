@@ -1360,7 +1360,7 @@ func _spawn_wild_dummy() -> void:
 	# weighted species roll below cannot shift when the share is tuned.
 	var share: RandomNumberGenerator = Rng.stream("wild_beast", Game.kills + 1, _wild_dummy_count())
 	var elite_share: RandomNumberGenerator = Rng.stream("wild_elite", Game.kills + 1, _wild_dummy_count())
-	var species := Beasts.roll(DB.spirit_beasts, String(biome.get("id", "")), r)
+	var species := Beasts.roll_on(DB.spirit_beasts, String(biome.get("id", "")), r, Clock.day)
 	var forced_species := Occurrences.incursion_species(Game.occurrence, _region_now)
 	if forced_species != "" and not DB.spirit_beast(forced_species).is_empty():
 		species = DB.spirit_beast(forced_species)

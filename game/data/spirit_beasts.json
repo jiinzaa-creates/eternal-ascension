@@ -113,6 +113,110 @@
 			},
 			"pack": false,
 			"desc": "A cold thing in warm water. Its bite leaves the limbs slow and heavy."
+		},
+		{
+			"id": "beast.emberfox",
+			"name": "Emberfox",
+			"archetype": "skirmisher",
+			"biomes": {
+				"biome.volcanic": 6,
+				"biome.desert": 5,
+				"biome.ashen": 4
+			},
+			"ilvl_bonus": 2,
+			"hp_mult": 0.85,
+			"damage_mult": 1.1,
+			"speed": 92.0,
+			"color": "#d88a4a",
+			"status": {
+				"id": "burn",
+				"duration": 3.0,
+				"magnitude": 2.0
+			},
+			"core": {
+				"name": "Emberfox Tail",
+				"value": 65
+			},
+			"pack": true,
+			"desc": "It dens in warm ash and hunts at dusk, when the ground still holds the day's fire."
+		},
+		{
+			"id": "beast.frostmoth",
+			"name": "Pale Frostmoth",
+			"archetype": "archer",
+			"biomes": {
+				"biome.snow": 6,
+				"biome.frost": 5,
+				"biome.sacred": 3
+			},
+			"ilvl_bonus": 2,
+			"hp_mult": 0.8,
+			"damage_mult": 1.0,
+			"speed": 74.0,
+			"color": "#cfe4f2",
+			"status": {
+				"id": "chill",
+				"duration": 2.5,
+				"magnitude": 0.2
+			},
+			"core": {
+				"name": "Frostmoth Wing",
+				"value": 70
+			},
+			"pack": false,
+			"desc": "Its wing-dust settles like first snow and numbs whatever breathes it in."
+		},
+		{
+			"id": "beast.tideelk",
+			"name": "Tide Elk",
+			"archetype": "sentinel",
+			"biomes": {
+				"biome.marsh": 5,
+				"biome.valley": 5,
+				"biome.verdant": 3
+			},
+			"ilvl_bonus": 1,
+			"hp_mult": 1.3,
+			"damage_mult": 1.05,
+			"speed": 60.0,
+			"color": "#7a9a6a",
+			"status": {
+				"id": "bleed",
+				"duration": 3.0,
+				"magnitude": 2.5
+			},
+			"core": {
+				"name": "Tide Elk Antler",
+				"value": 58
+			},
+			"pack": true,
+			"desc": "It migrates with the flood line and lowers its antlers at anything that crosses it."
+		},
+		{
+			"id": "beast.voidmantis",
+			"name": "Void Mantis",
+			"archetype": "brawler",
+			"biomes": {
+				"biome.forbidden": 5,
+				"biome.corrupted": 5,
+				"biome.desert": 3
+			},
+			"ilvl_bonus": 3,
+			"hp_mult": 1.0,
+			"damage_mult": 1.25,
+			"speed": 84.0,
+			"color": "#5a4a7a",
+			"status": {
+				"id": "poison",
+				"duration": 4.0,
+				"magnitude": 3.0
+			},
+			"core": {
+				"name": "Void Mantis Sickle",
+				"value": 85
+			},
+			"pack": false,
+			"desc": "It folds itself into the dark between places and unfolds already striking."
 		}
 	]
 }
