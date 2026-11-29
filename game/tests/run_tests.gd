@@ -1784,6 +1784,17 @@ func _realm_tests() -> void:
 		check(String(TownRomance.partner_of(tr_state, tr_a).get("stage", "")) == "bonded", "the record names the bond")
 		check(TownRomance.advance(tr_state, tr_present, tr_due + 90, 42).is_empty(), "a bonded pair does not court again")
 	check(TownRomance.sanitize({"pairs": {"x": {"a": "", "b": "", "stage": "courting"}}}) == {"pairs": {}}, "sanitize drops a broken record")
+	check(Trials.step_count() == 9 and Trials.boss_for_step(0) == "boss.heavenly_garden" and Trials.boss_for_step(8) == "boss.forbidden_domain", "the trial ladder is the nine bosses, garden to forbidden domain")
+	var trial_entry0 := Trials.entry_for(0)
+	check(String(trial_entry0.get("id", "")) == "boss.effigy.0" and is_equal_approx(float(trial_entry0.get("hp_mult", 0.0)), float(DB.boss("boss.heavenly_garden").get("hp_mult", 0.0))), "step zero is the boss as met, under an effigy name")
+	var trial_entry8 := Trials.entry_for(8)
+	check(is_equal_approx(float(trial_entry8.get("hp_mult", 0.0)), float(DB.boss("boss.forbidden_domain").get("hp_mult", 0.0)) * 2.2), "the ninth effigy stands at 2.2 times the sovereign's health")
+	check(Trials.step_of("boss.effigy.8") == 8 and not Trials.is_effigy("boss.tomb_warden"), "effigy ids read back their step")
+	var nine_deed: Dictionary = {}
+	for deed_value in Achievements.all():
+		if String((deed_value as Dictionary).get("id", "")) == "ach.ninefold":
+			nine_deed = deed_value
+	check(not nine_deed.is_empty() and String(DB.passive(String(nine_deed.get("passive", ""))).get("source", "")) == "Title", "the ninefold deed grants a title gift")
 	var heart: Dictionary = {}
 	check(Romance.prompt_action(heart, "npc.heart.a", 49, 10) == "", "courtship needs a warmer bond than +49")
 	check(Romance.prompt_action(heart, "npc.heart.a", 50, 10) == "court", "at +50 the heart can be asked")
@@ -7657,7 +7668,7 @@ func _options_tests() -> void:
 			"the %s voice can be robbed both ways" % voice_name)
 
 	# Achievements and titles (Directive 2.9): deeds, thresholds, gifts.
-	check(Achievements.all().size() == 14, "fourteen deeds are authored")
+	check(Achievements.all().size() == 15, "fifteen deeds are authored")
 	var blood := Achievements.find("ach.first_blood")
 	check(not blood.is_empty(), "the first deed is on the roll")
 	check(not Achievements.met(blood, {"kills": 0}), "no kills, no deed")

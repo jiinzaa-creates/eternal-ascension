@@ -929,6 +929,45 @@ func _run() -> void:
 	Clock.day = tr_day_before
 	main._town_romance_day = 0
 
+	# The Heaven-Piercing Trial (M70): the stone summons an
+	# effigy at realm nine; its fall advances the ladder and
+	# pays stones - never a boss's honours.
+	var trial_step_before := Game.trial_step
+	var trial_stones_before := Game.spirit_stones
+	var trial_realm_before := player.cultivation.realm
+	# The effigy's fall runs the achievement check at realm
+	# nine: deeds met there (and any title borne for it) are
+	# the excursion's business, not the suite's.
+	var trial_deeds_before: Array = Game.achievements.duplicate()
+	var trial_borne_before := Game.borne_title
+	var trial_passives_before: Array = player.passives.duplicate()
+	Game.trial_step = 0
+	player.cultivation.realm = Trials.GATE_REALM
+	var trial_stone_node: Interactable = null
+	for node in main.interactables:
+		if node.kind == Interactable.Kind.TRIAL:
+			trial_stone_node = node
+			break
+	check(trial_stone_node != null, "the trial stone stands by the tribulation ground")
+	if trial_stone_node != null:
+		main._use_interactable(trial_stone_node)
+		check(main._trial_effigy != null and is_instance_valid(main._trial_effigy), "the stone calls the first effigy")
+		if main._trial_effigy != null and is_instance_valid(main._trial_effigy):
+			var effigy_body: Dummy = main._trial_effigy
+			check(effigy_body.boss_id == "boss.effigy.0", "the effigy wears its own name, not the boss's")
+			Bus.boss_defeated.emit("boss.effigy.0", effigy_body.global_position)
+			check(Game.trial_step == 1, "the fall advances the ladder")
+			check(Game.spirit_stones == trial_stones_before + Trials.reward_stones(0), "and pays the step's stones")
+			check(not main.bosses_slain.has("boss.effigy.0"), "an effigy is no boss slain")
+			effigy_body.queue_free()
+	Game.trial_step = trial_step_before
+	Game.spirit_stones = trial_stones_before
+	Game.achievements = trial_deeds_before
+	Game.borne_title = trial_borne_before
+	player.passives = trial_passives_before
+	player.cultivation.realm = trial_realm_before
+	player.rebuild_stats()
+
 	var herbs := 0
 	for node in main.interactables:
 		if node.kind == Interactable.Kind.HERB and herbs < 2:
