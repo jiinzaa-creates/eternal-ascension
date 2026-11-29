@@ -59,6 +59,12 @@ var shop_kind := "market"
 var shop_panel: ShopPanel
 var shop_open := false
 var _shop_mode := "buy"
+## The day's auction lots and the day they were called for. Session
+## state, deliberately unsaved — an auction is an event you finish
+## while you stand at the stall. Escrow rules live in _auction_bid:
+## stones a rebuild or a load would strand are refunded first.
+var auction_lots: Array = []
+var auction_day := -1
 var _sell_base := 0
 ## Navigation: known destinations, the travel overlay and the current waypoint.
 var travel_panel: TravelPanel
@@ -1401,6 +1407,18 @@ func _open_shop(site_id: String = "shop.market") -> void:
 
 
 func _close_shop() -> void:
+	# The gavel: lots the player leads are delivered as the stall
+	# closes. Their price already sits in escrow, so nothing more
+	# is charged; lots a rival leads simply leave with the room.
+	for lot in auction_lots:
+		if String((lot as Dictionary).get("leader", "")) == "player" and player != null:
+			var won: Dictionary = (lot as Dictionary).get("item", {})
+			if not won.is_empty():
+				player.pick_up(won)
+				Bus.toast.emit("The gavel falls — %s is yours for %d stones." % [
+					String(won.get("name", "the lot")), int((lot as Dictionary).get("bid", 0))])
+	auction_lots = []
+	auction_day = -1
 	shop_open = false
 	if shop_panel != null:
 		shop_panel.hide_panel()
@@ -1422,6 +1440,21 @@ func _show_shop(mode: String) -> void:
 				"color": ItemGen.RARITY_COLORS[int(item.get("rarity", 0))],
 			})
 		_sell_base = 0
+	elif mode == "auction":
+		_sell_base = 0
+		for lot in auction_lots:
+			var lot_item: Dictionary = (lot as Dictionary).get("item", {})
+			var leader := String((lot as Dictionary).get("leader", ""))
+			var standing := "no bids yet"
+			if leader == "player":
+				standing = "you lead"
+			elif leader != "":
+				standing = "%s leads" % leader
+			rows.append({
+				"name": "%s — %s" % [String(lot_item.get("name", "?")), standing],
+				"price": int((lot as Dictionary).get("bid", 0)),
+				"color": ItemGen.RARITY_COLORS[int(lot_item.get("rarity", 0))],
+			})
 	else:
 		_sell_base = maxi(0, player.inventory.size() - 6)
 		for i in range(_sell_base, player.inventory.size()):
@@ -1441,11 +1474,12 @@ func _active_merchant() -> Merchant:
 func _shop_title() -> String:
 	if shop_kind == "black":
 		return "Black Market — the fence pays a premium, and asks nothing"
+	var auction_note := " · Auction today" if Auctions.is_auction_day(Clock.day) else ""
 	var region := Continent.region_by_index(continent, _region_now)
 	if bool(region.get("capital", false)):
-		return "Azure Cloud Market — Merchant · %s" % Economy.region_price_note(_region_now)
+		return "Azure Cloud Market — Merchant · %s%s" % [Economy.region_price_note(_region_now), auction_note]
 	var place := String(region.get("name", "Nameless"))
-	return "%s Market — Merchant · %s" % [place, Economy.region_price_note(_region_now)]
+	return "%s Market — Merchant · %s%s" % [place, Economy.region_price_note(_region_now), auction_note]
 
 
 ## What the open merchant pays for a stack: the one sell curve,
@@ -1522,6 +1556,85 @@ func _sell_index(index: int) -> void:
 	Bus.player_stats_changed.emit()
 	Bus.toast.emit("Sold %s for %d spirit stones." % [Items.label(item), price])
 	_show_shop("sell")
+
+
+## ------------------------------------------------------------- auction ----
+
+## The auction runs at market stalls on market days. The fence has
+## no use for a room full of witnesses.
+func _auction_available() -> bool:
+	return shop_kind == "market" and Auctions.is_auction_day(Clock.day)
+
+
+## Calls the day's lots: three rare pieces, each with a rival whose
+## purse is rolled once and kept hidden. Rebuilt only when the day
+## turns — and any escrow the old lots held is refunded first.
+func _ensure_auction_lots() -> void:
+	if auction_day == Clock.day and not auction_lots.is_empty():
+		return
+	_clear_auction(true)
+	auction_day = Clock.day
+	var ilvl := 2 + (player.cultivation.realm if player != null else 1)
+	var generator := ItemGen.new(DB, Rng)
+	for i in Auctions.LOT_COUNT:
+		var item := generator.generate(ilvl, hash("auction") + i, Clock.day * 13 + i, 2)
+		if item.is_empty():
+			continue
+		var value := Economy.buy_price(item)
+		var rival_roll := Rng.stream("auction.rival", i, Clock.day)
+		auction_lots.append({
+			"item": item,
+			"bid": Auctions.start_bid(value),
+			"leader": "",
+			"rival": Auctions.rival_name(int(rival_roll.randf() * 100.0) + i),
+			"cap": Auctions.rival_cap(value, rival_roll.randf()),
+		})
+
+
+## Clears the lots. With refund set, every lot the player leads
+## returns its escrow — used when the day turns or a save loads,
+## so held stones can never evaporate into a rebuilt room.
+func _clear_auction(refund: bool) -> void:
+	if refund:
+		for lot in auction_lots:
+			if String((lot as Dictionary).get("leader", "")) == "player":
+				Game.spirit_stones += int((lot as Dictionary).get("bid", 0))
+	auction_lots = []
+	auction_day = -1
+
+
+## One bid on one lot. The bid is taken into escrow at once; the
+## lot's rival answers in the same breath — reach their cap and
+## the lot is yours to lose, fall short and they lift it (never
+## past their cap) while your stones come straight back.
+func _auction_bid(index: int) -> void:
+	if index < 0 or index >= auction_lots.size():
+		return
+	var lot: Dictionary = auction_lots[index]
+	if String(lot.get("leader", "")) == "player":
+		Bus.toast.emit("You already lead this lot.")
+		return
+	var cost := int(lot.get("bid", 0))
+	if String(lot.get("leader", "")) != "":
+		cost = Auctions.next_bid(cost)
+	if not Economy.can_afford(Game.spirit_stones, cost):
+		Bus.toast.emit("Not enough spirit stones: %d needed." % cost)
+		return
+	Game.spirit_stones -= cost
+	var cap := int(lot.get("cap", 0))
+	if cost >= cap:
+		lot["leader"] = "player"
+		lot["bid"] = cost
+		Bus.toast.emit("The room lets it go — you lead %s at %d stones." % [
+			String((lot.get("item", {}) as Dictionary).get("name", "the lot")), cost])
+	else:
+		var raised := mini(cap, Auctions.next_bid(cost))
+		lot["bid"] = raised
+		lot["leader"] = String(lot.get("rival", "A rival"))
+		Game.spirit_stones += cost
+		Bus.toast.emit("%s lifts it to %d. Your stones are returned." % [
+			String(lot.get("rival", "A rival")), raised])
+	_show_shop("auction")
 
 
 ## The inn restores the body and, if the purse allows, mends worn gear too. A
@@ -3305,12 +3418,20 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_shop()
 			return
 		if event.is_action_pressed("shop_mode"):
-			_show_shop("sell" if _shop_mode == "buy" else "buy")
+			if _shop_mode == "buy":
+				_show_shop("sell")
+			elif _shop_mode == "sell" and _auction_available():
+				_ensure_auction_lots()
+				_show_shop("auction")
+			else:
+				_show_shop("buy")
 			return
 		for i in 6:
 			if event.is_action_pressed("skill_%d" % (i + 1)):
 				if _shop_mode == "buy":
 					_buy_index(i)
+				elif _shop_mode == "auction":
+					_auction_bid(i)
 				else:
 					_sell_index(_sell_base + i)
 				return
@@ -8800,6 +8921,9 @@ func _toggle_audio() -> void:
 
 
 func _load_game(slot: int) -> void:
+	# An auction is not in the save either: any escrow the room is
+	# holding goes back to the purse before the world is replaced.
+	_clear_auction(true)
 	Game.hitstop.clear()
 	var data: Dictionary = Save.load_game(slot)
 	if data.is_empty():

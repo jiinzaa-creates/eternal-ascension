@@ -66,7 +66,7 @@ func _draw() -> void:
 	var y := panel.position.y + 34.0
 	_text(Vector2(x, y), title, 20)
 	y += 22.0
-	var subtitle := "Buying" if mode == "buy" else "Selling"
+	var subtitle := "Buying" if mode == "buy" else ("Selling" if mode == "sell" else "Auction")
 	_text(Vector2(x, y), "%s · 1-6 choose · TAB switch · E close" % subtitle, 12, MUTED)
 	y += 12.0
 	_text(Vector2(panel.end.x - 24.0 - 150.0, panel.position.y + 34.0), "Spirit stones: %d" % stones, 14, GOLD)
@@ -90,6 +90,8 @@ func _draw() -> void:
 	var footer := "Enter an inn to rest, or sell spoils here."
 	if mode == "buy":
 		footer = "Merchant stock refreshes every day."
+	elif mode == "auction":
+		footer = "Your bid is held in escrow — beaten, it returns at once. The gavel falls when you close the stall."
 	else:
 		footer = "Selling pays 40% of an item's value."
 	_text(Vector2(x, panel.end.y - 20.0), footer, 11, Color("#6b7b84"))
