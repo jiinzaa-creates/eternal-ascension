@@ -1132,6 +1132,10 @@ func _resolve_melee(attack: Dictionary, strike: Dictionary) -> void:
 	var critical := bool(strike.get("critical", false))
 	var heavy := bool(strike.get("heavy", false))
 	var status_payload: Dictionary = strike.get("status", {})
+	## Lifesteal heals once per swing, from the first blow that lands — the
+	## spell zone's `leeched` rule. It must never end the swing early: an arc
+	## that stops at its first body is not an arc.
+	var leeched := false
 	for enemy in Combat.targets(global_position, _facing, box, get_tree().get_nodes_in_group("enemy"), RADIUS):
 		var final := Damage.resolve(float(strike["amount"]), 0.0, float(strike["power"]))
 		var dealt := 0.0
@@ -1149,9 +1153,9 @@ func _resolve_melee(attack: Dictionary, strike: Dictionary) -> void:
 		Bus.damage_dealt.emit(dealt, enemy)
 		Bus.hit_landed.emit(enemy, dealt, critical, Status.id_of(status_payload))
 		Game.hitstop.punch(dealt, critical, heavy)
-		if lifesteal > 0.0:
+		if lifesteal > 0.0 and not leeched:
 			heal(dealt * lifesteal)
-			break
+			leeched = true
 
 
 ## Effects join the World layer so they Y-sort and are freed with it. Position is
