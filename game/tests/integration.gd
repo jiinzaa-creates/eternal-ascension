@@ -3976,6 +3976,53 @@ func _run() -> void:
 	Game.species_kills = pf_species_before
 	pf_realm.queue_free()
 
+	# Fortune on the sheet and counters that only climb (Itemization
+	# Phase G, directive §12 + §21): the passive feeds both axes by
+	# its authored points, a worn Seeker's piece feeds rarity through
+	# the real equipment path, and a real kill advances its source
+	# counter — which picking the spoils up can never rewind.
+	var pg_rarity_base: float = player.stats.pct("item_rarity")
+	var pg_quantity_base: float = player.stats.pct("item_quantity")
+	check(player.add_passive("passive.fortunes_eye"), "Fortune's Eye can be learned")
+	player.rebuild_stats()
+	check(absf(player.stats.pct("item_rarity") - pg_rarity_base - 10.0) < 0.01
+		and absf(player.stats.pct("item_quantity") - pg_quantity_base - 5.0) < 0.01,
+		"Fortune's Eye lands on the sheet at its authored points")
+	player.passives.erase("passive.fortunes_eye")
+	player.rebuild_stats()
+	var pg_ring_before: Variant = player.equipment.get("ring", {})
+	var pg_ring: Dictionary = ItemGen.new(DB, Rng).generate(6, 71717, 0, 1, "ring")
+	pg_ring["mods"] = [{"stat": "item_rarity", "value": 12.0}]
+	player.equipment["ring"] = pg_ring
+	player.rebuild_stats()
+	check(absf(player.stats.pct("item_rarity") - pg_rarity_base - 12.0) < 0.01,
+		"a worn Seeker's piece feeds the sheet")
+	if typeof(pg_ring_before) == TYPE_DICTIONARY and not (pg_ring_before as Dictionary).is_empty():
+		player.equipment["ring"] = pg_ring_before
+	else:
+		player.equipment.erase("ring")
+	player.rebuild_stats()
+	var pg_counters_before: Dictionary = Game.loot_counters.duplicate(true)
+	var pg_wild_before := int(Game.loot_counters.get("kill.wild", 0))
+	var pg_ground_before: int = main.ground_items.size()
+	var pg_foe := Dummy.new()
+	main.world.add_child(pg_foe)
+	pg_foe.global_position = player.global_position + Vector2(48, 0)
+	pg_foe.apply_biome_enemy(Biome.pick_enemy(DB.biome("biome.verdant"), Rng.stream("phase_g", 5, 0)), 3)
+	pg_foe.take_hit(1000000.0, Vector2.ZERO, 0.0, 1.0)
+	await frames(3)
+	if is_instance_valid(pg_foe) and pg_foe.hp > 0.0:
+		pg_foe.take_hit(1000000.0, Vector2.ZERO, 0.0, 1.0)
+		await frames(3)
+	check(int(Game.loot_counters.get("kill.wild", 0)) > pg_wild_before,
+		"a real fall advances its source counter")
+	var pg_counter_now := int(Game.loot_counters.get("kill.wild", 0))
+	while main.ground_items.size() > pg_ground_before:
+		main.ground_items.pop_back()
+	check(int(Game.loot_counters.get("kill.wild", 0)) == pg_counter_now,
+		"clearing the ground never rewinds a counter")
+	Game.loot_counters = pg_counters_before
+
 	var m43_chest := Interactable.new()
 	m43_chest.setup(Interactable.Kind.CHEST, "chest.m43.test", "Test chest")
 	main.world.add_child(m43_chest)

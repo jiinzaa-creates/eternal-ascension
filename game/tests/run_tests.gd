@@ -3145,7 +3145,7 @@ func _procedural_generation_tests() -> void:
 
 	# The modifier database (Itemization Phase B): schema, exclusions,
 	# variable counts and distributed tiers.
-	check(DB.prefixes.size() == 22 and DB.suffixes.size() == 28, "the affix pool stands at fifty")
+	check(DB.prefixes.size() == 23 and DB.suffixes.size() == 29, "the affix pool stands at fifty-two")
 	var schema_ok := true
 	var families_seen: Dictionary = {}
 	for affix in DB.prefixes + DB.suffixes:
@@ -4067,6 +4067,71 @@ func _loot_tests() -> void:
 	add_child(key_bare)
 	check(key_bare.species_key() == "", "a body with no kind records nothing")
 	key_bare.queue_free()
+
+	# Quantity & rarity as stats (Itemization Phase G, directive §12):
+	# two independent fortune axes with diminishing returns, fed by
+	# gear and passives, and counters that only ever climb.
+	var seeker_found := false
+	var plenty_found := false
+	for affix in DB.prefixes + DB.suffixes:
+		if String((affix as Dictionary).get("id", "")) == "prefix.seeker":
+			seeker_found = String((affix as Dictionary).get("stat", "")) == "item_rarity"
+		if String((affix as Dictionary).get("id", "")) == "suffix.plenty":
+			plenty_found = String((affix as Dictionary).get("stat", "")) == "item_quantity"
+	check(seeker_found and plenty_found, "the fortune affixes stand in the pool")
+	check(absf(Loot.effective_bonus(0.0)) < 0.001 and absf(Loot.effective_bonus(100.0) - 50.0) < 0.001
+		and absf(Loot.effective_bonus(300.0) - 75.0) < 0.001,
+		"diminishing returns: nothing from nothing, half at a hundred, three quarters at three hundred")
+	var loot_g := Loot.new(DB, Rng)
+	var base_total := 0
+	var base_eq := 0
+	var base_high := 0
+	var qty_total := 0
+	var qty_eq := 0
+	var qty_high := 0
+	var rar_total := 0
+	var rar_eq := 0
+	var rar_high := 0
+	for k in 240:
+		var base_roll: Dictionary = loot_g.roll("kill.wild", 6, 50000 + k, 0)
+		base_total += (base_roll.get("items", []) as Array).size()
+		for it in base_roll.get("items", []):
+			if Items.EQUIP_SLOTS.has(String((it as Dictionary).get("slot", ""))):
+				base_eq += 1
+				if int((it as Dictionary).get("rarity", 0)) >= 2:
+					base_high += 1
+		var qty_roll: Dictionary = loot_g.roll("kill.wild", 6, 50000 + k, 0, {}, {"item_quantity": 100.0})
+		qty_total += (qty_roll.get("items", []) as Array).size()
+		for it in qty_roll.get("items", []):
+			if Items.EQUIP_SLOTS.has(String((it as Dictionary).get("slot", ""))):
+				qty_eq += 1
+				if int((it as Dictionary).get("rarity", 0)) >= 2:
+					qty_high += 1
+		var rar_roll: Dictionary = loot_g.roll("kill.wild", 6, 50000 + k, 0, {}, {"item_rarity": 100.0})
+		rar_total += (rar_roll.get("items", []) as Array).size()
+		for it in rar_roll.get("items", []):
+			if Items.EQUIP_SLOTS.has(String((it as Dictionary).get("slot", ""))):
+				rar_eq += 1
+				if int((it as Dictionary).get("rarity", 0)) >= 2:
+					rar_high += 1
+	check(qty_total > int(float(base_total) * 1.25) and qty_total < int(float(base_total) * 1.8),
+		"a hundred points of quantity pays about half again the drops, never double")
+	check(rar_total == base_total, "rarity alone never changes how much falls")
+	check(base_eq > 0 and float(rar_high) / float(maxi(1, rar_eq)) > float(base_high) / float(maxi(1, base_eq)) + 0.04,
+		"a hundred points of rarity lifts the high-grade share")
+	check(qty_eq > 0 and absf(float(qty_high) / float(maxi(1, qty_eq)) - float(base_high) / float(maxi(1, base_eq))) < 0.07,
+		"quantity alone leaves the grade mix where it stood")
+	var legacy_a: Dictionary = loot_g.roll("kill.wild", 6, 424242, 7)
+	var legacy_b: Dictionary = loot_g.roll("kill.wild", 6, 424242, 7, {}, {})
+	check(JSON.stringify(legacy_a.get("items", [])) == JSON.stringify(legacy_b.get("items", [])),
+		"an empty profile is the legacy roll, stream for stream")
+	var counter_a := Game.next_loot_counter("test.g")
+	var counter_b := Game.next_loot_counter("test.g")
+	var counter_other := Game.next_loot_counter("test.g.other")
+	check(counter_b == counter_a + 1 and counter_other == 0,
+		"loot counters climb per source and start apart")
+	Game.loot_counters.erase("test.g")
+	Game.loot_counters.erase("test.g.other")
 
 
 # ------------------------------------------------------------ cultivation ----
