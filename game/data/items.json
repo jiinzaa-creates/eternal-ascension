@@ -528,6 +528,385 @@
         "venom"
       ],
       "implicit": "Coats a weapon: 8 strikes of poison, 9 a second"
+    },
+    {
+      "id": "base.dagger.iron_dirk",
+      "name": "Iron Dirk",
+      "slot": "weapon",
+      "weapon_type": "dagger",
+      "damage": 6,
+      "ilvl": 1,
+      "weight": 15,
+      "value": 11,
+      "tags": [
+        "blade"
+      ],
+      "implicit": "+3% critical chance",
+      "implicits": [{"stat": "crit_chance", "value": 3}]
+    },
+    {
+      "id": "base.dagger.widow_dirk",
+      "name": "Widow's Dirk",
+      "slot": "weapon",
+      "weapon_type": "dagger",
+      "damage": 11,
+      "ilvl": 4,
+      "weight": 7,
+      "value": 33,
+      "tags": [
+        "blade"
+      ],
+      "requires": {
+        "dex": 14
+      },
+      "implicit": "+5% critical chance",
+      "implicits": [{"stat": "crit_chance", "value": 5}]
+    },
+    {
+      "id": "base.fan.paper_fan",
+      "name": "Paper Fan",
+      "slot": "weapon",
+      "weapon_type": "fan",
+      "damage": 5,
+      "ilvl": 1,
+      "weight": 14,
+      "value": 12,
+      "tags": [
+        "wind"
+      ],
+      "implicit": "+3% movement speed",
+      "implicits": [{"stat": "move_speed_pct", "value": 3}]
+    },
+    {
+      "id": "base.fan.iron_fan",
+      "name": "Iron War Fan",
+      "slot": "weapon",
+      "weapon_type": "fan",
+      "damage": 12,
+      "ilvl": 4,
+      "weight": 7,
+      "value": 36,
+      "tags": [
+        "wind"
+      ],
+      "requires": {
+        "wis": 13
+      },
+      "implicit": "+4% cooldown reduction",
+      "implicits": [{"stat": "cooldown_reduction", "value": 4}]
+    },
+    {
+      "id": "base.greatsword.iron_greatblade",
+      "name": "Iron Greatblade",
+      "slot": "weapon",
+      "weapon_type": "greatsword",
+      "damage": 22,
+      "ilvl": 2,
+      "weight": 11,
+      "value": 21,
+      "tags": [
+        "blade",
+        "heavy"
+      ],
+      "requires": {
+        "str": 14
+      },
+      "implicit": "+15 poise damage",
+      "implicits": [{"stat": "poise_damage", "value": 15}]
+    },
+    {
+      "id": "base.greatsword.meteor_greatblade",
+      "name": "Meteor Greatblade",
+      "slot": "weapon",
+      "weapon_type": "greatsword",
+      "damage": 32,
+      "ilvl": 5,
+      "weight": 5,
+      "value": 52,
+      "tags": [
+        "blade",
+        "heavy"
+      ],
+      "requires": {
+        "str": 19
+      },
+      "implicit": "+8% physical damage",
+      "implicits": [{"stat": "physical_damage_pct", "value": 8}]
+    },
+    {
+      "id": "base.polearm.iron_guan",
+      "name": "Iron Guan Dao",
+      "slot": "weapon",
+      "weapon_type": "polearm",
+      "damage": 14,
+      "ilvl": 2,
+      "weight": 12,
+      "value": 19,
+      "tags": [
+        "polearm"
+      ],
+      "requires": {
+        "str": 12
+      },
+      "implicit": "+6% penetration",
+      "implicits": [{"stat": "penetration", "value": 6}]
+    },
+    {
+      "id": "base.polearm.azure_halberd",
+      "name": "Azure Halberd",
+      "slot": "weapon",
+      "weapon_type": "polearm",
+      "damage": 21,
+      "ilvl": 5,
+      "weight": 6,
+      "value": 48,
+      "tags": [
+        "polearm"
+      ],
+      "requires": {
+        "dex": 15
+      },
+      "implicit": "+5% attack speed",
+      "implicits": [{"stat": "attack_speed_pct", "value": 5}]
+    },
+    {
+      "id": "base.sword.bronze_jian",
+      "name": "Bronze Jian",
+      "slot": "weapon",
+      "weapon_type": "sword",
+      "damage": 13,
+      "ilvl": 3,
+      "weight": 11,
+      "value": 26,
+      "tags": [
+        "blade"
+      ],
+      "implicit": "+3% critical chance",
+      "implicits": [{"stat": "crit_chance", "value": 3}]
+    },
+    {
+      "id": "base.sword.meteor_jian",
+      "name": "Meteor Jian",
+      "slot": "weapon",
+      "weapon_type": "sword",
+      "damage": 19,
+      "ilvl": 5,
+      "weight": 6,
+      "value": 50,
+      "tags": [
+        "blade"
+      ],
+      "requires": {
+        "dex": 15
+      },
+      "implicit": "+6% attack speed",
+      "implicits": [{"stat": "attack_speed_pct", "value": 6}]
+    },
+    {
+      "id": "base.saber.meteor_saber",
+      "name": "Meteor Saber",
+      "slot": "weapon",
+      "weapon_type": "saber",
+      "damage": 24,
+      "ilvl": 5,
+      "weight": 6,
+      "value": 49,
+      "tags": [
+        "blade",
+        "heavy"
+      ],
+      "requires": {
+        "str": 16
+      },
+      "implicit": "+16 poise damage",
+      "implicits": [{"stat": "poise_damage", "value": 16}]
+    },
+    {
+      "id": "base.staff.wyrmwood_staff",
+      "name": "Wyrmwood Staff",
+      "slot": "weapon",
+      "weapon_type": "staff",
+      "damage": 13,
+      "ilvl": 5,
+      "weight": 6,
+      "value": 47,
+      "tags": [
+        "channel"
+      ],
+      "requires": {
+        "int": 16
+      },
+      "conflicts": ["heavy"],
+      "implicit": "+6% maximum Qi",
+      "implicits": [{"stat": "qi_max_pct", "value": 6}]
+    },
+    {
+      "id": "base.whip.leather_whip",
+      "name": "Leather Whip",
+      "slot": "weapon",
+      "weapon_type": "whip",
+      "damage": 6,
+      "ilvl": 1,
+      "weight": 15,
+      "value": 11,
+      "tags": [
+        "wind"
+      ],
+      "implicit": "+5% attack speed",
+      "implicits": [{"stat": "attack_speed_pct", "value": 5}]
+    },
+    {
+      "id": "base.helmet.bronze_helm",
+      "name": "Bronze Helm",
+      "slot": "helmet",
+      "armor": 4,
+      "ilvl": 1,
+      "weight": 14,
+      "value": 12,
+      "tags": [
+        "bronze"
+      ],
+      "implicit": "+4% physical resistance",
+      "implicits": [{"stat": "physical_resist", "value": 4}]
+    },
+    {
+      "id": "base.helmet.spirit_crown",
+      "name": "Spirit Crown",
+      "slot": "helmet",
+      "armor": 7,
+      "ilvl": 4,
+      "weight": 7,
+      "value": 38,
+      "tags": [
+        "spirit"
+      ],
+      "requires": {
+        "wis": 13
+      },
+      "implicit": "+5% maximum Qi",
+      "implicits": [{"stat": "qi_max_pct", "value": 5}]
+    },
+    {
+      "id": "base.gloves.leather_gloves",
+      "name": "Leather Gloves",
+      "slot": "gloves",
+      "armor": 3,
+      "ilvl": 1,
+      "weight": 14,
+      "value": 11,
+      "tags": [
+        "leather"
+      ],
+      "implicit": "+3% attack speed",
+      "implicits": [{"stat": "attack_speed_pct", "value": 3}]
+    },
+    {
+      "id": "base.gloves.iron_grips",
+      "name": "Iron Grips",
+      "slot": "gloves",
+      "armor": 6,
+      "ilvl": 3,
+      "weight": 9,
+      "value": 27,
+      "tags": [
+        "iron"
+      ],
+      "requires": {
+        "str": 12
+      },
+      "implicit": "+3% critical chance",
+      "implicits": [{"stat": "crit_chance", "value": 3}]
+    },
+    {
+      "id": "base.boots.cloth_boots",
+      "name": "Cloth Boots",
+      "slot": "boots",
+      "armor": 3,
+      "ilvl": 1,
+      "weight": 14,
+      "value": 11,
+      "tags": [
+        "cloth"
+      ],
+      "implicit": "+3% movement speed",
+      "implicits": [{"stat": "move_speed_pct", "value": 3}]
+    },
+    {
+      "id": "base.boots.windwalker_boots",
+      "name": "Windwalker Boots",
+      "slot": "boots",
+      "armor": 6,
+      "ilvl": 4,
+      "weight": 7,
+      "value": 36,
+      "tags": [
+        "wind"
+      ],
+      "requires": {
+        "agi": 13
+      },
+      "implicit": "+4% evasion",
+      "implicits": [{"stat": "evasion", "value": 4}]
+    },
+    {
+      "id": "base.belt.rope_belt",
+      "name": "Rope Belt",
+      "slot": "belt",
+      "armor": 2,
+      "ilvl": 1,
+      "weight": 13,
+      "value": 10,
+      "tags": [
+        "cloth"
+      ],
+      "implicit": "+10 maximum Qi",
+      "implicits": [{"stat": "qi_max_flat", "value": 10}]
+    },
+    {
+      "id": "base.belt.iron_belt",
+      "name": "Iron-Link Belt",
+      "slot": "belt",
+      "armor": 7,
+      "ilvl": 3,
+      "weight": 9,
+      "value": 26,
+      "tags": [
+        "iron"
+      ],
+      "requires": {
+        "str": 12
+      },
+      "implicit": "+0.5 health regeneration",
+      "implicits": [{"stat": "health_regen", "value": 0.5}]
+    },
+    {
+      "id": "base.bracelet.jade_bangle",
+      "name": "Jade Bangle",
+      "slot": "bracelet",
+      "ilvl": 2,
+      "weight": 11,
+      "value": 21,
+      "tags": [
+        "jade"
+      ],
+      "implicit": "+5% cultivation speed",
+      "implicits": [{"stat": "cult_speed_pct", "value": 5}]
+    },
+    {
+      "id": "base.bracelet.spirit_bangle",
+      "name": "Spirit Bangle",
+      "slot": "bracelet",
+      "ilvl": 4,
+      "weight": 7,
+      "value": 37,
+      "tags": [
+        "spirit"
+      ],
+      "requires": {
+        "wis": 13
+      },
+      "implicit": "+1 Qi regeneration",
+      "implicits": [{"stat": "qi_regen_flat", "value": 1.0}]
     }
   ],
   "prefixes": [
@@ -617,7 +996,9 @@
         "ring",
         "talisman",
         "necklace",
-        "artifact"
+        "artifact",
+        "helmet",
+        "bracelet"
       ],
       "weight": 8,
       "min": 0.5,
@@ -653,7 +1034,8 @@
       "ilvl": 2,
       "slots": [
         "weapon",
-        "ring"
+        "ring",
+        "gloves"
       ],
       "weight": 8,
       "min": 2,
@@ -689,7 +1071,10 @@
       "ilvl": 1,
       "slots": [
         "armor",
-        "talisman"
+        "talisman",
+        "helmet",
+        "belt",
+        "boots"
       ],
       "weight": 12,
       "min": 4,
@@ -725,7 +1110,8 @@
       "ilvl": 1,
       "slots": [
         "armor",
-        "talisman"
+        "talisman",
+        "boots"
       ],
       "weight": 10,
       "min": 3,
@@ -763,7 +1149,8 @@
         "ring",
         "talisman",
         "necklace",
-        "artifact"
+        "artifact",
+        "bracelet"
       ],
       "weight": 5,
       "min": 4,
@@ -800,7 +1187,9 @@
       "slots": [
         "armor",
         "ring",
-        "necklace"
+        "necklace",
+        "helmet",
+        "belt"
       ],
       "weight": 6,
       "min": 5,
@@ -875,7 +1264,9 @@
         "ring",
         "talisman",
         "necklace",
-        "artifact"
+        "artifact",
+        "gloves",
+        "bracelet"
       ],
       "weight": 8,
       "min": 3,
@@ -982,7 +1373,11 @@
       "ilvl": 1,
       "slots": [
         "armor",
-        "talisman"
+        "talisman",
+        "helmet",
+        "gloves",
+        "boots",
+        "belt"
       ],
       "weight": 10,
       "min": 2,
@@ -1092,7 +1487,8 @@
         "ring",
         "necklace",
         "talisman",
-        "artifact"
+        "artifact",
+        "bracelet"
       ],
       "weight": 7,
       "min": 5,
@@ -1129,7 +1525,8 @@
       "slots": [
         "talisman",
         "artifact",
-        "necklace"
+        "necklace",
+        "bracelet"
       ],
       "weight": 7,
       "min": 2,
@@ -1238,7 +1635,8 @@
       "slots": [
         "ring",
         "talisman",
-        "artifact"
+        "artifact",
+        "gloves"
       ],
       "weight": 8,
       "min": 3,
@@ -1274,7 +1672,8 @@
       "ilvl": 1,
       "slots": [
         "necklace",
-        "artifact"
+        "artifact",
+        "belt"
       ],
       "weight": 8,
       "min": 8,
@@ -1310,7 +1709,8 @@
       "ilvl": 2,
       "slots": [
         "armor",
-        "talisman"
+        "talisman",
+        "boots"
       ],
       "weight": 8,
       "min": 3,
@@ -1349,7 +1749,9 @@
       "slots": [
         "weapon",
         "armor",
-        "ring"
+        "ring",
+        "helmet",
+        "belt"
       ],
       "weight": 12,
       "slot_weights": {
@@ -1391,7 +1793,8 @@
       "slots": [
         "weapon",
         "armor",
-        "ring"
+        "ring",
+        "gloves"
       ],
       "weight": 12,
       "min": 1,
@@ -1428,7 +1831,9 @@
       "slots": [
         "weapon",
         "armor",
-        "talisman"
+        "talisman",
+        "gloves",
+        "boots"
       ],
       "weight": 10,
       "min": 1,
@@ -1466,7 +1871,8 @@
         "ring",
         "talisman",
         "necklace",
-        "artifact"
+        "artifact",
+        "bracelet"
       ],
       "weight": 8,
       "min": 1,
@@ -1505,7 +1911,8 @@
         "talisman",
         "armor",
         "necklace",
-        "artifact"
+        "artifact",
+        "helmet"
       ],
       "weight": 9,
       "min": 1,
@@ -1542,7 +1949,8 @@
       "slots": [
         "ring",
         "talisman",
-        "necklace"
+        "necklace",
+        "bracelet"
       ],
       "weight": 4,
       "min": 1,
@@ -1580,7 +1988,9 @@
         "ring",
         "armor",
         "talisman",
-        "necklace"
+        "necklace",
+        "helmet",
+        "belt"
       ],
       "weight": 10,
       "min": 8,
@@ -1654,7 +2064,8 @@
       "slots": [
         "armor",
         "ring",
-        "talisman"
+        "talisman",
+        "boots"
       ],
       "weight": 10,
       "min": 3,
@@ -1691,7 +2102,8 @@
       "slots": [
         "armor",
         "ring",
-        "talisman"
+        "talisman",
+        "belt"
       ],
       "weight": 12,
       "min": 0.3,
@@ -1802,7 +2214,8 @@
       "ilvl": 2,
       "slots": [
         "weapon",
-        "armor"
+        "armor",
+        "helmet"
       ],
       "weight": 8,
       "min": 1,
@@ -1839,7 +2252,8 @@
       "slots": [
         "talisman",
         "necklace",
-        "artifact"
+        "artifact",
+        "gloves"
       ],
       "weight": 10,
       "min": 1,
@@ -1947,7 +2361,11 @@
       "ilvl": 1,
       "slots": [
         "armor",
-        "talisman"
+        "talisman",
+        "helmet",
+        "gloves",
+        "boots",
+        "belt"
       ],
       "weight": 10,
       "min": 2,
@@ -1985,7 +2403,8 @@
       "ilvl": 4,
       "slots": [
         "ring",
-        "necklace"
+        "necklace",
+        "bracelet"
       ],
       "weight": 4,
       "min": 0.02,
@@ -2058,7 +2477,8 @@
       "ilvl": 3,
       "slots": [
         "weapon",
-        "armor"
+        "armor",
+        "belt"
       ],
       "weight": 4,
       "min": 5,
@@ -2094,7 +2514,8 @@
       "ilvl": 1,
       "slots": [
         "armor",
-        "ring"
+        "ring",
+        "boots"
       ],
       "weight": 9,
       "min": 3,
@@ -2239,7 +2660,8 @@
       "ilvl": 2,
       "slots": [
         "armor",
-        "necklace"
+        "necklace",
+        "belt"
       ],
       "weight": 8,
       "min": 0.5,
@@ -2275,7 +2697,8 @@
       "ilvl": 2,
       "slots": [
         "talisman",
-        "artifact"
+        "artifact",
+        "bracelet"
       ],
       "weight": 6,
       "min": 5,
@@ -2312,7 +2735,8 @@
       "slots": [
         "talisman",
         "artifact",
-        "necklace"
+        "necklace",
+        "bracelet"
       ],
       "weight": 7,
       "min": 4,
@@ -2407,7 +2831,11 @@
       "stat_label": "physical resistance",
       "unit": "%",
       "slots": [
-        "armor"
+        "armor",
+        "helmet",
+        "gloves",
+        "boots",
+        "belt"
       ],
       "tiers": [
         {
@@ -2435,7 +2863,8 @@
       "unit": "",
       "slots": [
         "ring",
-        "talisman"
+        "talisman",
+        "bracelet"
       ],
       "tiers": [
         {
@@ -2463,7 +2892,8 @@
       "unit": " years",
       "slots": [
         "talisman",
-        "ring"
+        "ring",
+        "bracelet"
       ],
       "tiers": [
         {
@@ -2491,7 +2921,8 @@
       "unit": "%",
       "slots": [
         "ring",
-        "talisman"
+        "talisman",
+        "bracelet"
       ],
       "tiers": [
         {
@@ -2546,7 +2977,8 @@
       "unit": "%",
       "slots": [
         "weapon",
-        "talisman"
+        "talisman",
+        "boots"
       ],
       "tiers": [
         {

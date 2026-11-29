@@ -7,7 +7,7 @@ extends RefCounted
 ## and are read by base id, so an instance carries no rules of its own and a
 ## save never has to store them. An item without a known base is unrestricted.
 
-const SLOT_LABELS := {"weapon": "Weapon", "armor": "Armour", "ring": "Ring", "ring2": "Ring (second)", "necklace": "Necklace", "talisman": "Talisman", "artifact": "Artifact"}
+const SLOT_LABELS := {"weapon": "Weapon", "armor": "Armour", "helmet": "Helmet", "gloves": "Gloves", "boots": "Boots", "belt": "Belt", "ring": "Ring", "ring2": "Ring (second)", "necklace": "Necklace", "bracelet": "Bracelet", "talisman": "Talisman", "artifact": "Artifact"}
 
 ## The keys a body's worn set is stored under. Item slots and worn
 ## keys are the same list but for one finger: a ring item resolves

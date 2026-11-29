@@ -27,7 +27,7 @@ func _init(database: Node, rng_node: Node) -> void:
 
 ## Non-equipment items never roll affixes: a pill is a payload, not a build.
 static func is_equipment_slot(slot: String) -> bool:
-	return slot == "weapon" or slot == "armor" or slot == "ring" or slot == "necklace" or slot == "talisman" or slot == "artifact"
+	return Items.EQUIP_SLOTS.has(slot)
 
 
 ## The item's category: a weapon is its kind (sword, saber, spear), and

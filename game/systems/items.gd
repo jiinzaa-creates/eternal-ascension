@@ -16,13 +16,13 @@ extends RefCounted
 ## Stacking is by `(slot, base, name)` and only for materials and consumables.
 ## Equipment never stacks: two swords are two swords even with the same name.
 
-const SLOTS: Array[String] = ["weapon", "armor", "ring", "necklace", "talisman", "artifact", "material", "consumable"]
-const EQUIP_SLOTS: Array[String] = ["weapon", "armor", "ring", "necklace", "talisman", "artifact"]
+const SLOTS: Array[String] = ["weapon", "armor", "helmet", "gloves", "boots", "belt", "ring", "necklace", "bracelet", "talisman", "artifact", "material", "consumable"]
+const EQUIP_SLOTS: Array[String] = ["weapon", "armor", "helmet", "gloves", "boots", "belt", "ring", "necklace", "bracelet", "talisman", "artifact"]
 ## Worn keys: where pieces live on the body. One more than the
 ## item slots - a ring item may sit on either of two fingers.
-const WORN_KEYS: Array[String] = ["weapon", "armor", "ring", "ring2", "necklace", "talisman", "artifact"]
-const DURABLE_SLOTS: Array[String] = ["weapon", "armor"]
-const MAX_DURABILITY := {"weapon": 300.0, "armor": 400.0}
+const WORN_KEYS: Array[String] = ["weapon", "armor", "helmet", "gloves", "boots", "belt", "ring", "ring2", "necklace", "bracelet", "talisman", "artifact"]
+const DURABLE_SLOTS: Array[String] = ["weapon", "armor", "helmet", "gloves", "boots", "belt"]
+const MAX_DURABILITY := {"weapon": 300.0, "armor": 400.0, "helmet": 250.0, "gloves": 200.0, "boots": 220.0, "belt": 200.0}
 const STACK_LIMITS := {"material": 20, "consumable": 10}
 ## Points lost per swing with a weapon and per blow that damages an armoured body.
 const WEAR_PER_STRIKE := 1.0

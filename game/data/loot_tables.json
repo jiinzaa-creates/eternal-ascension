@@ -23,7 +23,12 @@
 				"talisman": 12,
 				"necklace": 8,
 				"artifact": 6,
-				"consumable": 41
+				"consumable": 41,
+				"helmet": 8,
+				"gloves": 8,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 5
 			},
 			"stones": [
 				0,
@@ -53,7 +58,12 @@
 				"talisman": 20,
 				"necklace": 8,
 				"artifact": 6,
-				"consumable": 10
+				"consumable": 10,
+				"helmet": 8,
+				"gloves": 8,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 5
 			},
 			"stones": [
 				18,
@@ -82,7 +92,12 @@
 				"ring": 22,
 				"talisman": 22,
 				"necklace": 8,
-				"artifact": 6
+				"artifact": 6,
+				"helmet": 8,
+				"gloves": 8,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 5
 			},
 			"stones": [
 				0,
@@ -112,7 +127,12 @@
 				"talisman": 12,
 				"necklace": 8,
 				"artifact": 6,
-				"consumable": 40
+				"consumable": 40,
+				"helmet": 8,
+				"gloves": 8,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 5
 			},
 			"stones": [
 				0,
@@ -142,7 +162,12 @@
 				"talisman": 25,
 				"necklace": 8,
 				"artifact": 6,
-				"consumable": 6
+				"consumable": 6,
+				"helmet": 8,
+				"gloves": 8,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 5
 			},
 			"stones": [
 				0,
@@ -172,7 +197,12 @@
 				"talisman": 15,
 				"necklace": 8,
 				"artifact": 6,
-				"consumable": 22
+				"consumable": 22,
+				"helmet": 8,
+				"gloves": 8,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 5
 			},
 			"stones": [
 				0,
@@ -201,7 +231,12 @@
 				"ring": 25,
 				"talisman": 25,
 				"necklace": 8,
-				"artifact": 6
+				"artifact": 6,
+				"helmet": 8,
+				"gloves": 8,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 5
 			},
 			"stones": [
 				0,
@@ -231,7 +266,12 @@
 				"talisman": 14,
 				"necklace": 8,
 				"artifact": 6,
-				"consumable": 32
+				"consumable": 32,
+				"helmet": 8,
+				"gloves": 8,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 5
 			},
 			"stones": [
 				10,
@@ -261,7 +301,12 @@
 				"talisman": 12,
 				"necklace": 8,
 				"artifact": 6,
-				"consumable": 8
+				"consumable": 8,
+				"helmet": 8,
+				"gloves": 8,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 5
 			},
 			"stones": [
 				0,

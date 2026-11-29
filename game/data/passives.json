@@ -951,6 +951,74 @@
           "value": 4
         }
       ]
+    },
+    {
+      "id": "passive.quiet_edge",
+      "name": "Quiet Edge",
+      "category": "Combat",
+      "source": "Training",
+      "desc": "The dagger's lesson is timing: arrive first, leave unmarked.",
+      "mods": [
+        {
+          "stat": "crit_chance",
+          "value": 3
+        },
+        {
+          "stat": "attack_speed_pct",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "passive.gathering_wind",
+      "name": "Gathering Wind",
+      "category": "Combat",
+      "source": "Training",
+      "desc": "Every opened fan moves the air; a master moves with it.",
+      "mods": [
+        {
+          "stat": "move_speed_pct",
+          "value": 3
+        },
+        {
+          "stat": "cooldown_reduction",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "passive.falling_mountain",
+      "name": "Falling Mountain",
+      "category": "Combat",
+      "source": "Training",
+      "desc": "Weight is a technique. Enough of it is the only technique.",
+      "mods": [
+        {
+          "stat": "physical_damage_pct",
+          "value": 5
+        },
+        {
+          "stat": "poise_damage",
+          "value": 6
+        }
+      ]
+    },
+    {
+      "id": "passive.long_haft",
+      "name": "Long Haft",
+      "category": "Combat",
+      "source": "Training",
+      "desc": "Hold the far end of the haft and the fight stays far away.",
+      "mods": [
+        {
+          "stat": "penetration",
+          "value": 4
+        },
+        {
+          "stat": "attack_speed_pct",
+          "value": 2
+        }
+      ]
     }
   ]
 }
