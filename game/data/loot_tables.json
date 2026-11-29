@@ -243,6 +243,41 @@
 			]
 		},
 		{
+			"id": "kill.first",
+			"name": "First blood",
+			"rolls": [
+				1,
+				1
+			],
+			"empty_chance": 0.0,
+			"ilvl_bonus": 1,
+			"min_rarity": 1,
+			"rarity_weights": [
+				0,
+				55,
+				35,
+				10
+			],
+			"slot_weights": {
+				"weapon": 24,
+				"armor": 22,
+				"ring": 16,
+				"talisman": 16,
+				"necklace": 8,
+				"artifact": 8,
+				"consumable": 14,
+				"helmet": 8,
+				"gloves": 8,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 6
+			},
+			"stones": [
+				10,
+				25
+			]
+		},
+		{
 			"id": "kill.wild.forest",
 			"name": "Forest wilds",
 			"rolls": [

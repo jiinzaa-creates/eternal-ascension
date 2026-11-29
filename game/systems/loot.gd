@@ -20,7 +20,7 @@ const MAX_ROLLS := 4
 ## the wild table silently, so validation requires every one of them.
 const REQUIRED_SOURCES: Array[String] = [
 	"kill.wild", "kill.magic", "kill.elite", "kill.rare", "kill.champion", "kill.boss", "kill.world_boss",
-	"kill.wild.forest", "kill.wild.demonic",
+	"kill.wild.forest", "kill.wild.demonic", "kill.first",
 	"chest.common", "chest.sealed", "chest.ruin",
 	"inheritance.altar",
 ]

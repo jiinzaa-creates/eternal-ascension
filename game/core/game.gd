@@ -179,6 +179,7 @@ func new_run(seed_value: int = 0) -> void:
 	world_seed = seed_value if seed_value != 0 else _fresh_seed()
 	Rng.set_world_seed(world_seed)
 	kills = 0
+	species_kills = {}
 	karma = 0
 	spirit_stones = 0
 	discovered.clear()
@@ -265,10 +266,24 @@ func register_kill() -> void:
 	kills += 1
 
 
+## Kills per species key (beast.*, boss.*, foe.*), the record the
+## first-kill guarantee reads (Itemization Phase F). There was no
+## bestiary to read — this is the record, kept beside the kill count.
+var species_kills: Dictionary = {}
+
+
+## Counts a kill against its species; returns true only for the first.
+func record_species_kill(key: String) -> bool:
+	var count := int(species_kills.get(key, 0))
+	species_kills[key] = count + 1
+	return count == 0
+
+
 func to_dict() -> Dictionary:
 	return {
 		"world_seed": world_seed,
 		"kills": kills,
+		"species_kills": species_kills.duplicate(true),
 		"karma": karma,
 		"spirit_stones": spirit_stones,
 		"discovered": discovered.duplicate(),
@@ -331,6 +346,13 @@ func from_dict(data: Dictionary) -> void:
 	world_seed = int(data.get("world_seed", world_seed))
 	Rng.set_world_seed(world_seed)
 	kills = int(data.get("kills", 0))
+	species_kills = {}
+	var species_value: Variant = data.get("species_kills", {})
+	if typeof(species_value) == TYPE_DICTIONARY:
+		for key in (species_value as Dictionary).keys():
+			var count := int((species_value as Dictionary)[key])
+			if count > 0:
+				species_kills[String(key)] = count
 	karma = int(data.get("karma", 0))
 	spirit_stones = int(data.get("spirit_stones", 0))
 	discovered = data.get("discovered", {}).duplicate()

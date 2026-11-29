@@ -30,6 +30,8 @@ var palette: Dictionary = DEFAULT_PALETTE.duplicate()
 var instance_id: String = ""
 var altar_enabled := true
 var loot_table := "chest.sealed"
+## The material the realm's completion pays beside its table (Phase F).
+var completion_material := ""
 var hazard_dps := HAZARD_DPS
 var cols: int = COLS
 var rows: int = ROWS
@@ -91,6 +93,7 @@ func generate(seed_value: int, wanted_template: String = "", wanted_family: Stri
 		realm_name = String(family.get("name", realm_name))
 		altar_enabled = bool(family.get("inheritance", false))
 		loot_table = String(family.get("loot_table", loot_table))
+		completion_material = String(family.get("completion_material", ""))
 		hazard_dps = float(family.get("hazard_dps", hazard_dps))
 		palette = (family.get("palette", palette) as Dictionary).duplicate(true)
 		enemy_ilvl = clampi(int(family.get("enemy_ilvl", enemy_ilvl)), 1, 12)

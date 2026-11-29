@@ -18,6 +18,7 @@ signal enlightenment_gained(id: String)
 signal enemy_died(at: Vector2, ilvl: int)
 ## A magic-tier body fell. It reports here *instead of* `enemy_died`, so the
 ## wild table never rolls on top of the magic one.
+signal first_kill(at: Vector2, ilvl: int, species_key: String, display_name: String)
 signal magic_died(at: Vector2, ilvl: int)
 ## An elite fell. It reports here *instead of* `enemy_died`, so the wild table
 ## never rolls on top of the elite one; the death sound listens to both.

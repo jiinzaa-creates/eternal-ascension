@@ -203,6 +203,9 @@ static func validate_families(data: Dictionary) -> Array:
 			pass
 		else:
 			problems.append("hidden realm family %s names unknown loot table" % id)
+		var completion_material := String(entry.get("completion_material", ""))
+		if completion_material != "" and not ["herb", "ore", "marrow"].has(completion_material):
+			problems.append("hidden realm family %s names unknown completion material %s" % [id, completion_material])
 		if bool(entry.get("inheritance", false)):
 			inheritances += 1
 		var dps := float(entry.get("hazard_dps", -1.0))

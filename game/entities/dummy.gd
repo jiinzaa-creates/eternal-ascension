@@ -178,6 +178,19 @@ func _affix_armor() -> float:
 
 ## Applies a biome enemy definition. Called after `_ready`, because `_ready`
 ## derives the base stats from `ilvl` first.
+## The species this body's death is recorded against (Itemization
+## Phase F): a boss by its id, a beast by its species, a wild foe by
+## its biome entry. An effigy is a memory of a boss, not the boss —
+## it records nothing. A body with no entry records nothing either.
+func species_key() -> String:
+	if is_boss:
+		return "" if boss_id.begins_with("boss.effigy.") else boss_id
+	if is_beast:
+		return species_id
+	var foe := String(_entry.get("id", ""))
+	return "foe." + foe if foe != "" else ""
+
+
 func apply_biome_enemy(entry: Dictionary, realm: int) -> void:
 	_entry = entry
 	if entry.is_empty():
@@ -855,6 +868,11 @@ func _die() -> void:
 	elif is_beast and species_id != "":
 		Bus.beast_slain.emit(global_position, species_id, ilvl, beast_rank, bloodline)
 	Game.register_kill()
+	# The first fall of a species pays its own guarantee (Phase F):
+	# recorded here, where the body knows what it was; the scene pays.
+	var key := species_key()
+	if key != "" and Game.record_species_kill(key):
+		Bus.first_kill.emit(global_position, ilvl, key, display_name)
 	# Exactly one generic channel pays for the fall, chosen by tier: the
 	# scene pays that tier's table and never the wild one as well, so
 	# rank can never roll twice. A beast's channel is chosen by the

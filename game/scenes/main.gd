@@ -313,6 +313,7 @@ func _ready() -> void:
 	_apply_options()
 	Bus.enemy_died.connect(_on_enemy_died)
 	Bus.elite_died.connect(_on_elite_died)
+	Bus.first_kill.connect(_on_first_kill)
 	Bus.magic_died.connect(_on_magic_died)
 	Bus.rare_died.connect(_on_rare_died)
 	Bus.champion_died.connect(_on_champion_died)
@@ -9011,6 +9012,23 @@ func _on_boss_defeated(id: String, at: Vector2) -> void:
 	# warden's own, and no lesser source ever rolls it.
 	if bool(entry.get("world_boss", false)):
 		_drop_loot("kill.world_boss", at, maxi(1, player.cultivation.realm + int(entry.get("ilvl_bonus", 0))), Game.kills + 9000)
+	# Felling the warden completes its realm (Itemization Phase F):
+	# the family's own table pays again at a richer tier where the
+	# warden fell, with the family's completion material beside it.
+	# Once per instance by construction — a warden dies once.
+	if realm_instance != null and is_instance_valid(realm_instance) \
+			and String(realm_instance.warden_id) == id:
+		_drop_loot(realm_instance.loot_table, at, maxi(2, realm_instance.enemy_ilvl) + 2, Game.kills + 12000)
+		var gift := _make_material(String(realm_instance.completion_material))
+		if not gift.is_empty():
+			gift["source"] = realm_instance.loot_table
+			ground_items.append({
+				"x": at.x,
+				"y": at.y + 10.0,
+				"item": gift,
+			})
+			Bus.item_dropped.emit(gift, at)
+		Bus.toast.emit("The %s is conquered." % realm_instance.realm_name)
 	# Boss ids are already stable `boss.*` keys, matching the relic's source.
 	_grant_unique(id)
 	# A divine material is a fixed identity, not farm stock: the
@@ -9229,6 +9247,14 @@ func _make_material(kind: String) -> Dictionary:
 		"marrow":
 			return _make_marrow()
 	return {}
+
+
+## The first fall of a species pays its guarantee on top of whatever
+## tier table the body itself pays (Itemization Phase F): a dedicated
+## table, a refined-or-better piece, once per species per save.
+func _on_first_kill(at: Vector2, ilvl: int, _key: String, display_name: String) -> void:
+	_drop_loot("kill.first", at, ilvl + player.cultivation.realm, Game.kills + 11000)
+	Bus.toast.emit("First blood: %s. Its spoils are richer for it." % display_name)
 
 
 func _on_enemy_died(at: Vector2, ilvl: int) -> void:
