@@ -24,6 +24,10 @@ const INSIGHT_DOMAIN := "npc_insight"
 const BREAKTHROUGH_DOMAIN := "npc_breakthrough"
 const REGRESSION_DOMAIN := "npc_regression"
 const CACHE_LIMIT := 512
+## Comprehension accrues at half the pace of insight: a
+## season or two of cultivation to Glimpse a road, a
+## lifetime to Embody it (the player's thresholds, M28).
+const DAO_ACCRUAL := 0.5
 
 static var _cache: Dictionary = {}
 
@@ -108,6 +112,7 @@ static func initial(entry: Dictionary, npc_id: String = "", world_seed: int = 0)
 		"learned": [],
 		"physique_stage": 0,
 		"method_id": method_id,
+		"dao_points": 0.0,
 	}
 
 
@@ -171,7 +176,19 @@ static func _step(state: Dictionary, block: Dictionary, cap: int, npc_id: String
 	var goals: Array = entry.get("goals", [])
 	var fears: Array = entry.get("fears", [])
 	var posture := NpcDecisions.posture_for(goals, fears, entry, state, npc_id, day, world_seed)
-	state["insight"] = float(state.get("insight", 0.0)) + _daily_insight(block, realm, day, npc_id, world_seed, table) * NpcDecisions.insight_mult(posture)
+	var gained := _daily_insight(block, realm, day, npc_id, world_seed, table) * NpcDecisions.insight_mult(posture)
+	state["insight"] = float(state.get("insight", 0.0)) + gained
+	# Comprehension follows cultivation: the method's road
+	# deepens at half the pace insight gathers, on the player's
+	# own thresholds. Crossing a stage is the day's news unless
+	# bigger news (an advance, a breakthrough) overwrites it
+	# below.
+	if dao_id(state) != "":
+		var stage_before := dao_stage(state)
+		state["dao_points"] = float(state.get("dao_points", 0.0)) + gained * DAO_ACCRUAL
+		if dao_stage(state) > stage_before:
+			state["last_event"] = "dao"
+			state["last_event_day"] = day
 	if float(state["insight"]) < cost:
 		return
 	if sublevel < Realms.SUBLEVELS:
@@ -280,6 +297,21 @@ static func _roll(domain: String, world_seed: int, npc_id: String, counter: int)
 static func insight_percent(state: Dictionary) -> int:
 	var cost := maxf(1.0, float(rules().get("sublevel_cost", 36.0)))
 	return clampi(roundi(float(state.get("insight", 0.0)) / cost * 100.0), 0, 100)
+
+
+## The road this record walks: its method's own, from the
+## same table the player's focus defaults read. A record
+## dealt no method walks no road.
+static func dao_id(state: Dictionary) -> String:
+	return String(Daos.METHOD_ROADS.get(String(state.get("method_id", "")), ""))
+
+
+## How far along that road the record stands, on the
+## player's stage thresholds.
+static func dao_stage(state: Dictionary) -> int:
+	if dao_id(state) == "":
+		return 0
+	return Daos.stage_for(float(state.get("dao_points", 0.0)))
 
 
 static func at_peak(archetype_id: String, state: Dictionary) -> bool:

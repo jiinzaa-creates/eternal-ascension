@@ -44,6 +44,8 @@ var method_id := ""
 var last_promotion_rank := ""
 var last_promotion_day := -1
 var physique_stage := 0
+var dao_id := ""
+var dao_points := 0.0
 var gear: Dictionary = {}
 var goals: Array = []
 var base_disposition := 0
@@ -216,6 +218,8 @@ func refresh_progress() -> Dictionary:
 		last_promotion_day = Clock.day
 	physique_stage = clampi(int(state.get("physique_stage", 0)), 0,
 		maxi(0, Physiques.stage_count(physique_id) - 1))
+	dao_id = NpcProgress.dao_id(state)
+	dao_points = float(state.get("dao_points", 0.0))
 	var earned := clampi(int(state.get("realm", realm)), 1, maxi(1, Realms.count()))
 	if earned != realm:
 		realm = earned
@@ -242,6 +246,9 @@ func progress_line() -> String:
 		return "Cultivation: %s · the peak of their path." % stage
 	var line := "Cultivation: %s · %d%% to the next step" % [
 		stage, NpcProgress.insight_percent(progress)]
+	var road_stage := NpcProgress.dao_stage(progress)
+	if road_stage > 0:
+		line += " · %s — %s" % [Daos.name_of(NpcProgress.dao_id(progress)), Daos.stage_name(road_stage)]
 	if int(progress.get("injured_until", 0)) >= Clock.day:
 		line += " · recovering from a failed breakthrough"
 	return line
@@ -460,7 +467,12 @@ func leave_party() -> void:
 ## stat pipeline. Rebuilt on joining, never saved.
 func build_party_stats() -> void:
 	party_stats = StatBlock.new(attrs)
-	party_stats.rebuild(gear, [], maxi(1, realm), Realms.attr_mult(maxi(1, realm)))
+	# A walked road seasons the body, as it does the player's:
+	# the dao's stage mods join the one pipeline, through the
+	# same flat-mods channel the player's rebuild uses.
+	var dao_mods: Array = Daos.mods({dao_id: dao_points}, maxi(1, realm)) if dao_id != "" else []
+	party_stats.rebuild(gear, [], maxi(1, realm), Realms.attr_mult(maxi(1, realm)),
+		"", [], [], [], 0.0, dao_mods)
 	var armor := party_stats.armor()
 	hp_max = maxf(20.0, 40.0 + float(maxi(1, realm)) * 30.0 + float(party_stats.get_attr("str")) * 2.0 + armor * 0.5)
 

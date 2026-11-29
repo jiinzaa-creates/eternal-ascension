@@ -46,6 +46,8 @@ static func sheet(archetype: Dictionary, npc_id: String, realm: int = 0, progres
 		"physique_id": physique_id,
 		"techniques": techniques,
 		"method_id": String(progress.get("method_id", "")),
+		"dao_id": NpcProgress.dao_id(progress),
+		"dao_stage": NpcProgress.dao_stage(progress),
 		"gear": roll_gear(archetype, npc_id, level, attrs),
 		"goals": goals,
 		"disposition": clampi(int(archetype.get("disposition", 0)), -100, 100),

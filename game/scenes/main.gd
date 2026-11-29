@@ -3696,7 +3696,9 @@ func _check_stories() -> void:
 					continue
 				var beat := Stories.event_beat(String(state.get("last_event", "")),
 					{"id": npc.npc_id, "name": npc.display_name}, _story_day,
-					{"realm_name": Realms.name_of(npc.realm), "place": npc.current_location})
+					{"realm_name": Realms.name_of(npc.realm), "place": npc.current_location,
+						"dao_name": Daos.name_of(NpcProgress.dao_id(state)),
+						"dao_stage_name": Daos.stage_name(NpcProgress.dao_stage(state))})
 				if beat.is_empty():
 					continue
 				entries.append(beat)

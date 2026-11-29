@@ -19,6 +19,7 @@ const DELIVER := "deliver"
 const HUNT := "hunt"
 const BREAKTHROUGH := "breakthrough"
 const DEVIATION := "deviation"
+const DAO := "dao"
 const MAX_CHRONICLE := 80
 const MAX_OFFERS := 8
 
@@ -193,6 +194,10 @@ static func event_beat(kind: String, actor: Dictionary, day: int, extra: Diction
 		headline = "%s fails a breakthrough and is carried in from the shrine." % person
 		detail = "The insight gathered for the attempt is gone, and the body will not trust itself again for a while."
 		request = {"kind": DELIVER}
+	elif kind == DAO:
+		headline = "%s's %s deepens — %s." % [person,
+			String(extra.get("dao_name", "Dao")), String(extra.get("dao_stage_name", "Glimpsed"))]
+		detail = "Comprehension, walked far enough in one direction, becomes a road."
 	else:
 		return {}
 	return {
