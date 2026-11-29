@@ -105,6 +105,144 @@
 			]
 		},
 		{
+			"id": "kill.magic",
+			"name": "Magic cultivator",
+			"rolls": [
+				1,
+				2
+			],
+			"empty_chance": 0.0,
+			"ilvl_bonus": 1,
+			"min_rarity": 0,
+			"rarity_weights": [
+				30,
+				40,
+				22,
+				8
+			],
+			"slot_weights": {
+				"weapon": 26,
+				"armor": 24,
+				"ring": 20,
+				"talisman": 20,
+				"necklace": 8,
+				"artifact": 6,
+				"consumable": 10,
+				"helmet": 8,
+				"gloves": 8,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 5
+			},
+			"stones": [
+				8,
+				20
+			]
+		},
+		{
+			"id": "kill.rare",
+			"name": "Rare cultivator",
+			"rolls": [
+				2,
+				3
+			],
+			"empty_chance": 0.0,
+			"ilvl_bonus": 3,
+			"min_rarity": 1,
+			"rarity_weights": [
+				8,
+				38,
+				38,
+				16
+			],
+			"slot_weights": {
+				"weapon": 26,
+				"armor": 24,
+				"ring": 20,
+				"talisman": 20,
+				"necklace": 8,
+				"artifact": 6,
+				"consumable": 10,
+				"helmet": 8,
+				"gloves": 8,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 5
+			},
+			"stones": [
+				30,
+				70
+			]
+		},
+		{
+			"id": "kill.champion",
+			"name": "Champion",
+			"rolls": [
+				2,
+				3
+			],
+			"empty_chance": 0.0,
+			"ilvl_bonus": 4,
+			"min_rarity": 2,
+			"rarity_weights": [
+				0,
+				15,
+				45,
+				40
+			],
+			"slot_weights": {
+				"weapon": 30,
+				"armor": 26,
+				"ring": 22,
+				"talisman": 22,
+				"necklace": 8,
+				"artifact": 6,
+				"helmet": 8,
+				"gloves": 8,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 5
+			},
+			"stones": [
+				60,
+				120
+			]
+		},
+		{
+			"id": "kill.world_boss",
+			"name": "World boss",
+			"rolls": [
+				1,
+				2
+			],
+			"empty_chance": 0.0,
+			"ilvl_bonus": 6,
+			"min_rarity": 2,
+			"rarity_weights": [
+				0,
+				0,
+				40,
+				60
+			],
+			"slot_weights": {
+				"weapon": 30,
+				"armor": 26,
+				"ring": 22,
+				"talisman": 22,
+				"necklace": 8,
+				"artifact": 6,
+				"helmet": 8,
+				"gloves": 8,
+				"boots": 8,
+				"belt": 6,
+				"bracelet": 5
+			},
+			"stones": [
+				0,
+				0
+			]
+		},
+		{
 			"id": "chest.common",
 			"name": "Container",
 			"rolls": [

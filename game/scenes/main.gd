@@ -14,6 +14,11 @@ const BEAST_SHARE := 0.45
 ## Share of wild humanoids that turn up as elites. Drawn from its own stream, so
 ## tuning the share cannot reshuffle the spawns themselves.
 const ELITE_SHARE := 0.12
+## The rest of the ladder (Itemization Phase D): magic is common, rare is
+## scarce, a champion is a rumour.
+const MAGIC_SHARE := 0.20
+const RARE_SHARE := 0.05
+const CHAMPION_SHARE := 0.015
 ## Sentinel for "no chunk resolved yet".
 const NO_CHUNK := Vector2i(-2147483648, -2147483648)
 
@@ -308,6 +313,9 @@ func _ready() -> void:
 	_apply_options()
 	Bus.enemy_died.connect(_on_enemy_died)
 	Bus.elite_died.connect(_on_elite_died)
+	Bus.magic_died.connect(_on_magic_died)
+	Bus.rare_died.connect(_on_rare_died)
+	Bus.champion_died.connect(_on_champion_died)
 	Bus.beast_slain.connect(_on_beast_slain)
 	Bus.beast_companion_died.connect(_on_companion_died)
 	Bus.boss_phase_changed.connect(_on_boss_phase_changed)
@@ -1391,10 +1399,21 @@ func _spawn_wild_dummy() -> void:
 	else:
 		var enemy := Biome.pick_enemy(biome, r)
 		dummy.apply_biome_enemy(enemy, player.cultivation.realm)
-		# Rank is decided after the species roll so a beast never becomes an
-		# elite: beasts report on their own death channel and keep their core.
-		if elite_share.randf() < ELITE_SHARE + _world_event_float("elite_bonus"):
+		# Rank is decided after the species roll so a beast never takes a
+		# humanoid tier: beasts report on their own death channel and keep
+		# their core. One draw walks the ladder from the top (Itemization
+		# Phase D): champion, rare, elite (the standing share, world
+		# events still feed it), then magic.
+		var tier_roll := elite_share.randf()
+		var elite_line := CHAMPION_SHARE + RARE_SHARE + ELITE_SHARE + _world_event_float("elite_bonus")
+		if tier_roll < CHAMPION_SHARE:
+			dummy.make_champion()
+		elif tier_roll < CHAMPION_SHARE + RARE_SHARE:
+			dummy.make_rare(elite_share)
+		elif tier_roll < elite_line:
 			dummy.make_elite()
+		elif tier_roll < elite_line + MAGIC_SHARE:
+			dummy.make_magic()
 
 
 func current_biome_name() -> String:
@@ -8947,7 +8966,7 @@ func _on_effigy_defeated(id: String) -> void:
 	_check_achievements()
 
 
-func _on_boss_defeated(id: String, _at: Vector2) -> void:
+func _on_boss_defeated(id: String, at: Vector2) -> void:
 	if Trials.is_effigy(id):
 		_on_effigy_defeated(id)
 		return
@@ -8986,6 +9005,12 @@ func _on_boss_defeated(id: String, _at: Vector2) -> void:
 		Bus.toast.emit("%s falls. The altar is open." % name)
 	else:
 		Bus.toast.emit("%s falls. You take the %s." % [name, String((items[0] as Dictionary).get("name", "spoils"))])
+	# A world boss — every realm warden is one — also spills its
+	# exclusive pool on the ground where it fell (Itemization Phase D).
+	# The boss table above stays the guaranteed pack; this pool is the
+	# warden's own, and no lesser source ever rolls it.
+	if bool(entry.get("world_boss", false)):
+		_drop_loot("kill.world_boss", at, maxi(1, player.cultivation.realm + int(entry.get("ilvl_bonus", 0))), Game.kills + 9000)
 	# Boss ids are already stable `boss.*` keys, matching the relic's source.
 	_grant_unique(id)
 	# A divine material is a fixed identity, not farm stock: the
@@ -9184,6 +9209,26 @@ func _on_elite_died(at: Vector2, ilvl: int) -> void:
 	_after_kill(ilvl)
 	_drop_loot("kill.elite", at, ilvl + player.cultivation.realm, Game.kills + 2000, 18.0)
 	Bus.toast.emit("An elite falls.")
+
+
+## The rest of the ladder reports the same way, each on its own table
+## (Itemization Phase D). A beast of rank can land here too: an Alpha
+## pays as magic, an Ancient or a bloodline as rare.
+func _on_magic_died(at: Vector2, ilvl: int) -> void:
+	_after_kill(ilvl)
+	_drop_loot("kill.magic", at, ilvl + player.cultivation.realm, Game.kills + 3000, 18.0)
+
+
+func _on_rare_died(at: Vector2, ilvl: int) -> void:
+	_after_kill(ilvl)
+	_drop_loot("kill.rare", at, ilvl + player.cultivation.realm, Game.kills + 4000, 18.0)
+	Bus.toast.emit("A rare foe falls.")
+
+
+func _on_champion_died(at: Vector2, ilvl: int) -> void:
+	_after_kill(ilvl)
+	_drop_loot("kill.champion", at, ilvl + player.cultivation.realm, Game.kills + 5000, 18.0)
+	Bus.toast.emit("A champion falls.")
 
 
 # ------------------------------------------------------- dynamic events ----

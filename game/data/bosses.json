@@ -2,6 +2,7 @@
 	"bosses": [
 		{
 			"id": "boss.tomb_warden",
+			"world_boss": true,
 			"name": "Warden of the Hollow Moon",
 			"archetype": "sentinel",
 			"color": "#b08ae0",
@@ -42,6 +43,7 @@
 		},
 		{
 			"id": "boss.immortal_ruin",
+			"world_boss": true,
 			"name": "Warden of the Broken Heaven",
 			"archetype": "sentinel",
 			"color": "#7fd8d0",
@@ -61,6 +63,7 @@
 		},
 		{
 			"id": "boss.beast_realm",
+			"world_boss": true,
 			"name": "The First Beast",
 			"archetype": "brawler",
 			"color": "#9fe0a0",
@@ -80,6 +83,7 @@
 		},
 		{
 			"id": "boss.battlefield",
+			"world_boss": true,
 			"name": "The Unfallen General",
 			"archetype": "sentinel",
 			"color": "#d09080",
@@ -99,6 +103,7 @@
 		},
 		{
 			"id": "boss.heavenly_garden",
+			"world_boss": true,
 			"name": "Keeper of the Jade Gate",
 			"archetype": "archer",
 			"color": "#b0f0c0",
@@ -118,6 +123,7 @@
 		},
 		{
 			"id": "boss.abandoned_sect",
+			"world_boss": true,
 			"name": "The Last Disciple",
 			"archetype": "skirmisher",
 			"color": "#e0c080",
@@ -137,6 +143,7 @@
 		},
 		{
 			"id": "boss.trial_realm",
+			"world_boss": true,
 			"name": "The Examiner",
 			"archetype": "sentinel",
 			"color": "#f0e0a0",
@@ -156,6 +163,7 @@
 		},
 		{
 			"id": "boss.spatial_fracture",
+			"world_boss": true,
 			"name": "The Folded One",
 			"archetype": "skirmisher",
 			"color": "#90b0ff",
@@ -175,6 +183,7 @@
 		},
 		{
 			"id": "boss.forbidden_domain",
+			"world_boss": true,
 			"name": "The Nameless Sovereign",
 			"archetype": "brawler",
 			"color": "#d07080",

@@ -61,6 +61,18 @@ var is_elite := false
 var elite_hp_mult := 1.0
 var elite_damage_mult := 1.0
 var elite_poise_mult := 1.0
+## The monster tier ladder (Itemization Phase D): normal, magic, elite,
+## rare, champion — one tier per body, bosses above the ladder entirely.
+## The tier multipliers apply in `_recompute_stats()` like the boss and
+## elite ones, never compounded into live numbers.
+var monster_tier := "normal"
+var tier_hp_mult := 1.0
+var tier_damage_mult := 1.0
+var tier_poise_mult := 1.0
+## Rolled monster affixes (the rare tier's modifiers). The data rows
+## themselves: the recompute reads their armour and speed, the status
+## tick their regeneration, the hit path their thorns and burst.
+var monster_affixes: Array = []
 ## Where this body belongs. Patrolling, returning and healing all use it.
 var home := Vector2.ZERO
 ## The current state reported to the world, for the HUD and for tests.
@@ -123,17 +135,44 @@ func _recompute_stats() -> void:
 	var hp_mult := float(_entry.get("hp_mult", 1.0))
 	var dmg_mult := float(_entry.get("damage_mult", 1.0))
 	var spawn_speed := float(_entry.get("speed", 60.0))
-	hp_max = (70.0 + ilvl * 18.0) * hp_mult * float(profile.get("hp_mult", 1.0)) * boss_hp_mult * elite_hp_mult * rank_hp_mult
+	hp_max = (70.0 + ilvl * 18.0) * hp_mult * float(profile.get("hp_mult", 1.0)) * boss_hp_mult * elite_hp_mult * rank_hp_mult * tier_hp_mult
 	hp = hp_max
 	poise.set_maximum(
 		(40.0 + ilvl * 6.0) * float(_entry.get("poise_mult", 1.0)) * float(profile.get("poise_mult", 1.0)) \
-		* boss_poise_mult * elite_poise_mult,
+		* boss_poise_mult * elite_poise_mult * tier_poise_mult,
 		true)
-	damage = (6.0 + ilvl * 2.0) * dmg_mult * float(profile.get("damage_mult", 1.0)) * boss_damage_mult * elite_damage_mult * rank_damage_mult
+	damage = (6.0 + ilvl * 2.0) * dmg_mult * float(profile.get("damage_mult", 1.0)) * boss_damage_mult * elite_damage_mult * rank_damage_mult * tier_damage_mult
 	strike_poise = (8.0 + float(ilvl) * 2.0) * dmg_mult * float(profile.get("poise_mult", 1.0))
 	knockback = 140.0 + float(ilvl) * 10.0
-	armor_value = 8.0 + float(ilvl) * 5.0
-	speed = maxf(1.0, spawn_speed * float(profile.get("speed_mult", 1.0)))
+	armor_value = 8.0 + float(ilvl) * 5.0 + _affix_armor()
+	speed = maxf(1.0, spawn_speed * float(profile.get("speed_mult", 1.0)) * _affix_mult("speed_mult"))
+
+
+## A monster affix field summed over the body's affixes (armour, regen,
+## thorns, burst). Zero when the body carries none.
+func _affix_float(field: String) -> float:
+	var total := 0.0
+	for entry in monster_affixes:
+		total += float((entry as Dictionary).get(field, 0.0))
+	return total
+
+
+## A monster affix multiplier field multiplied over the body's affixes.
+func _affix_mult(field: String) -> float:
+	var total := 1.0
+	for entry in monster_affixes:
+		var value := float((entry as Dictionary).get(field, 1.0))
+		if value > 0.0:
+			total *= value
+	return total
+
+
+func _affix_armor() -> float:
+	var total := 0.0
+	for entry in monster_affixes:
+		total += float((entry as Dictionary).get("armor_flat", 0.0)) \
+			+ float((entry as Dictionary).get("armor_per_ilvl", 0.0)) * float(ilvl)
+	return total
 	attack_range = EnemyAI.reach(profile)
 
 
@@ -173,15 +212,85 @@ func become_beast(species: Dictionary, realm: int, rank: int = 1, awakened: bool
 ## Promotes a wild humanoid to elite rank. Bosses and beasts are already ranked
 ## bodies, so they refuse: an elite always reports through `elite_died` alone.
 func make_elite(hp_mult: float = 2.4, damage_mult: float = 1.35, poise_mult: float = 1.5) -> void:
-	if is_boss or is_beast:
+	if is_boss or is_beast or monster_tier != "normal":
 		return
 	is_elite = true
+	monster_tier = "elite"
 	elite_hp_mult = maxf(1.0, hp_mult)
 	elite_damage_mult = maxf(1.0, damage_mult)
 	elite_poise_mult = maxf(1.0, poise_mult)
 	display_name = "Elite " + display_name
 	body_color = body_color.lightened(0.18)
 	add_to_group("elite")
+	_recompute_stats()
+	queue_redraw()
+
+
+## Promotes a wild humanoid to the magic tier: a lighter blessing than
+## elite, and far more common. Bosses, beasts and already-ranked bodies
+## refuse — one tier per body.
+func make_magic() -> void:
+	if is_boss or is_beast or monster_tier != "normal":
+		return
+	monster_tier = "magic"
+	tier_hp_mult = 1.6
+	tier_damage_mult = 1.15
+	tier_poise_mult = 1.25
+	display_name = "Qi-Infused " + display_name
+	body_color = body_color.lightened(0.10)
+	add_to_group("magic")
+	_recompute_stats()
+	queue_redraw()
+
+
+## Promotes a wild humanoid to the rare tier: heavier than an elite and
+## carrying one or two rolled monster affixes, whose epithets become
+## the body's title. The caller's stream decides the affixes, so a
+## spawn stays reproducible from its seed.
+func make_rare(rng: RandomNumberGenerator) -> void:
+	if is_boss or is_beast or monster_tier != "normal":
+		return
+	monster_tier = "rare"
+	tier_hp_mult = 2.8
+	tier_damage_mult = 1.45
+	tier_poise_mult = 1.7
+	var pool: Array = DB.monster_affixes
+	var picks: Array = []
+	var want := 2 if rng.randf() < 0.45 else 1
+	var guard := 0
+	while picks.size() < want and guard < 12 and not pool.is_empty():
+		guard += 1
+		var entry: Dictionary = pool[rng.randi_range(0, pool.size() - 1)]
+		if not picks.has(entry):
+			picks.append(entry)
+	monster_affixes = picks
+	var epithets: Array = []
+	for entry in picks:
+		tier_hp_mult *= float(entry.get("hp_mult", 1.0))
+		tier_damage_mult *= float(entry.get("damage_mult", 1.0))
+		tier_poise_mult *= float(entry.get("poise_mult", 1.0))
+		epithets.append(String(entry.get("epithet", "")))
+	if not epithets.is_empty():
+		display_name = display_name + " the " + ", the ".join(PackedStringArray(epithets))
+	body_color = body_color.lightened(0.12)
+	add_to_group("rare")
+	_recompute_stats()
+	queue_redraw()
+
+
+## Promotes a wild humanoid to champion: the authored mini-boss class
+## between elite and boss. A heavier body under a double ring, but no
+## phases and no boss reward — the champion's own table pays it.
+func make_champion() -> void:
+	if is_boss or is_beast or monster_tier != "normal":
+		return
+	monster_tier = "champion"
+	tier_hp_mult = 6.0
+	tier_damage_mult = 1.6
+	tier_poise_mult = 2.2
+	display_name = "Champion " + display_name
+	body_color = body_color.lightened(0.22)
+	add_to_group("champion")
 	_recompute_stats()
 	queue_redraw()
 
@@ -603,6 +712,12 @@ func take_hit(amount: float, knock: Vector2, poise_damage: float, penetration: f
 	var effective_armor := armor_value * (1.0 - clampf(penetration, 0.0, 0.9))
 	var final := Damage.mitigate_armor(amount * Status.taken_multiplier(statuses), effective_armor)
 	hp -= final
+	# Thornback: the barbs answer the striker in kind, but only the
+	# cultivator the body is actually fighting — a companion's blow
+	# never rebounds onto the player.
+	var thorn := _affix_float("thorn_pct")
+	if thorn > 0.0 and final > 0.0 and Game.player != null and _combat_target() == Game.player:
+		Game.player.take_hit(final * thorn, global_position, false)
 	_knock += knock * 0.12
 	_flash = 0.14
 	# Being hit is its own alarm: a shot from behind turns the body around.
@@ -624,6 +739,10 @@ func take_hit(amount: float, knock: Vector2, poise_damage: float, penetration: f
 ## Status ticks on an enemy are the player's doing, so a kill earned by burn or
 ## bleeding still registers through the ordinary death path.
 func _tick_statuses(delta: float) -> void:
+	# Regenerating affix: the body's own qi knits it, status or none.
+	var regen := _affix_float("regen_pct")
+	if regen > 0.0 and not _dead and hp > 0.0 and hp < hp_max:
+		hp = minf(hp_max, hp + hp_max * regen * delta)
 	if statuses.is_empty():
 		return
 	var result := Status.advance(statuses, delta)
@@ -721,6 +840,12 @@ func _die() -> void:
 	_dead = true
 	state = "dead"
 	statuses.clear()
+	# Volatile affix: the stored qi goes off with the body. Whoever
+	# stands in the burst takes the body's own damage, twice over.
+	var burst := _affix_float("burst_mult")
+	if burst > 0.0 and Game.player != null \
+			and global_position.distance_to(Game.player.global_position) <= 90.0:
+		Game.player.take_hit(damage * burst, global_position, false)
 	if tamed:
 		Bus.beast_companion_died.emit(species_id)
 		queue_free()
@@ -730,12 +855,25 @@ func _die() -> void:
 	elif is_beast and species_id != "":
 		Bus.beast_slain.emit(global_position, species_id, ilvl, beast_rank, bloodline)
 	Game.register_kill()
-	# An elite reports on its own channel: the scene pays its table and never the
-	# wild one as well, so rank can never roll twice.
-	if is_elite and not is_boss:
-		Bus.elite_died.emit(global_position, ilvl)
-	else:
-		Bus.enemy_died.emit(global_position, ilvl)
+	# Exactly one generic channel pays for the fall, chosen by tier: the
+	# scene pays that tier's table and never the wild one as well, so
+	# rank can never roll twice. A beast's channel is chosen by the
+	# rank its body earned — an Alpha's spoils are magic-tier, an
+	# Ancient's or a bloodline's are rare-tier.
+	var channel := monster_tier
+	if is_beast:
+		channel = "rare" if (bloodline or beast_rank >= 3) else ("magic" if beast_rank == 2 else "normal")
+	match channel:
+		"champion":
+			Bus.champion_died.emit(global_position, ilvl)
+		"rare":
+			Bus.rare_died.emit(global_position, ilvl)
+		"elite":
+			Bus.elite_died.emit(global_position, ilvl)
+		"magic":
+			Bus.magic_died.emit(global_position, ilvl)
+		_:
+			Bus.enemy_died.emit(global_position, ilvl)
 	queue_free()
 
 
@@ -767,6 +905,10 @@ func _refresh_sprite() -> void:
 		_sprite.configure(_human_base(root), 64.0, ["left", "right"], 1.7,
 			Color.WHITE.lerp(body_color, 0.30))
 		return
+	if monster_tier == "champion":
+		_sprite.configure(_human_base(root), 64.0, ["left", "right"], 1.35,
+			Color.WHITE.lerp(body_color, 0.20))
+		return
 	if not _entry.is_empty() or display_name != "Cultivator Dummy":
 		_sprite.configure(_human_base(root))
 		return
@@ -785,10 +927,17 @@ func _human_base(root: String) -> String:
 func _draw() -> void:
 	if _sprite != null:
 		_sprite.visible = _sprite.is_active() and not _dead
-	var radius := RADIUS * (1.7 if is_boss else 1.0)
+	var radius := RADIUS * (1.7 if is_boss else (1.35 if monster_tier == "champion" else 1.0))
 	draw_circle(Vector2(0, 6), radius * 0.9, Color(0, 0, 0, 0.28))
 	if is_elite and not is_boss:
 		draw_arc(Vector2(0, 4), radius + 6.0, 0.0, TAU, 24, Color("#e0b24d", 0.55), 2.0)
+	if monster_tier == "magic":
+		draw_arc(Vector2(0, 4), radius + 6.0, 0.0, TAU, 24, Color("#5aa7e0", 0.55), 2.0)
+	if monster_tier == "rare":
+		draw_arc(Vector2(0, 4), radius + 6.0, 0.0, TAU, 24, Color("#9a6ae0", 0.6), 2.0)
+	if monster_tier == "champion":
+		draw_arc(Vector2(0, 4), radius + 6.0, 0.0, TAU, 24, Color("#e0b24d", 0.6), 2.0)
+		draw_arc(Vector2(0, 4), radius + 11.0, 0.0, TAU, 24, Color("#e0b24d", 0.3), 3.0)
 	if is_boss:
 		var ring := Boss.bar_color(boss_entry)
 		draw_arc(Vector2.ZERO, radius + 9.0, 0.0, TAU, 32, Color(ring, 0.45), 2.0)

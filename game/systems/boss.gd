@@ -27,6 +27,7 @@ const DEFAULTS := {
 	"reward": {"stones": 100, "rarity": 2, "title": ""},
 	"telegraph_color": "#c090ff",
 	"intro": "",
+	"world_boss": false,
 }
 
 const MAX_THRESHOLDS := 3

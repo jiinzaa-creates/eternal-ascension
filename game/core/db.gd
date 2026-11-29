@@ -33,6 +33,7 @@ var biomes: Array = []
 var enemy_archetypes: Array = []
 var spirit_beasts: Array = []
 var bosses: Array = []
+var monster_affixes: Array = []
 var uniques: Array = []
 var item_sets: Array = []
 var divine_materials: Array = []
@@ -127,6 +128,7 @@ func load_all() -> void:
 	enemy_archetypes = _read("enemy_archetypes.json").get("archetypes", [])
 	spirit_beasts = _read("spirit_beasts.json").get("beasts", [])
 	bosses = _read("bosses.json").get("bosses", [])
+	monster_affixes = _read("monster_affixes.json").get("affixes", [])
 	uniques = _read("uniques.json").get("uniques", [])
 	item_sets = _read("uniques.json").get("sets", [])
 	divine_materials = _read("divine_materials.json").get("materials", [])
@@ -190,6 +192,7 @@ func load_all() -> void:
 	_index("enemy_archetype", enemy_archetypes)
 	_index("spirit_beast", spirit_beasts)
 	_index("boss", bosses)
+	_index("monster_affix", monster_affixes)
 	_index("unique", uniques)
 	_index("set", item_sets)
 	_index("divine_material", divine_materials)
@@ -1156,6 +1159,36 @@ func validate() -> Array:
 					problems.append("boss %s phase %d summons unknown beast %s" % [boss_id, i, String(add_id)])
 		if int((boss.get("reward", {}) as Dictionary).get("stones", 0)) < 0:
 			problems.append("boss %s pays negative stones" % boss_id)
+
+	# Monster affixes: the rare tier's rolled modifiers. Each must name
+	# itself, carry an epithet for the body's title, and do something.
+	if monster_affixes.size() < 4:
+		problems.append("expected at least four monster affixes")
+	var maffix_ids: Dictionary = {}
+	for maffix in monster_affixes:
+		var maffix_id := String(maffix.get("id", ""))
+		if maffix_id == "":
+			problems.append("monster affix without id")
+			continue
+		if maffix_ids.has(maffix_id):
+			problems.append("duplicate monster affix id " + maffix_id)
+		maffix_ids[maffix_id] = true
+		if String(maffix.get("name", "")) == "" or String(maffix.get("epithet", "")) == "":
+			problems.append("monster affix %s needs a name and an epithet" % maffix_id)
+		var does_something := false
+		for field in ["hp_mult", "damage_mult", "poise_mult", "speed_mult", "armor_flat", "armor_per_ilvl", "regen_pct", "thorn_pct", "burst_mult"]:
+			if float(maffix.get(field, 0.0)) > 0.0:
+				does_something = true
+		if not does_something:
+			problems.append("monster affix %s changes nothing" % maffix_id)
+		for field in ["hp_mult", "damage_mult", "poise_mult", "speed_mult"]:
+			var mult := float(maffix.get(field, 1.0))
+			if mult <= 0.0 or mult > 4.0:
+				problems.append("monster affix %s has an out-of-range %s" % [maffix_id, field])
+		for field in ["regen_pct", "thorn_pct"]:
+			var pct := float(maffix.get(field, 0.0))
+			if pct < 0.0 or pct > 1.0:
+				problems.append("monster affix %s has an out-of-range %s" % [maffix_id, field])
 
 	if origins.size() < 3:
 		problems.append("expected at least 3 character origins, found %d" % origins.size())
