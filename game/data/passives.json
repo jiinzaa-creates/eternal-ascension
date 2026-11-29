@@ -938,6 +938,19 @@
           "value": 5
         }
       ]
+    },
+    {
+      "id": "passive.title.heaven_pierced",
+      "name": "Pierced Heaven",
+      "category": "Spiritual",
+      "source": "Title",
+      "desc": "Nine effigies fell in order; the spirit strikes truer for having been measured. Borne with the title Heaven-Pierced.",
+      "mods": [
+        {
+          "stat": "spirit_damage_pct",
+          "value": 4
+        }
+      ]
     }
   ]
 }

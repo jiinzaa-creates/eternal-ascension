@@ -8,7 +8,7 @@ extends Node2D
 ## `can_interact()` is the single rule shared by the prompt and the handler, so a
 ## spent node can never show a prompt that does nothing.
 
-enum Kind { HERB, SHRINE, PORTAL, CHEST, ALTAR, DOOR, CONTAINER, MANUAL, EXAMINE, SHOP, INN, RUIN, MINE, DEPOSIT, ROOT, DEMONSTRATION, METHOD, MERIDIAN, TRIBULATION, STORAGE, FORGE, ALCHEMY, HERALD, CAVE, BATTLEFIELD, CACHE }
+enum Kind { HERB, SHRINE, PORTAL, CHEST, ALTAR, DOOR, CONTAINER, MANUAL, EXAMINE, SHOP, INN, RUIN, MINE, DEPOSIT, ROOT, DEMONSTRATION, METHOD, MERIDIAN, TRIBULATION, STORAGE, FORGE, ALCHEMY, HERALD, CAVE, BATTLEFIELD, CACHE, TRIAL }
 
 var kind: int = Kind.HERB
 var id: String = ""
@@ -68,6 +68,10 @@ func setup_method(id_value: String, label_value: String) -> void:
 
 func setup_meridian_hall(id_value: String, label_value: String) -> void:
 	setup(Kind.MERIDIAN, id_value, label_value)
+
+
+func setup_trial(id_value: String, label_value: String) -> void:
+	setup(Kind.TRIAL, id_value, label_value)
 
 
 func setup_tribulation(id_value: String, label_value: String) -> void:
@@ -283,6 +287,12 @@ func _draw() -> void:
 			draw_arc(Vector2.ZERO, 14.0, 0.0, TAU, 28, Color("#c8b070", 0.25 + pulse * 0.25), 1.5)
 			draw_line(Vector2(-9, 11), Vector2(2, -2), Color("#e0d090", 0.4 + pulse * 0.3), 2.0)
 			draw_line(Vector2(2, -2), Vector2(-1, -13), Color("#e0d090", 0.4 + pulse * 0.3), 2.0)
+		Kind.TRIAL:
+			# A weathered effigy stone: a figure worn smooth, waiting to be named.
+			draw_rect(Rect2(-7, -26, 14, 30), Color("#4a4640"))
+			draw_circle(Vector2(0, -32), 6.0, Color("#55504a"))
+			draw_line(Vector2(-4, -30), Vector2(4, -30), Color("#c8b070", 0.3 + pulse * 0.3), 1.5)
+			draw_rect(Rect2(-11, 4, 22, 4), Color("#3a3f46"))
 		Kind.METHOD:
 			# A method stele: dark stone, carved channels, a slow inner light.
 			draw_rect(Rect2(-9, -30, 18, 38), Color("#2e2a34"))

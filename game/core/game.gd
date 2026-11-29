@@ -125,6 +125,9 @@ var appraisals: int = 0
 ## Unlisted trials run at the cauldron (Directive 12.2, Experiment);
 ## the counter seeds each trial's stream, so it is kept like the rest.
 var experiments: int = 0
+## The Heaven-Piercing Trial's ladder: the next effigy step
+## (0..9; 9 is the ladder climbed).
+var trial_step: int = 0
 ## Requests the player has been told about and can still answer, with progress
 ## for the hunt work. Expired offers are dropped on the day they lapse.
 var story_offers: Array = []
@@ -214,6 +217,7 @@ func new_run(seed_value: int = 0) -> void:
 	borne_title = ""
 	appraisals = 0
 	experiments = 0
+	trial_step = 0
 	story_offers.clear()
 	faction_standing = Factions.sanitize({})
 	sect_contribution = 0
@@ -304,6 +308,7 @@ func to_dict() -> Dictionary:
 		"borne_title": borne_title,
 		"appraisals": appraisals,
 		"experiments": experiments,
+		"trial_step": trial_step,
 		"story_offers": story_offers.duplicate(true),
 		"faction_standing": faction_standing.duplicate(true),
 		"sect_contribution": sect_contribution,
@@ -383,6 +388,7 @@ func from_dict(data: Dictionary) -> void:
 		borne_title = ""
 	appraisals = maxi(0, int(data.get("appraisals", 0)))
 	experiments = maxi(0, int(data.get("experiments", 0)))
+	trial_step = clampi(int(data.get("trial_step", 0)), 0, Trials.step_count())
 	story_offers = Stories.sanitize_offers(data.get("story_offers", []), Clock.day)
 	faction_standing = Factions.sanitize(data.get("faction_standing", {}))
 	sect_contribution = clampi(int(data.get("sect_contribution", 0)), 0, SectEconomy.cap())

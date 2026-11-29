@@ -8,7 +8,7 @@ extends RefCounted
 ## Nothing here mutates state: the host records unlocks and bearing.
 
 const METRICS: Array[String] = ["kills", "realm", "discoveries", "regions", "stones",
-	"crafts", "contribution", "deaths", "appraisals", "notoriety", "days", "tamed"]
+	"crafts", "contribution", "deaths", "appraisals", "notoriety", "days", "tamed", "trials"]
 
 
 static func all() -> Array:

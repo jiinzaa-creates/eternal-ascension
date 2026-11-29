@@ -125,6 +125,15 @@
       "passive": "passive.title.beastfriend",
       "threshold": 1,
       "title": "Beastfriend"
+    },
+    {
+      "desc": "Climb the Heaven-Piercing Trial: all nine effigies, in order.",
+      "id": "ach.ninefold",
+      "metric": "trials",
+      "name": "The Ninefold Trial",
+      "passive": "passive.title.heaven_pierced",
+      "threshold": 9,
+      "title": "Heaven-Pierced"
     }
   ]
 }

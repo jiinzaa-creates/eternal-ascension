@@ -1192,7 +1192,7 @@ func validate() -> Array:
 	for entry in achievements:
 		var deed: Dictionary = entry
 		var deed_id := String(deed.get("id", "?"))
-		if not ["kills", "realm", "discoveries", "regions", "stones", "crafts", "contribution", "deaths", "appraisals", "notoriety", "days", "tamed"].has(String(deed.get("metric", ""))):
+		if not ["kills", "realm", "discoveries", "regions", "stones", "crafts", "contribution", "deaths", "appraisals", "notoriety", "days", "tamed", "trials"].has(String(deed.get("metric", ""))):
 			problems.append("achievement %s keys an unknown metric %s" % [deed_id, String(deed.get("metric", ""))])
 		if int(deed.get("threshold", 0)) < 1:
 			problems.append("achievement %s has no threshold" % deed_id)

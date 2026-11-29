@@ -796,6 +796,13 @@ func _spawn_interactables() -> void:
 	world.add_child(tribulation_ground)
 	interactables.append(tribulation_ground)
 
+	# The Trial Stone: where the nine effigies are called, one at a time.
+	var trial_stone := Interactable.new()
+	trial_stone.setup_trial("trial.stone", "Trial Stone — the Heaven-Piercing Trial")
+	trial_stone.position = settlement.position_for("shrine") + Vector2(126, 44)
+	world.add_child(trial_stone)
+	interactables.append(trial_stone)
+
 	for i in 3:
 		var herb := Interactable.new()
 		herb.setup(Interactable.Kind.HERB, "herb.%d" % i, "Spirit Herb")
@@ -7602,6 +7609,8 @@ func _use_interactable(node: Interactable) -> void:
 			_open_meridian()
 		Interactable.Kind.TRIBULATION:
 			_prepare_tribulation()
+		Interactable.Kind.TRIAL:
+			_use_trial_stone(node)
 		Interactable.Kind.DEMONSTRATION:
 			var watched := player.observe_technique(node.demo_technique)
 			var demo: Dictionary = DB.technique(node.demo_technique)
@@ -8506,7 +8515,58 @@ func _grant_unique_item(unique_id: String) -> void:
 
 ## Paid once per stable boss id. The reward is the boss' own, not the ordinary
 ## loot roll: stones and one guaranteed piece at the declared rarity.
+var _trial_effigy: Dummy = null
+
+
+## The Trial Stone (M70): call the next effigy, or hear why
+## the stone stays silent.
+func _use_trial_stone(node: Interactable) -> void:
+	if player == null:
+		return
+	if Game.trial_step >= Trials.step_count():
+		Bus.toast.emit("The stone is smooth. All nine effigies have fallen; the trial is climbed.")
+		return
+	if player.cultivation.realm < Trials.GATE_REALM:
+		Bus.toast.emit("The effigy stone does not stir. The trial opens at realm %d." % Trials.GATE_REALM)
+		return
+	if _trial_effigy != null and is_instance_valid(_trial_effigy):
+		Bus.toast.emit("The effigy waits. Finish it, or fall to it.")
+		return
+	var entry := Trials.entry_for(Game.trial_step)
+	if entry.is_empty():
+		return
+	var body := Dummy.new()
+	body.ilvl = maxi(1, player.cultivation.realm + int(entry.get("ilvl_bonus", 0)))
+	body.global_position = node.global_position + Vector2(-64, -24)
+	world.add_child(body)
+	body.become_boss(entry, player.cultivation.realm)
+	_trial_effigy = body
+	Bus.toast.emit("Trial %d of %d: %s takes the field." % [
+		Game.trial_step + 1, Trials.step_count(), String(entry.get("name", ""))])
+
+
+## An effigy's fall: the ladder advances and pays its stones.
+## No relic, no faction face, no bosses_slain entry - a
+## memory of a boss is not the boss.
+func _on_effigy_defeated(id: String) -> void:
+	var step := Trials.step_of(id)
+	_trial_effigy = null
+	if step != Game.trial_step:
+		return
+	Game.trial_step += 1
+	Game.spirit_stones += Trials.reward_stones(step)
+	if Game.trial_step >= Trials.step_count():
+		Bus.toast.emit("The ninth effigy falls. The Heaven-Piercing Trial is climbed. +%d spirit stones." % Trials.reward_stones(step))
+	else:
+		Bus.toast.emit("The effigy falls. Trial step %d of %d cleared. +%d spirit stones." % [
+			Game.trial_step, Trials.step_count(), Trials.reward_stones(step)])
+	_check_achievements()
+
+
 func _on_boss_defeated(id: String, _at: Vector2) -> void:
+	if Trials.is_effigy(id):
+		_on_effigy_defeated(id)
+		return
 	bosses_slain[id] = true
 	# The hall counts a fallen enemy of the sect as service, paid in contribution
 	# rather than stones: the player spends it at the quartermaster.
@@ -8578,6 +8638,7 @@ func _achievement_facts() -> Dictionary:
 		"contribution": Game.sect_contribution,
 		"deaths": Game.deaths,
 		"appraisals": Game.appraisals,
+		"trials": Game.trial_step,
 		"notoriety": Game.notoriety,
 		"days": Clock.day,
 		"tamed": 0 if Game.tamed_beast.is_empty() else 1,
