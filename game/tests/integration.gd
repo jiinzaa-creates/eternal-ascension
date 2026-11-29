@@ -740,6 +740,45 @@ func _run() -> void:
 	Game.faction_standing = divine_standing
 	main.bosses_slain = divine_slain
 
+	# The Artificer (M46): the seventh profession owns the
+	# artifact bench, and its making earns its own practice.
+	var art_professions: Dictionary = Game.professions.duplicate(true)
+	var art_stones := Game.spirit_stones
+	var art_crafts := Game.crafts_made
+	var art_realm := player.cultivation.realm
+	var art_inv: Array = player.inventory.duplicate(true)
+	player.cultivation.realm = 3
+	Game.spirit_stones = 100000
+	player.pick_up(Items.normalize_item({
+		"id": "item.artifice.ore", "slot": "material", "name": "Spirit Ore", "material": "ore", "count": 12}))
+	player.pick_up(Items.normalize_item({
+		"id": "item.artifice.essence", "slot": "material", "name": "Spirit Essence", "material": "essence", "count": 6}))
+	main._open_forge()
+	main.forge_mode = 0
+	var art_index := -1
+	for i in main.forge_rows().size():
+		if String((main.forge_rows()[i] as Dictionary).get("id", "")) == "recipe.artifice.ember_bead":
+			art_index = i
+	check(art_index >= 0, "the ember bead is listed at the forge")
+	main.forge_index = art_index
+	var art_made := false
+	for attempt in 5:
+		main.forge_act()
+		for entry in player.inventory:
+			if String((entry as Dictionary).get("base", "")) == "base.talisman.ember_bead":
+				art_made = true
+		if art_made:
+			break
+	check(art_made, "the artificer makes the bead")
+	check(int((Game.professions.get("profession.artificer", {}) as Dictionary).get("xp", 0)) > 0, "the making earns artificer practice")
+	main.close_forge()
+	player.inventory = art_inv
+	Game.professions = art_professions
+	Game.spirit_stones = art_stones
+	Game.crafts_made = art_crafts
+	player.cultivation.realm = art_realm
+	player.rebuild_stats()
+
 	var herbs := 0
 	for node in main.interactables:
 		if node.kind == Interactable.Kind.HERB and herbs < 2:
@@ -2633,6 +2672,19 @@ func _run() -> void:
 	player.hp = player.hp_max
 	player._iframes = 0.0
 	player._knock = Vector2.ZERO
+	# The arc's geometry is what is on trial, not the evade roll:
+	# take evasion out of both releases, the blow blocks' pattern.
+	# Left in, the landing is a seeded coin the suite's drift
+	# eventually calls wrong.
+	var arc_dex := player.attrs.get_attr("dex")
+	player.attrs.add("dex", -arc_dex)
+	player.rebuild_stats()
+	var arc_agi := player.stats.base.get_attr("agi")
+	player.stats.base.add("agi", -arc_agi)
+	var arc_body := player.stats.realm_body_bonus
+	player.stats.realm_body_bonus = 0
+	player.stats.add_pct["evasion"] = 0.0
+	player.stats.flat_attrs["agi"] = 0.0
 	player.global_position = ai_sentinel.global_position + Vector2(-36, 0)
 	var ai_behind_hp := player.hp
 	ai_sentinel._release_attack(player)
@@ -2644,6 +2696,10 @@ func _run() -> void:
 	ai_sentinel._release_attack(player)
 	await frames(1)
 	check(player.hp < ai_behind_hp, "a sentinel's arc lands in front of it")
+	player.attrs.add("dex", arc_dex)
+	player.stats.base.add("agi", arc_agi)
+	player.stats.realm_body_bonus = arc_body
+	player.rebuild_stats()
 	ai_sentinel.queue_free()
 
 	var ai_archer := Dummy.new()

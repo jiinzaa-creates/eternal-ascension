@@ -1687,7 +1687,7 @@ func _realm_tests() -> void:
 		"cauldron tier and discovered recipes survive a save round-trip")
 	Game.cauldron_tier = 1
 	Game.discovered_recipes = []
-	check(DB.professions.size() == 6, "six professions are authored")
+	check(DB.professions.size() == 7, "seven professions are authored")
 	for pid in ["profession.miner", "profession.herbalist", "profession.formationist", "profession.processor"]:
 		check(not DB.profession(pid).is_empty(), "the %s profession exists" % pid)
 	var formation_recipes := 0
@@ -1695,6 +1695,21 @@ func _realm_tests() -> void:
 		if String((entry as Dictionary).get("profession", "")) == "profession.formationist":
 			formation_recipes += 1
 	check(formation_recipes == 3, "the formationist works three recipes at the forge")
+	check(String(DB.profession("profession.artificer").get("station", "")) == "station.forge", "the artificer works at the forge")
+	var artifice_recipes := 0
+	var artifice_bases: Array = []
+	for entry in DB.recipes:
+		if String((entry as Dictionary).get("profession", "")) == "profession.artificer":
+			artifice_recipes += 1
+			artifice_bases.append(String(((entry as Dictionary).get("output", {}) as Dictionary).get("base", "")))
+	check(artifice_recipes == 3, "the artificer works three recipes of its own")
+	check(artifice_bases.has("base.talisman.ember_bead") and artifice_bases.has("base.artifact.star_compass"), "the artificer's outputs are its new bases")
+	var compass_gate := Professions.gate(DB.recipe("recipe.artifice.star_compass"), {}, DB)
+	check(not bool(compass_gate.get("ok", false)), "the compass refuses an unpractised hand")
+	var practised: Dictionary = {}
+	for i in 40:
+		Professions.award(practised, "profession.artificer")
+	check(bool(Professions.gate(DB.recipe("recipe.artifice.star_compass"), practised, DB).get("ok", false)), "earned practice opens the compass")
 	var low_factor := 2.0
 	var high_factor := 0.0
 	for i in range(0, 20):
@@ -9580,7 +9595,7 @@ func _alchemy_tests() -> void:
 ## Professions: ranks derived from practice, bonuses that grow with rank, and
 ## recipe gates that mean what they say.
 func _professions_tests() -> void:
-	check(DB.professions.size() == 6, "six professions are authored")
+	check(DB.professions.size() == 7, "seven professions are authored")
 	var smith: Dictionary = DB.profession("profession.smith")
 	check(String(smith.get("station", "")) == "station.forge", "the smith works the forge")
 	check(String(DB.profession("profession.alchemist").get("station", "")) == "station.alchemy",
