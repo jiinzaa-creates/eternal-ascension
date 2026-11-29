@@ -240,6 +240,26 @@ func _stat_pipeline_tests() -> void:
 	check(unread.weapon_damage() == 12.0, "an unread weapon still cuts with its base")
 	check(unread.get_attr("str") == 10, "an unread weapon's affixes sleep until appraisal")
 
+	# Implicits are the base's nature (Itemization Phase A): they ride the
+	# same pipeline, and they never sleep — only rolled affixes do.
+	var implicit_gear := StatBlock.new(attrs)
+	implicit_gear.rebuild({"ring": {"name": "Jade Ring", "slot": "ring", "base_damage": 0.0, "armor": 0.0,
+		"implicits": [{"stat": "crit_chance", "value": 2.0}],
+		"mods": [{"stat": "crit_chance", "value": 7.0}]}}, [], 1, 1.0)
+	check(approx(implicit_gear.pct("crit_chance"), 9.0), "implicits and affixes sum in one pipeline")
+	var unread_implicit := StatBlock.new(attrs)
+	unread_implicit.rebuild({"ring": {"name": "Jade Ring", "slot": "ring", "base_damage": 0.0, "armor": 0.0,
+		"unidentified": true,
+		"implicits": [{"stat": "crit_chance", "value": 2.0}],
+		"mods": [{"stat": "crit_chance", "value": 7.0}]}}, [], 1, 1.0)
+	check(approx(unread_implicit.pct("crit_chance"), 2.0), "an unread piece keeps its implicit while its affixes sleep")
+	var poise_bare := Damage.poise_damage({"poise_damage": 10.0}, bare)
+	var heavy_stats := StatBlock.new(attrs)
+	heavy_stats.rebuild({"weapon": {"name": "Heavy Saber", "slot": "weapon", "base_damage": 15.0, "armor": 0.0,
+		"implicits": [{"stat": "poise_damage", "value": 12.0}], "mods": []}}, [], 1, 1.0)
+	check(approx(Damage.poise_damage({"poise_damage": 10.0}, heavy_stats), poise_bare + 12.0),
+		"a heavy base's implicit adds its promised poise damage")
+
 	var crit_gear := StatBlock.new(attrs)
 	crit_gear.rebuild({"ring": {"name": "Crit Ring", "slot": "ring", "base_damage": 0.0, "armor": 0.0,
 		"mods": [{"stat": "crit_chance", "value": 7.0}]}}, [], 1, 1.0)
@@ -9369,6 +9389,62 @@ func _item_architecture_tests() -> void:
 		if not Items.is_known_slot(slot):
 			bases_ok = false
 	check(bases_ok, "every item base declares a known slot")
+
+	# --- record v2 (Itemization Phase A): provenance, version, category,
+	# quality, and implicits with a mechanical truth ---
+	var v2 := Items.normalize_item({
+		"id": "item.test.v2", "slot": "ring", "name": "Jade Ring", "base": "base.ring.jade",
+		"base_name": "Jade Ring", "source": "kill.wild", "gen_version": 1, "quality": 7,
+		"implicits": [{"stat": "crit_chance", "value": 2.0}, {"stat": "not_a_stat", "value": 5.0}],
+	})
+	check(String(v2["source"]) == "kill.wild" and int(v2["gen_version"]) == 1, "provenance and generation version are kept")
+	check(int(v2["quality"]) == 7, "quality is kept within its bounds")
+	check(String(v2["category"]) == "ring", "category derives from the slot")
+	check((v2["implicits"] as Array).size() == 1, "an implicit naming no pipeline stat is dropped at the gate")
+	check(Items.from_save(JSON.parse_string(JSON.stringify(Items.to_save(v2)))) == Items.to_save(v2),
+		"a record-v2 item survives JSON unchanged")
+	check(ItemGen.category_for("weapon", "spear") == "spear" and ItemGen.category_for("armor", "") == "armor",
+		"a weapon's category is its kind; other gear is its slot")
+	var legacy_ring := Items.normalize_item({"id": "item.test.legacy", "slot": "ring", "name": "Jade Ring",
+		"base": "base.ring.jade", "base_name": "Jade Ring"})
+	check((legacy_ring["implicits"] as Array).size() == 1
+		and String((legacy_ring["implicits"][0] as Dictionary)["stat"]) == "crit_chance",
+		"a legacy record takes its base's implicits")
+	check(int(legacy_ring["gen_version"]) == 0 and String(legacy_ring["source"]) == "" and int(legacy_ring["quality"]) == 0,
+		"a legacy record is unversioned, unprovenanced and unworked")
+	var legacy_jian := Items.normalize_item({"id": "item.test.legacy2", "slot": "weapon", "name": "Iron Jian",
+		"base": "base.sword.iron_jian", "base_name": "Iron Jian", "weapon_type": "sword"})
+	check((legacy_jian["implicits"] as Array).is_empty(), "a base whose implicit is a descriptor gains no numbers")
+	check(String(legacy_jian["category"]) == "sword", "a weapon's category is its kind, from its type")
+
+	var gen := ItemGen.new(DB, Rng)
+	var rolled_ring := gen.generate(5, 4242, 7, 1, "ring", "base.ring.jade")
+	check(int(rolled_ring["gen_version"]) == ItemGen.GEN_VERSION, "generation stamps its version")
+	check(String(rolled_ring["category"]) == "ring" and int(rolled_ring["quality"]) == 0,
+		"generation stamps category and untouched quality")
+	check((rolled_ring["implicits"] as Array).size() == 1, "generation carries the base's implicits")
+	check(gen.generate(5, 4242, 7, 1, "ring", "base.ring.jade") == rolled_ring,
+		"the same coordinates reproduce the same item, new fields and all")
+
+	# --- compare parity: the panel reads the pipeline's own terms ---
+	var equip := Equipment.new(DB)
+	var candidate := Items.normalize_item({"id": "item.test.par", "slot": "weapon", "name": "Heavy Saber",
+		"base": "base.sword.heavy_saber", "base_name": "Heavy Saber", "weapon_type": "saber",
+		"base_damage": 15.0,
+		"mods": [{"id": "prefix.x", "stat": "physical_damage_pct", "value": 20.0, "tier": 1, "text": "+20%"}]})
+	var cmap := equip.stat_map(candidate)
+	check(approx(float(cmap.get("weapon_damage", 0.0)), 15.0), "compare counts base damage")
+	check(approx(float(cmap.get("poise_damage", 0.0)), 12.0), "compare counts the implicit")
+	check(approx(float(cmap.get("physical_damage_pct", 0.0)), 20.0), "compare counts an appraised affix")
+	var unread_candidate := candidate.duplicate(true)
+	unread_candidate["unidentified"] = true
+	var umap := equip.stat_map(unread_candidate)
+	check(not umap.has("physical_damage_pct") and approx(float(umap.get("poise_damage", 0.0)), 12.0),
+		"compare lets an unread piece's affixes sleep but keeps its nature")
+	var broken_candidate := Items.wear(candidate, 9999.0)
+	var bmap := equip.stat_map(broken_candidate)
+	check(approx(float(bmap.get("weapon_damage", 0.0)), 0.0) and approx(float(bmap.get("physical_damage_pct", 0.0)), 20.0),
+		"compare zeroes a broken piece's base and keeps its affixes")
 
 
 # ---------------------------------------------------- beasts and bosses ----

@@ -1356,6 +1356,63 @@ func _run() -> void:
 	check(main.chunks.props[0].visible, "streamed props return with the overworld")
 	check(main.camera_rig.limit_right == int(ChunkManager.world_bounds().end.x), "camera bounds return to the province")
 
+	# --- record v2 in the living world (Itemization Phase A) ----------------
+	# Provenance is stamped where the spoils are laid down.
+	main.ground_items.clear()
+	main._drop_loot("kill.wild", player.global_position, 6, 777001)
+	check(main.ground_items.size() == 1, "a wild kill lays one spoil")
+	if main.ground_items.size() == 1:
+		var spoil: Dictionary = (main.ground_items[0] as Dictionary)["item"]
+		check(String(spoil.get("source", "")) == "kill.wild", "the spoil remembers its table")
+		check(int(spoil.get("gen_version", 0)) == ItemGen.GEN_VERSION, "the spoil carries the generation version")
+		check(String(spoil.get("category", "")) != "", "the spoil knows its category")
+	main.ground_items.clear()
+	# The cave purse: named in its table for years, paid only now that the
+	# chest path reads the roll's stones as the kill path always did.
+	var cave_node := Interactable.new()
+	cave_node.id = "test.cave.cache"
+	add_child(cave_node)
+	cave_node.global_position = player.global_position
+	var purse_stones: int = Game.spirit_stones
+	var purse_ground: int = main.ground_items.size()
+	main._loot(cave_node, 5, "cache", "chest.cave")
+	check(Game.spirit_stones > purse_stones, "a cave cache pays its purse at last")
+	var cave_stamped := false
+	for gi in range(purse_ground, main.ground_items.size()):
+		if String(((main.ground_items[gi] as Dictionary)["item"] as Dictionary).get("source", "")) == "chest.cave":
+			cave_stamped = true
+	check(cave_stamped, "cache spoils remember the cave table")
+	main.ground_items.resize(purse_ground)
+	main.used_interactables.erase("test.cave.cache")
+	Game.spirit_stones = purse_stones
+	cave_node.queue_free()
+	# A record-v2 piece survives a real save and load with every field.
+	var heirloom := Items.normalize_item({"id": "item.test.heirloom", "slot": "ring", "name": "Jade Ring",
+		"base": "base.ring.jade", "base_name": "Jade Ring", "source": "inheritance.altar",
+		"gen_version": 1, "quality": 3})
+	player.inventory.append(heirloom)
+	Save.delete_slot(108)
+	main._save(108)
+	for hi in range(player.inventory.size() - 1, -1, -1):
+		if String((player.inventory[hi] as Dictionary).get("id", "")) == "item.test.heirloom":
+			player.inventory.remove_at(hi)
+	main._load_game(108)
+	var heirloom_back: Dictionary = {}
+	for entry in player.inventory:
+		if String((entry as Dictionary).get("id", "")) == "item.test.heirloom":
+			heirloom_back = entry
+	check(not heirloom_back.is_empty(), "the heirloom survives the save")
+	check(String(heirloom_back.get("source", "")) == "inheritance.altar"
+		and int(heirloom_back.get("gen_version", 0)) == 1
+		and int(heirloom_back.get("quality", 0)) == 3
+		and String(heirloom_back.get("category", "")) == "ring",
+		"provenance, version, quality and category survive the save")
+	check((heirloom_back.get("implicits", []) as Array).size() == 1, "the heirloom's nature survives the save")
+	Save.delete_slot(108)
+	for hi in range(player.inventory.size() - 1, -1, -1):
+		if String((player.inventory[hi] as Dictionary).get("id", "")) == "item.test.heirloom":
+			player.inventory.remove_at(hi)
+
 	# --- a second family is its own site, layout and population --------------
 	var family_site: Dictionary = {}
 	var family_open_day := int(access_day)
