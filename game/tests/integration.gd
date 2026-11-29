@@ -994,6 +994,37 @@ func _run() -> void:
 	main.bosses_slain = rep_bosses_before
 	Game.sect_seat_won = rep_seat_before
 
+	# Travel ambushes (M14): a forced roll waylays a real
+	# journey at its midpoint; a clean roll arrives whole.
+	var amb_from := player.global_position
+	var amb_spawn_before := player.spawn_point
+	var amb_day_before := Clock.day
+	var amb_target := amb_from + Vector2(4000.0, 0.0)
+	var amb_dest := {"id": "site.testfalls", "name": "Test Falls"}
+	var amb_dummies_before := 0
+	for amb_child in main.world.get_children():
+		if amb_child is Dummy:
+			amb_dummies_before += 1
+	main._resolve_journey(amb_dest, amb_target, 4.0, 0.0)
+	check(player.global_position.distance_to(amb_from.lerp(amb_target, 0.5) + Vector2(0, 44)) < 1.0, "a waylaid journey stops at the road's midpoint")
+	check(main.waypoint_name == "Test Falls", "the destination stands as the waypoint after an ambush")
+	check(player.spawn_point == amb_spawn_before, "a waylaid traveller's spawn point does not move")
+	var amb_dummies_after := 0
+	for amb_child2 in main.world.get_children():
+		if amb_child2 is Dummy:
+			amb_dummies_after += 1
+	check(amb_dummies_after == amb_dummies_before + 2, "the ambush closes in with two bodies")
+	main._resolve_journey(amb_dest, amb_target, 4.0, 0.99)
+	check(player.global_position.distance_to(amb_target + Vector2(0, 44)) < 1.0 and main.waypoint_name == "", "a clean road arrives whole")
+	player.global_position = amb_from
+	player.spawn_point = amb_spawn_before
+	Clock.day = amb_day_before
+	main.waypoint_name = ""
+	main.waypoint_position = Vector2.ZERO
+	for amb_body in main.world.get_children():
+		if amb_body is Dummy and (amb_body as Node2D).global_position.distance_to(amb_from.lerp(amb_target, 0.5)) < 400.0:
+			amb_body.queue_free()
+
 	# Animator breadth (M06): a held guard shows the block
 	# clip through the player's real animation sync.
 	var guard_was_held := player._guard_held

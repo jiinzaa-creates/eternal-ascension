@@ -4292,6 +4292,10 @@ func _travel_tests() -> void:
 	check(approx(Travel.hours_for(0.0), Travel.MIN_HOURS), "a short trip still costs the minimum time")
 	check(approx(Travel.hours_for(1000000.0), Travel.MAX_HOURS), "a cross-province trip is capped")
 	check(Travel.hours_for(4000.0) > Travel.hours_for(1000.0), "longer trips cost more time")
+	check(Travel.ambush_chance(1.0) == 0.0 and not Travel.ambushed(1.0, 0.0), "short roads are never waylaid")
+	check(Travel.ambush_chance(10.0) > Travel.ambush_chance(3.0), "the longer the road, the likelier the ambush")
+	check(Travel.ambush_chance(100.0) <= Travel.AMBUSH_CAP, "the road's danger is capped")
+	check(Travel.ambushed(4.0, 0.10) and not Travel.ambushed(4.0, 0.99), "the ambush roll is honoured at its boundary")
 	check(approx(Travel.hours_for(1000.0), Travel.MIN_HOURS), "short trips are floored at the minimum")
 	check(approx(Travel.hours_for(4000.0), 1.4), "four thousand units costs 1.4 hours")
 
