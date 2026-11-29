@@ -169,6 +169,12 @@ var library_open := false
 var journal_open := false
 var passives_open := false
 var realms_open := false
+var dialogue_open := false
+var dialogue_npc: Npc = null
+var dialogue_voice := "townsfolk"
+var dialogue_text := ""
+var dialogue_sub := ""
+var dialogue_road_asked := false
 var endgame_index := 0
 ## -1 until ENTER has armed the selected page; a second ENTER writes it.
 var endgame_confirm_index := -1
@@ -1131,7 +1137,7 @@ func _process(delta: float) -> void:
 			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sects_open or hierarchy_open \
 			or sect_ledger_open or council_open or player_sect_open or storylines_open or narrative_open \
 			or sect_seat_open or _name_edit != null \
-			or endgame_open or cultivation_open or library_open or journal_open or passives_open or realms_open or character_open or settings_open or menu_open:
+			or endgame_open or cultivation_open or library_open or journal_open or passives_open or realms_open or dialogue_open or character_open or settings_open or menu_open:
 		return
 
 	_tick_inheritance_trial(delta)
@@ -2928,6 +2934,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("open_library") or event.is_action_pressed("interact") \
 				or event.is_action_pressed("ui_cancel"):
 			_close_library()
+		return
+
+	if dialogue_open:
+		if event.is_action_pressed("skill_1"):
+			_dialogue_choose(0)
+			return
+		if event.is_action_pressed("skill_2"):
+			_dialogue_choose(1)
+			return
+		if event.is_action_pressed("skill_3"):
+			_dialogue_choose(2)
+			return
+		if event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
+			_close_dialogue()
+			return
 		return
 
 	if cultivation_open:
@@ -5287,6 +5308,58 @@ func _evaluate_narrative() -> void:
 # --------------------------------------------------------------- endgame ----
 
 
+## A conversation opens: their moment first (the schedule's small talk),
+## then what their voice makes of you, which the band decides.
+func _open_dialogue(npc: Npc, story_suffix: String) -> void:
+	dialogue_npc = npc
+	dialogue_voice = Dialogue.voice_for(npc.role, npc.sect_id, npc.archetype_id)
+	var bond: Dictionary = npc.bond_to_player()
+	var pick := Game.day * 31 + abs(npc.npc_id.hash())
+	dialogue_sub = Schedules.small_talk(npc.current_activity)
+	dialogue_text = Dialogue.greeting(dialogue_voice, Dialogue.band_for(int(bond.get("score", 0))), pick) + story_suffix
+	dialogue_road_asked = false
+	dialogue_open = true
+
+
+func _close_dialogue() -> void:
+	dialogue_open = false
+	dialogue_npc = null
+
+
+## The choices a conversation currently offers, in key order.
+func dialogue_choices() -> Array:
+	var out: Array = []
+	if dialogue_npc == null:
+		return out
+	if not dialogue_road_asked:
+		out.append({"id": "road", "label": "Ask about the road"})
+	if NpcDb.kind_day(Game.npc_memory, dialogue_npc.npc_id) != Game.day:
+		out.append({"id": "kind", "label": "Speak kindly"})
+	out.append({"id": "leave", "label": "Take your leave"})
+	return out
+
+
+func _dialogue_choose(index: int) -> void:
+	var choices := dialogue_choices()
+	if dialogue_npc == null or index < 0 or index >= choices.size():
+		return
+	var id := String((choices[index] as Dictionary).get("id", ""))
+	dialogue_sub = ""
+	if id == "leave":
+		_close_dialogue()
+		return
+	if id == "road":
+		dialogue_road_asked = true
+		dialogue_text = Dialogue.road_line(dialogue_voice, Game.day * 17 + abs(dialogue_npc.npc_id.hash()))
+		return
+	if id == "kind":
+		NpcDb.note_kind_day(Game.npc_memory, dialogue_npc.npc_id, Game.day)
+		var roll := Rng.stream("dialogue", abs(dialogue_npc.npc_id.hash()), Game.day).randf()
+		var success := roll < Dialogue.kind_chance(player.attrs.get_attr("char"))
+		NpcDb.adjust_regard(Game.npc_memory, dialogue_npc.npc_id, 4 if success else -2)
+		dialogue_text = Dialogue.kind_line(dialogue_voice, success)
+
+
 func toggle_realms() -> void:
 	if realms_open:
 		_close_realms()
@@ -7119,14 +7192,8 @@ func _talk(npc: Npc) -> void:
 		_teach_technique()
 		return
 	if npc.npc_id != "elder_bai":
-		var line := "%s (%s): \"%s\"" % [
-			npc.display_name, npc.role, Schedules.small_talk(npc.current_activity)]
-		# The band colours the greeting: a friend's face is not a stranger's.
-		var greeting := Relationships.greeting(String(bond.get("band", "")))
-		if greeting != "":
-			line += " " + greeting
-		line += story_suffix
-		Bus.toast.emit(line)
+		_open_dialogue(npc, story_suffix)
+		return
 		return
 
 	if quests.completed:

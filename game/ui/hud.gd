@@ -187,6 +187,7 @@ func _draw() -> void:
 	draw_journal_screen(player)
 	draw_passives_screen(player)
 	draw_realms_screen(player)
+	draw_dialogue_panel(player)
 	draw_chronicle(player)
 	draw_factions(player)
 	draw_sects(player)
@@ -1237,6 +1238,30 @@ func draw_narrative(_player: Player) -> void:
 
 ## The blank page: four resolutions, each page's proof and price, and the
 ## epilogue a written save keeps. A reading screen, frozen like the archive.
+func draw_dialogue_panel(player: Player) -> void:
+	if host == null or not bool(host.dialogue_open) or host.dialogue_npc == null:
+		return
+	var npc: Npc = host.dialogue_npc
+	var view := get_viewport_rect().size
+	var w := minf(760.0, maxf(320.0, view.x - 32.0))
+	var h := 148.0
+	var x := view.x * 0.5 - w * 0.5
+	var y := view.y - h - 18.0
+	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), Color("#b8c8d8", 0.45))
+	_text(Vector2(x + 24.0, y + 30.0), "%s - %s" % [npc.display_name, npc.role], 15, Color("#e8e4d8"))
+	_text(Vector2(x + w - 190.0, y + 30.0), npc.bond_line(), 11, MUTED)
+	var ly := y + 56.0
+	if String(host.dialogue_sub) != "":
+		_text(Vector2(x + 24.0, ly), _fit(String(host.dialogue_sub), 11, w - 48.0), 11, MUTED)
+		ly += 18.0
+	_text(Vector2(x + 24.0, ly), _fit("\"%s\"" % String(host.dialogue_text), 12, w - 48.0), 12, INK)
+	var labels: Array = []
+	var choices: Array = host.dialogue_choices()
+	for ci in choices.size():
+		labels.append("%d - %s" % [ci + 1, String((choices[ci] as Dictionary).get("label", ""))])
+	_text(Vector2(x + 24.0, y + h - 18.0), "    ".join(labels), 11, ACCENT)
+
+
 func draw_realms_screen(player: Player) -> void:
 	if host == null or not bool(host.realms_open):
 		return
