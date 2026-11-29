@@ -2425,6 +2425,16 @@ func use_selected_item() -> void:
 	if effect_id == "resurrect" or effect_id == "vessel":
 		Bus.toast.emit("The %s is not drunk. It is carried, against the day your body fails." % Items.label(item))
 		return
+	if effect_id == "poison":
+		# A venom is not drunk either. It is worked into the edge, and
+		# the edge carries it for a counted number of landed swings.
+		player.coat_weapon(effect, item)
+		_consume_inventory_item(String(item.get("id", "")))
+		gear_index = clampi(gear_index, 0, maxi(0, inventory_rows().size() - 1))
+		Bus.player_stats_changed.emit()
+		Bus.toast.emit("You work %s into the edge — %d strikes will carry it." % [
+			Items.label(item), int(player.poison_coat.get("strikes", 0))])
+		return
 	match effect_id:
 		"qi":
 			player.cultivation.qi = minf(player.cultivation.qi_max(player.stats), player.cultivation.qi + amount)

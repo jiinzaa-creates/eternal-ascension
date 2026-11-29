@@ -443,6 +443,30 @@
         "pill"
       ],
       "implicit": "Extends life by 25 years"
+    },
+    {
+      "id": "base.vial.serpent_venom",
+      "name": "Serpent Venom",
+      "slot": "consumable",
+      "ilvl": 2,
+      "weight": 1,
+      "value": 45,
+      "tags": [
+        "venom"
+      ],
+      "implicit": "Coats a weapon: 6 strikes of poison, 5 a second"
+    },
+    {
+      "id": "base.vial.widows_kiss",
+      "name": "Widow's Kiss",
+      "slot": "consumable",
+      "ilvl": 4,
+      "weight": 1,
+      "value": 110,
+      "tags": [
+        "venom"
+      ],
+      "implicit": "Coats a weapon: 8 strikes of poison, 9 a second"
     }
   ],
   "prefixes": [

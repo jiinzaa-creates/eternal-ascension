@@ -1,6 +1,6 @@
 class_name Status
 extends RefCounted
-## Timed combat statuses: burning, bleeding, chilled and shocked.
+## Timed combat statuses: burning, bleeding, chilled, shocked and poisoned.
 ##
 ## Every rule is pure. An entity owns an `Array` of entries and passes it here;
 ## `apply()` returns a new array, `advance()` returns the surviving entries plus
@@ -17,7 +17,7 @@ extends RefCounted
 ## DoT ticks every TICK seconds and is deliberately unblockable: a guard, armour
 ## and evasion are for blows, not for fire already in the blood.
 
-const IDS: Array[String] = ["burn", "bleed", "chill", "shock"]
+const IDS: Array[String] = ["burn", "bleed", "chill", "shock", "poison"]
 const MAX_STACKS := 3
 const TICK := 0.5
 const SLOW_CAP := 0.6
@@ -28,6 +28,7 @@ const DEFS := {
 	"bleed": {"name": "Bleeding", "color": "#d05060", "dot": true},
 	"chill": {"name": "Chilled", "color": "#7fc8e8", "dot": false},
 	"shock": {"name": "Shocked", "color": "#c0a0ff", "dot": false},
+	"poison": {"name": "Poisoned", "color": "#8fd050", "dot": true},
 }
 
 

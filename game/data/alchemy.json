@@ -287,6 +287,60 @@
         "amount": 25
       },
       "desc": "Years, distilled. Nobody remembers who first dared it; the steam remembers."
+    },
+    {
+      "id": "potion.serpent_venom",
+      "name": "Serpent Venom",
+      "profession": "profession.alchemist",
+      "level": 1,
+      "base": "base.vial.serpent_venom",
+      "materials": [
+        {
+          "material": "herb",
+          "count": 3
+        },
+        {
+          "material": "core",
+          "count": 1
+        }
+      ],
+      "stones": 40,
+      "realm": 2,
+      "failure_chance": 0.1,
+      "effect": {
+        "id": "poison",
+        "amount": 5,
+        "strikes": 6,
+        "duration": 4.0
+      },
+      "desc": "Not drunk — worked into an edge. Six strikes carry it, and what it enters, it keeps eating."
+    },
+    {
+      "id": "potion.widows_kiss",
+      "name": "Widow's Kiss",
+      "profession": "profession.alchemist",
+      "level": 2,
+      "base": "base.vial.widows_kiss",
+      "materials": [
+        {
+          "material": "herb",
+          "count": 5
+        },
+        {
+          "material": "essence",
+          "count": 2
+        }
+      ],
+      "stones": 90,
+      "realm": 4,
+      "failure_chance": 0.15,
+      "effect": {
+        "id": "poison",
+        "amount": 9,
+        "strikes": 8,
+        "duration": 5.0
+      },
+      "desc": "A stronger courtship. Eight strikes, and the wound keeps her company for five seconds a touch."
     }
   ],
   "cauldrons": [

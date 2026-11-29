@@ -125,7 +125,45 @@ var _last_karma := 0
 var poise := Poise.new(40.0)
 ## Live combat statuses (burn, bleed, chill, shock). Transient, never saved.
 var statuses: Array = []
+## The venom currently worked into the weapon's edge: {strikes, dps,
+## duration}. A coat is spent a strike at a time by landed swings and
+## is gone when the strikes are. It is a combat state, not saved —
+## the same standing as a buff.
+var poison_coat: Dictionary = {}
 var _knock := Vector2.ZERO
+
+
+## Works a venom into the edge. A fresh coat replaces the old one
+## whole — venoms do not mix. The brew's potency is its strength:
+## effect_amount has already folded it into the damage per second.
+func coat_weapon(effect: Dictionary, item: Dictionary) -> void:
+	poison_coat = {
+		"strikes": maxi(1, int(effect.get("strikes", 6))),
+		"dps": Alchemy.effect_amount(effect, item),
+		"duration": maxf(0.5, float(effect.get("duration", 4.0))),
+		"name": String(item.get("name", "venom")),
+	}
+
+
+## The status payload a landed blow carries while the edge is wet.
+func poison_payload() -> Dictionary:
+	if poison_coat.is_empty():
+		return {}
+	return {"id": "poison", "duration": float(poison_coat.get("duration", 4.0)),
+		"magnitude": float(poison_coat.get("dps", 0.0))}
+
+
+## Spends one strike of the coat after a swing that landed. Returns
+## true when that was the last of the venom.
+func spend_poison_strike() -> bool:
+	if poison_coat.is_empty():
+		return false
+	var left := int(poison_coat.get("strikes", 0)) - 1
+	if left <= 0:
+		poison_coat = {}
+		return true
+	poison_coat["strikes"] = left
+	return false
 
 
 func _ready() -> void:
@@ -1146,6 +1184,9 @@ func _resolve_melee(attack: Dictionary, strike: Dictionary) -> void:
 	## spell zone's `leeched` rule. It must never end the swing early: an arc
 	## that stops at its first body is not an arc.
 	var leeched := false
+	## A poisoned edge spends one strike per swing that lands, however
+	## many bodies the swing cuts — the same once-per-swing shape.
+	var coated := false
 	for enemy in Combat.targets(global_position, _facing, box, get_tree().get_nodes_in_group("enemy"), RADIUS):
 		var final := Damage.resolve(float(strike["amount"]), 0.0, float(strike["power"]))
 		var dealt := 0.0
@@ -1166,6 +1207,13 @@ func _resolve_melee(attack: Dictionary, strike: Dictionary) -> void:
 		if lifesteal > 0.0 and not leeched:
 			heal(dealt * lifesteal)
 			leeched = true
+		var payload := poison_payload()
+		if not payload.is_empty() and enemy is Dummy:
+			var body := enemy as Dummy
+			body.statuses = Status.apply(body.statuses, payload)
+			coated = true
+	if coated and spend_poison_strike():
+		Bus.toast.emit("The venom on your edge is spent.")
 
 
 ## Effects join the World layer so they Y-sort and are freed with it. Position is

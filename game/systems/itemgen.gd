@@ -32,6 +32,21 @@ func generate(ilvl: int = 1, key: int = 0, counter: int = 0, force_rarity: int =
 	var base := _pick_base(r, ilvl, force_slot, force_base)
 	if base.is_empty():
 		return {}
+	## A forced rarity is a promise about gear — rarity is zeroed for
+	## anything that is not equipment below — so a caller who forces
+	## one without pinning a slot or a base is asking for equipment.
+	## Re-pick among equipment bases rather than hand back a common
+	## consumable the promise cannot cover.
+	if force_rarity >= 0 and force_slot == "" and force_base == "" \
+			and not is_equipment_slot(String(base.get("slot", ""))):
+		var guard := 0
+		while guard < 8 and not is_equipment_slot(String(base.get("slot", ""))):
+			base = _pick_base(r, ilvl, force_slot, force_base)
+			guard += 1
+			if base.is_empty():
+				return {}
+		if not is_equipment_slot(String(base.get("slot", ""))):
+			return {}
 
 	var rarity := force_rarity
 	if rarity < 0:

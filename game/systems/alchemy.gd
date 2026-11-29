@@ -12,9 +12,10 @@ extends RefCounted
 ## none); it raises potency, which is why two pills of the same base can differ.
 
 const STATION := "station.alchemy"
-const EFFECTS: Array[String] = ["qi", "heal", "cleanse", "lifespan", "resurrect", "vessel"]
+const EFFECTS: Array[String] = ["qi", "heal", "cleanse", "lifespan", "resurrect", "vessel", "poison"]
 const EFFECT_LABELS := {"qi": "Qi", "heal": "health", "cleanse": "contamination",
-	"lifespan": "years of life", "resurrect": "a cheated death", "vessel": "a waiting body"}
+	"lifespan": "years of life", "resurrect": "a cheated death", "vessel": "a waiting body",
+	"poison": "venom"}
 ## Potency gained per point of INT quality above an ordinary smith.
 const POTENCY_PER_QUALITY := 0.35
 ## Extra potency for an exceptional brew (the quality roll).
@@ -115,6 +116,9 @@ static func effect_text(recipe: Dictionary) -> String:
 	var label := String(EFFECT_LABELS.get(id, id))
 	if id == "cleanse":
 		return "Purges %.0f contamination" % amount
+	if id == "poison":
+		return "Coats a weapon: %d strikes of venom, %.0f a second for %.0f seconds" % [
+			int(effect.get("strikes", 6)), amount, float(effect.get("duration", 4.0))]
 	return "Restores %.0f %s" % [amount, label]
 
 
