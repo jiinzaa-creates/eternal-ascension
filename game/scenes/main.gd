@@ -8706,7 +8706,12 @@ func _tick_occurrence() -> void:
 				entry["strength"] = clampi(int(entry["strength"]) + int(fate["strength"]), 0, 130)
 				entry["treasury"] = clampi(int(entry["treasury"]) + int(fate["treasury"]), -100, 2000)
 				sects[String(fate["sect_id"])] = entry
-				Game.sect_world["sects"] = sects
+			if String(fate.get("rival_id", "")) != "" and sects.has(String(fate["rival_id"])):
+				var rival_entry: Dictionary = sects[String(fate["rival_id"])]
+				rival_entry["strength"] = clampi(int(rival_entry["strength"]) + int(fate.get("rival_strength", 0)), 0, 130)
+				rival_entry["treasury"] = clampi(int(rival_entry["treasury"]) + int(fate.get("rival_treasury", 0)), -100, 2000)
+				sects[String(fate["rival_id"])] = rival_entry
+			Game.sect_world["sects"] = sects
 		match String(done.get("kind", "")):
 			"expedition":
 				Bus.toast.emit("%s's expedition %s." % [String(Sects.sect(String(done.get("sect_id", ""))).get("name", "A sect")), String(fate.get("line", ""))])
@@ -8714,6 +8719,14 @@ func _tick_occurrence() -> void:
 				Bus.toast.emit("The incursion in %s breaks up and scatters." % _region_name_of(int(done.get("region_index", -1))))
 			"caravan":
 				Bus.toast.emit("The caravan moves on from %s." % _region_name_of(int(done.get("region_index", -1))))
+			"master":
+				Bus.toast.emit("The wandering master leaves %s. %s stands stronger for his teaching." % [
+					_region_name_of(int(done.get("region_index", -1))),
+					String(Sects.sect(String(done.get("sect_id", ""))).get("name", "His hosts"))])
+			"crisis":
+				Bus.toast.emit("The crisis between %s and %s burns itself out - both houses are poorer for it." % [
+					String(Sects.sect(String(done.get("sect_id", ""))).get("name", "One house")),
+					String(Sects.sect(String(done.get("rival_id", ""))).get("name", "the other"))])
 		Game.occurrence = {}
 	if Game.occurrence.is_empty():
 		var started := Occurrences.roll_start(Clock.day, Game.world_seed, continent, Game.sect_world)
@@ -8728,6 +8741,15 @@ func _tick_occurrence() -> void:
 					Bus.toast.emit("An expedition of %s sets out for the hidden realms." % String(Sects.sect(String(started.get("sect_id", ""))).get("name", "A sect")))
 				"caravan":
 					Bus.toast.emit("A pilgrim caravan crowds the market in %s - prices soften while it stays." % _region_name_of(int(started.get("region_index", -1))))
+				"master":
+					Bus.toast.emit("A wandering master walks %s in the company of %s - the beasts keep their distance." % [
+						_region_name_of(int(started.get("region_index", -1))),
+						String(Sects.sect(String(started.get("sect_id", ""))).get("name", "a sect"))])
+				"crisis":
+					Bus.toast.emit("Word comes in - %s and %s are at odds. Prices harden in %s." % [
+						String(Sects.sect(String(started.get("sect_id", ""))).get("name", "Two houses")),
+						String(Sects.sect(String(started.get("rival_id", ""))).get("name", "another")),
+						_region_name_of(int(started.get("region_index", -1)))])
 
 
 func _region_name_of(index: int) -> String:
@@ -8750,6 +8772,16 @@ func occurrence_line() -> String:
 				int(Game.occurrence.get("ends_day", 0))]
 		"caravan":
 			return "Caravan at %s - prices soft until day %d" % [
+				_region_name_of(int(Game.occurrence.get("region_index", -1))),
+				int(Game.occurrence.get("ends_day", 0))]
+		"master":
+			return "Wandering master walks %s - the wilds are calm until day %d" % [
+				_region_name_of(int(Game.occurrence.get("region_index", -1))),
+				int(Game.occurrence.get("ends_day", 0))]
+		"crisis":
+			return "Crisis: %s and %s at odds - prices hard in %s until day %d" % [
+				String(Sects.sect(String(Game.occurrence.get("sect_id", ""))).get("name", "Two houses")),
+				String(Sects.sect(String(Game.occurrence.get("rival_id", ""))).get("name", "another")),
 				_region_name_of(int(Game.occurrence.get("region_index", -1))),
 				int(Game.occurrence.get("ends_day", 0))]
 	return ""

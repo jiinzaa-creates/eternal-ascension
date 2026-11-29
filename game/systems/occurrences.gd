@@ -20,13 +20,15 @@ static func sanitize(raw: Variant) -> Dictionary:
 		return {}
 	var source: Dictionary = raw
 	var kind := String(source.get("kind", ""))
-	if kind != "incursion" and kind != "expedition" and kind != "caravan":
+	if kind != "incursion" and kind != "expedition" and kind != "caravan" \
+			and kind != "master" and kind != "crisis":
 		return {}
 	return {
 		"kind": kind,
 		"region_index": int(source.get("region_index", -1)),
 		"species_id": String(source.get("species_id", "")),
 		"sect_id": String(source.get("sect_id", "")),
+		"rival_id": String(source.get("rival_id", "")),
 		"family": String(source.get("family", "")),
 		"started_day": int(source.get("started_day", 0)),
 		"ends_day": int(source.get("ends_day", 0)),
@@ -47,33 +49,50 @@ static func roll_start(day: int, world_seed: int, continent: Dictionary, sect_wo
 		return {}
 	var pick := Rng.stream_from(world_seed, "occurrence_kind", day * 7)
 	var kind_roll := pick.randf()
-	if kind_roll < 0.45:
+	if kind_roll < 0.40:
 		var region: Dictionary = regions[pick.randi_range(0, regions.size() - 1)]
 		var beasts: Array = DB.spirit_beasts
 		if beasts.is_empty():
 			return {}
 		var species: Dictionary = beasts[pick.randi_range(0, beasts.size() - 1)]
 		return {"kind": "incursion", "region_index": int(region.get("index", -1)),
-			"species_id": String(species.get("id", "")), "sect_id": "", "family": "",
+			"species_id": String(species.get("id", "")), "sect_id": "", "rival_id": "", "family": "",
 			"started_day": day, "ends_day": day + 3, "progress": 0}
-	if kind_roll < 0.75:
-		var standing: Array = []
-		for value in Sects.sects():
-			var sect: Dictionary = value
-			var id := String(sect.get("id", ""))
-			if not SectWorld.is_fallen(sect_world, id):
-				standing.append(id)
+	var standing: Array = []
+	for value in Sects.sects():
+		var sect_entry: Dictionary = value
+		var sect_key := String(sect_entry.get("id", ""))
+		if not SectWorld.is_fallen(sect_world, sect_key):
+			standing.append(sect_key)
+	if kind_roll < 0.65:
 		if standing.is_empty():
 			return {}
 		var families := HiddenRealms.families()
 		return {"kind": "expedition", "region_index": -1, "species_id": "",
-			"sect_id": String(standing[pick.randi_range(0, standing.size() - 1)]),
+			"sect_id": String(standing[pick.randi_range(0, standing.size() - 1)]), "rival_id": "",
 			"family": String(families[pick.randi_range(0, families.size() - 1)].get("id", "")) if not families.is_empty() else "",
 			"started_day": day, "ends_day": day + 3, "progress": 0}
 	var region: Dictionary = regions[pick.randi_range(0, regions.size() - 1)]
-	return {"kind": "caravan", "region_index": int(region.get("index", -1)),
-		"species_id": "", "sect_id": "", "family": "",
-		"started_day": day, "ends_day": day + 2, "progress": 0}
+	if kind_roll < 0.80:
+		return {"kind": "caravan", "region_index": int(region.get("index", -1)),
+			"species_id": "", "sect_id": "", "rival_id": "", "family": "",
+			"started_day": day, "ends_day": day + 2, "progress": 0}
+	if kind_roll < 0.90:
+		if standing.is_empty():
+			return {}
+		return {"kind": "master", "region_index": int(region.get("index", -1)),
+			"species_id": "", "sect_id": String(standing[pick.randi_range(0, standing.size() - 1)]),
+			"rival_id": "", "family": "",
+			"started_day": day, "ends_day": day + 3, "progress": 0}
+	if standing.size() < 2:
+		return {}
+	var first := pick.randi_range(0, standing.size() - 1)
+	var second := pick.randi_range(0, standing.size() - 1)
+	if second == first:
+		second = (first + 1) % standing.size()
+	return {"kind": "crisis", "region_index": int(region.get("index", -1)),
+		"species_id": "", "sect_id": String(standing[first]), "rival_id": String(standing[second]),
+		"family": "", "started_day": day, "ends_day": day + 3, "progress": 0}
 
 
 ## What the end of an occurrence does. Expeditions move real
@@ -89,18 +108,33 @@ static func resolve(state: Dictionary, world_seed: int) -> Dictionary:
 			"line": "returns diminished, its party half the size it left"}
 	if kind == "incursion":
 		return {"sect_id": "", "strength": 0, "treasury": 0, "line": "breaks up and scatters"}
+	if kind == "master":
+		return {"sect_id": String(state.get("sect_id", "")), "strength": 4, "treasury": 0,
+			"line": "departs, his teaching left behind"}
+	if kind == "crisis":
+		return {"sect_id": String(state.get("sect_id", "")), "strength": -3, "treasury": -30,
+			"rival_id": String(state.get("rival_id", "")), "rival_strength": -2, "rival_treasury": -30,
+			"line": "burns itself out"}
 	return {"sect_id": "", "strength": 0, "treasury": 0, "line": "moves on"}
 
 
 static func price_factor(state: Dictionary, region_index: int) -> float:
-	if String(state.get("kind", "")) == "caravan" and int(state.get("region_index", -2)) == region_index:
+	if int(state.get("region_index", -2)) != region_index:
+		return 1.0
+	if String(state.get("kind", "")) == "caravan":
 		return 0.85
+	if String(state.get("kind", "")) == "crisis":
+		return 1.15
 	return 1.0
 
 
 static func spawn_bonus(state: Dictionary, region_index: int) -> int:
-	if String(state.get("kind", "")) == "incursion" and int(state.get("region_index", -2)) == region_index:
+	if int(state.get("region_index", -2)) != region_index:
+		return 0
+	if String(state.get("kind", "")) == "incursion":
 		return 6
+	if String(state.get("kind", "")) == "master":
+		return -3
 	return 0
 
 
