@@ -133,26 +133,55 @@ var _story_day := 0
 var chronicle_open := false
 ## The faction screen: who stands where with whom, and what that buys.
 var factions_open := false
+## The Sect window: the seven sect screens are tabs of one window (the
+## Cultivator's Record pattern) — one open state, one tab, one freeze, one
+## input branch. The per-screen flags below are read-only views of that
+## state, true exactly when the window stands on their tab, so the HUD,
+## the freeze chain and the tests keep their meaning.
+const SECT_TAB_CODEX := 0
+const SECT_TAB_HIERARCHY := 1
+const SECT_TAB_LEDGER := 2
+const SECT_TAB_SEAT := 3
+const SECT_TAB_COUNCIL := 4
+const SECT_TAB_HALL := 5
+const SECT_TAB_STORYLINES := 6
+const SECT_TAB_COUNT := 7
+var sect_open := false
+var sect_tab := SECT_TAB_CODEX
 ## The sect codex: twelve houses, their seats, economies, fault lines and arts.
-var sects_open := false
+var sects_open: bool:
+	get:
+		return sect_open and sect_tab == SECT_TAB_CODEX
 ## The sect hierarchy: the ladder, who holds each rung, and where the player stands.
-var hierarchy_open := false
+var hierarchy_open: bool:
+	get:
+		return sect_open and sect_tab == SECT_TAB_HIERARCHY
 ## The sect ledger: stipend, donations and the quartermaster's shelf.
-var sect_ledger_open := false
+var sect_ledger_open: bool:
+	get:
+		return sect_open and sect_tab == SECT_TAB_LEDGER
 var sect_ledger_index := 0
-var sect_seat_open := false
+var sect_seat_open: bool:
+	get:
+		return sect_open and sect_tab == SECT_TAB_SEAT
 var sect_seat_index := 0
 var current_sect_id := ""
 ## The council: three blocs, their support, and the vote on the master's seat.
-var council_open := false
+var council_open: bool:
+	get:
+		return sect_open and sect_tab == SECT_TAB_COUNCIL
 var council_index := 0
 ## The player's own hall: founding, roster and the daily levy.
-var player_sect_open := false
+var player_sect_open: bool:
+	get:
+		return sect_open and sect_tab == SECT_TAB_HALL
 var player_sect_index := 0
 ## The twelve houses' own stories: one three-chapter arc each, decided on a
 ## dedicated reading screen. State lives here; the rules live in SectStorylines.
 var storylines: SectStorylines
-var storylines_open := false
+var storylines_open: bool:
+	get:
+		return sect_open and sect_tab == SECT_TAB_STORYLINES
 var storyline_index := 0
 ## The province's four archaeological threads. Records open from real progress
 ## and are read on a frozen archive screen; the rules live in MainNarrative.
@@ -1131,9 +1160,9 @@ func _process(delta: float) -> void:
 	# The continent map is a reading screen: it freezes play instead of letting
 	# the player walk blind behind an opaque overlay.
 	if (world_map != null and world_map.visible) or shop_open or travel_open or bars_open or gear_open \
-			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sects_open or hierarchy_open \
-			or sect_ledger_open or council_open or player_sect_open or storylines_open or narrative_open \
-			or sect_seat_open or _name_edit != null \
+			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sect_open \
+			or narrative_open \
+			or _name_edit != null \
 			or endgame_open or record_open or dialogue_open or character_open or settings_open or menu_open:
 		return
 
@@ -2784,100 +2813,75 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_factions()
 		return
 
-	if sects_open:
-		if event.is_action_pressed("open_sects") or event.is_action_pressed("interact") \
-				or event.is_action_pressed("ui_cancel"):
-			_close_sects()
-		return
-
-	if hierarchy_open:
-		if event.is_action_pressed("open_hierarchy") or event.is_action_pressed("interact") \
-				or event.is_action_pressed("ui_cancel"):
-			_close_hierarchy()
-		return
-
-	if sect_ledger_open:
-		if event.is_action_pressed("open_ledger") or event.is_action_pressed("interact") \
-				or event.is_action_pressed("ui_cancel"):
-			_close_sect_ledger()
-			return
-		if event.is_action_pressed("ui_down"):
-			sect_ledger_index = mini(sect_ledger_index + 1, maxi(0, sect_ledger_rows().size() - 1))
-			return
-		if event.is_action_pressed("ui_up"):
-			sect_ledger_index = maxi(0, sect_ledger_index - 1)
-			return
-		if event.is_action_pressed("accept"):
-			_sect_ledger_activate(sect_ledger_index)
-			return
-		return
-
 	if _name_edit != null:
 		if event.is_action_pressed("ui_cancel"):
 			_cancel_founding()
 		return
 
-	if sect_seat_open:
+	if sect_open:
+		# A family hotkey pressed on its own tab closes the window; on any
+		# other tab it switches. E and Esc always close. Number keys switch
+		# tabs directly, as they do in the Cultivator's Record. The founding
+		# name edit sits above this branch: Esc there cancels the naming,
+		# never the window.
+		var sect_hotkeys := {
+			"open_sects": SECT_TAB_CODEX,
+			"open_hierarchy": SECT_TAB_HIERARCHY,
+			"open_ledger": SECT_TAB_LEDGER,
+			"open_council": SECT_TAB_COUNCIL,
+			"open_player_sect": SECT_TAB_HALL,
+			"open_storylines": SECT_TAB_STORYLINES,
+		}
+		for action in sect_hotkeys:
+			if event.is_action_pressed(action):
+				if sect_tab == int(sect_hotkeys[action]):
+					_close_sect_window()
+				else:
+					_switch_sect_tab(int(sect_hotkeys[action]))
+				return
 		if event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
-			_close_sect_seat()
+			_close_sect_window()
 			return
-		if event.is_action_pressed("ui_down"):
-			sect_seat_index = mini(sect_seat_index + 1, maxi(0, sect_seat_rows().size() - 1))
-			return
-		if event.is_action_pressed("ui_up"):
-			sect_seat_index = maxi(0, sect_seat_index - 1)
-			return
-		if event.is_action_pressed("accept"):
-			_sect_seat_activate(sect_seat_index)
-			return
-		return
-
-	if council_open:
-		if event.is_action_pressed("open_council") or event.is_action_pressed("interact") \
-				or event.is_action_pressed("ui_cancel"):
-			_close_council()
-			return
-		if event.is_action_pressed("ui_down"):
-			council_index = mini(council_index + 1, maxi(0, council_rows().size() - 1))
-			return
-		if event.is_action_pressed("ui_up"):
-			council_index = maxi(0, council_index - 1)
-			return
-		if event.is_action_pressed("accept"):
-			_council_activate(council_index)
-			return
-		return
-
-	if player_sect_open:
-		if event.is_action_pressed("open_player_sect") or event.is_action_pressed("interact") \
-				or event.is_action_pressed("ui_cancel"):
-			_close_player_sect()
-			return
-		if event.is_action_pressed("ui_down"):
-			player_sect_index = mini(player_sect_index + 1, maxi(0, player_sect_rows().size() - 1))
-			return
-		if event.is_action_pressed("ui_up"):
-			player_sect_index = maxi(0, player_sect_index - 1)
-			return
-		if event.is_action_pressed("accept"):
-			_player_sect_activate(player_sect_index)
-			return
-		return
-
-	if storylines_open:
-		if event.is_action_pressed("open_storylines") or event.is_action_pressed("interact") \
-				or event.is_action_pressed("ui_cancel"):
-			_close_storylines()
-			return
-		if event.is_action_pressed("ui_down"):
-			storyline_index = mini(storyline_index + 1, maxi(0, storyline_rows().size() - 1))
-			return
-		if event.is_action_pressed("ui_up"):
-			storyline_index = maxi(0, storyline_index - 1)
-			return
-		if event.is_action_pressed("accept"):
-			_storylines_activate(storyline_index)
-			return
+		for i in SECT_TAB_COUNT:
+			if event.is_action_pressed("skill_%d" % (i + 1)):
+				_switch_sect_tab(i)
+				return
+		match sect_tab:
+			SECT_TAB_LEDGER:
+				if event.is_action_pressed("ui_down"):
+					sect_ledger_index = mini(sect_ledger_index + 1, maxi(0, sect_ledger_rows().size() - 1))
+				elif event.is_action_pressed("ui_up"):
+					sect_ledger_index = maxi(0, sect_ledger_index - 1)
+				elif event.is_action_pressed("accept"):
+					_sect_ledger_activate(sect_ledger_index)
+			SECT_TAB_SEAT:
+				if event.is_action_pressed("ui_down"):
+					sect_seat_index = mini(sect_seat_index + 1, maxi(0, sect_seat_rows().size() - 1))
+				elif event.is_action_pressed("ui_up"):
+					sect_seat_index = maxi(0, sect_seat_index - 1)
+				elif event.is_action_pressed("accept"):
+					_sect_seat_activate(sect_seat_index)
+			SECT_TAB_COUNCIL:
+				if event.is_action_pressed("ui_down"):
+					council_index = mini(council_index + 1, maxi(0, council_rows().size() - 1))
+				elif event.is_action_pressed("ui_up"):
+					council_index = maxi(0, council_index - 1)
+				elif event.is_action_pressed("accept"):
+					_council_activate(council_index)
+			SECT_TAB_HALL:
+				if event.is_action_pressed("ui_down"):
+					player_sect_index = mini(player_sect_index + 1, maxi(0, player_sect_rows().size() - 1))
+				elif event.is_action_pressed("ui_up"):
+					player_sect_index = maxi(0, player_sect_index - 1)
+				elif event.is_action_pressed("accept"):
+					_player_sect_activate(player_sect_index)
+			SECT_TAB_STORYLINES:
+				if event.is_action_pressed("ui_down"):
+					storyline_index = mini(storyline_index + 1, maxi(0, storyline_rows().size() - 1))
+				elif event.is_action_pressed("ui_up"):
+					storyline_index = maxi(0, storyline_index - 1)
+				elif event.is_action_pressed("accept"):
+					_storylines_activate(storyline_index)
 		return
 
 	if narrative_open:
@@ -3695,28 +3699,107 @@ func faction_rows() -> Array:
 # ------------------------------------------------------------------ sects ----
 
 
-func toggle_sects() -> void:
-	if sects_open:
-		_close_sects()
-	else:
-		_open_sects()
-
-
-func _open_sects() -> void:
+## One door for the whole sect family: opens the window on a tab, freezing
+## play the way every sect screen always did (the gate's seat page included —
+## it was the one screen that never froze). Each tab's cursor is clamped on
+## entry, exactly as its own opener used to do.
+func _open_sect_window(tab: int) -> void:
 	if player == null or String(phase) != "play":
 		return
-	sects_open = true
+	sect_tab = clampi(tab, 0, SECT_TAB_COUNT - 1)
+	sect_open = true
+	_clamp_sect_cursor()
 	player.set_physics_process(false)
 	player.set_process(false)
 
 
-func _close_sects() -> void:
-	if not sects_open:
+func _close_sect_window() -> void:
+	if not sect_open:
 		return
-	sects_open = false
+	sect_open = false
 	if player != null:
 		player.set_physics_process(true)
 		player.set_process(true)
+
+
+## Tab switches keep the window (and the freeze); only the cursor rules of
+## the newly shown tab apply.
+func _switch_sect_tab(tab: int) -> void:
+	sect_tab = clampi(tab, 0, SECT_TAB_COUNT - 1)
+	_clamp_sect_cursor()
+
+
+func _clamp_sect_cursor() -> void:
+	match sect_tab:
+		SECT_TAB_LEDGER:
+			sect_ledger_index = clampi(sect_ledger_index, 0, maxi(0, sect_ledger_rows().size() - 1))
+		SECT_TAB_COUNCIL:
+			council_index = clampi(council_index, 0, maxi(0, council_rows().size() - 1))
+		SECT_TAB_HALL:
+			player_sect_index = clampi(player_sect_index, 0, maxi(0, player_sect_rows().size() - 1))
+		SECT_TAB_STORYLINES:
+			storyline_index = clampi(storyline_index, 0, maxi(0, storyline_rows().size() - 1))
+
+
+## The family's legacy doors — the menu hub, the load path and the tests
+## still knock on the per-screen names; every one routes through the window.
+func _open_sects() -> void:
+	_open_sect_window(SECT_TAB_CODEX)
+
+
+func _close_sects() -> void:
+	_close_sect_window()
+
+
+func _open_hierarchy() -> void:
+	_open_sect_window(SECT_TAB_HIERARCHY)
+
+
+func _close_hierarchy() -> void:
+	_close_sect_window()
+
+
+func _open_sect_ledger() -> void:
+	_open_sect_window(SECT_TAB_LEDGER)
+
+
+func _close_sect_ledger() -> void:
+	_close_sect_window()
+
+
+func _close_sect_seat() -> void:
+	_close_sect_window()
+
+
+func _open_council() -> void:
+	_open_sect_window(SECT_TAB_COUNCIL)
+
+
+func _close_council() -> void:
+	_close_sect_window()
+
+
+func _open_player_sect() -> void:
+	_open_sect_window(SECT_TAB_HALL)
+
+
+func _close_player_sect() -> void:
+	_close_sect_window()
+
+
+func _open_storylines() -> void:
+	_open_sect_window(SECT_TAB_STORYLINES)
+
+
+func _close_storylines() -> void:
+	_close_sect_window()
+
+
+func toggle_sects() -> void:
+	if sects_open:
+		_close_sect_window()
+	else:
+		_open_sect_window(SECT_TAB_CODEX)
 
 
 ## The codex is content, not state: one row per authored sect, with the local
@@ -3737,26 +3820,9 @@ func sect_rows() -> Array:
 
 func toggle_hierarchy() -> void:
 	if hierarchy_open:
-		_close_hierarchy()
+		_close_sect_window()
 	else:
-		_open_hierarchy()
-
-
-func _open_hierarchy() -> void:
-	if player == null or String(phase) != "play":
-		return
-	hierarchy_open = true
-	player.set_physics_process(false)
-	player.set_process(false)
-
-
-func _close_hierarchy() -> void:
-	if not hierarchy_open:
-		return
-	hierarchy_open = false
-	if player != null:
-		player.set_physics_process(true)
-		player.set_process(true)
+		_open_sect_window(SECT_TAB_HIERARCHY)
 
 
 ## Every rung and office, with the residents who hold it and whether it is the
@@ -3801,38 +3867,17 @@ func hierarchy_rows() -> Array:
 
 func toggle_sect_ledger() -> void:
 	if sect_ledger_open:
-		_close_sect_ledger()
+		_close_sect_window()
 	else:
-		_open_sect_ledger()
+		_open_sect_window(SECT_TAB_LEDGER)
 
-
-func _open_sect_ledger() -> void:
-	if player == null or String(phase) != "play":
-		return
-	sect_ledger_open = true
-	sect_ledger_index = clampi(sect_ledger_index, 0, maxi(0, sect_ledger_rows().size() - 1))
-	player.set_physics_process(false)
-	player.set_process(false)
-
-
-func _close_sect_ledger() -> void:
-	if not sect_ledger_open:
-		return
-	sect_ledger_open = false
-	if player != null:
-		player.set_physics_process(true)
-		player.set_process(true)
 
 func _open_sect_seat(sect_id: String) -> void:
 	if Sects.sect(sect_id).is_empty():
 		return
 	current_sect_id = sect_id
 	sect_seat_index = 0
-	sect_seat_open = true
-
-
-func _close_sect_seat() -> void:
-	sect_seat_open = false
+	_open_sect_window(SECT_TAB_SEAT)
 
 
 ## The player's rank inside one established house, or "" when they hold no
@@ -4195,27 +4240,9 @@ func _sect_buy_service(row: Dictionary) -> void:
 
 func toggle_council() -> void:
 	if council_open:
-		_close_council()
+		_close_sect_window()
 	else:
-		_open_council()
-
-
-func _open_council() -> void:
-	if player == null or String(phase) != "play":
-		return
-	council_open = true
-	council_index = clampi(council_index, 0, maxi(0, council_rows().size() - 1))
-	player.set_physics_process(false)
-	player.set_process(false)
-
-
-func _close_council() -> void:
-	if not council_open:
-		return
-	council_open = false
-	if player != null:
-		player.set_physics_process(true)
-		player.set_process(true)
+		_open_sect_window(SECT_TAB_COUNCIL)
 
 
 ## Three blocs plus the vote. Support is derived from the saved investment map;
@@ -4309,27 +4336,9 @@ func _council_vote() -> void:
 
 func toggle_player_sect() -> void:
 	if player_sect_open:
-		_close_player_sect()
+		_close_sect_window()
 	else:
-		_open_player_sect()
-
-
-func _open_player_sect() -> void:
-	if player == null or String(phase) != "play":
-		return
-	player_sect_open = true
-	player_sect_index = clampi(player_sect_index, 0, maxi(0, player_sect_rows().size() - 1))
-	player.set_physics_process(false)
-	player.set_process(false)
-
-
-func _close_player_sect() -> void:
-	if not player_sect_open:
-		return
-	player_sect_open = false
-	if player != null:
-		player.set_physics_process(true)
-		player.set_process(true)
+		_open_sect_window(SECT_TAB_HALL)
 
 
 ## The real people standing in the hall. A member who is not currently spawned
@@ -5107,27 +5116,9 @@ func _sect_service_item(entry: Dictionary) -> Dictionary:
 
 func toggle_storylines() -> void:
 	if storylines_open:
-		_close_storylines()
+		_close_sect_window()
 	else:
-		_open_storylines()
-
-
-func _open_storylines() -> void:
-	if player == null or String(phase) != "play":
-		return
-	storylines_open = true
-	storyline_index = clampi(storyline_index, 0, maxi(0, storyline_rows().size() - 1))
-	player.set_physics_process(false)
-	player.set_process(false)
-
-
-func _close_storylines() -> void:
-	if not storylines_open:
-		return
-	storylines_open = false
-	if player != null:
-		player.set_physics_process(true)
-		player.set_process(true)
+		_open_sect_window(SECT_TAB_STORYLINES)
 
 
 # -------------------------------------------------------- main narrative ----
