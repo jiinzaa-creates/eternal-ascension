@@ -1419,6 +1419,12 @@ func _run() -> void:
 	check(not helm_found.is_empty() and String(helm_found.get("slot", "")) == "helmet",
 		"a treasure helm can be found")
 	var helm_before: Dictionary = player.equipment.duplicate(true)
+	# The comparison starts from an emptied helmet slot: what the sheet
+	# already wore there is another block's business, and CI's world
+	# does not guarantee an empty slot (this check failed there once
+	# on exactly that assumption, Phase F's run).
+	player.equipment["helmet"] = {}
+	player.rebuild_stats()
 	var armor_before: float = player.stats.armor()
 	player.equipment["helmet"] = helm_found
 	player.rebuild_stats()
