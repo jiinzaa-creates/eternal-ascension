@@ -1293,6 +1293,62 @@ func _run() -> void:
 	await get_tree().process_frame
 	check(fluid_dummy.animator.time > 0.0, "an enemy's animation advances at render rate")
 	fluid_dummy.queue_free()
+
+	# Fuller motion: the founder's new pose sets are filed, and the
+	# sprite sequencer reads them off the real combat phases - the
+	# windup on startup, the strike on the active frames, the
+	# follow-through in recovery, a passing stride mid-swing, a
+	# flinch for hurt, a seal for cast. A set without the new frames
+	# (a robe colourway) keeps the strike frame through every phase.
+	var founder_base := "res://assets/art-studio/assets/characters/player/player_founder"
+	var motion_dirs := ["s", "se", "e", "ne", "n", "nw", "w", "sw"]
+	var motion_missing := 0
+	for d in motion_dirs:
+		for stem in ["attack_%s_windup", "attack_%s_recover", "walk_%s_pass", "hurt_%s", "cast_%s"]:
+			if not ResourceLoader.exists(founder_base + "_" + (stem % d) + ".png"):
+				motion_missing += 1
+	check(motion_missing == 0, "all forty founder motion frames are filed (%d missing)" % motion_missing)
+	var motion_sprite := ActorSprite.new()
+	add_child(motion_sprite)
+	motion_sprite.configure(founder_base)
+	var motion_anim := Animator.new()
+	motion_anim.state = "attack"
+	motion_sprite.present(Vector2.DOWN, motion_anim, 0.0, "startup")
+	check(motion_sprite.texture != null and motion_sprite.texture.resource_path.ends_with("player_founder_attack_s_windup.png"),
+		"startup shows the windup frame")
+	motion_sprite.present(Vector2.DOWN, motion_anim, 0.0, "active")
+	check(motion_sprite.texture != null and motion_sprite.texture.resource_path.ends_with("player_founder_attack_s.png"),
+		"the active frames show the strike")
+	motion_sprite.present(Vector2.DOWN, motion_anim, 0.0, "recovery")
+	check(motion_sprite.texture != null and motion_sprite.texture.resource_path.ends_with("player_founder_attack_s_recover.png"),
+		"recovery shows the follow-through")
+	motion_anim.state = "walk"
+	motion_anim.time = 0.0
+	motion_sprite.present(Vector2.DOWN, motion_anim, 0.5)
+	check(motion_sprite.texture != null and motion_sprite.texture.resource_path.ends_with("player_founder_walk_s_pass.png"),
+		"mid-swing shows the passing stride")
+	motion_anim.time = 0.15
+	motion_sprite.present(Vector2.DOWN, motion_anim, 0.5)
+	check(motion_sprite.texture != null and motion_sprite.texture.resource_path.ends_with("player_founder_walk_s_left.png"),
+		"the swing's peak still shows the stride")
+	motion_anim.state = "hurt"
+	motion_sprite.present(Vector2.DOWN, motion_anim, 0.0)
+	check(motion_sprite.texture != null and motion_sprite.texture.resource_path.ends_with("player_founder_hurt_s.png"),
+		"hurt shows the flinch")
+	motion_anim.state = "cast"
+	motion_sprite.present(Vector2.DOWN, motion_anim, 0.0)
+	check(motion_sprite.texture != null and motion_sprite.texture.resource_path.ends_with("player_founder_cast_s.png"),
+		"cast shows the sword-seal")
+	var robe_sprite := ActorSprite.new()
+	add_child(robe_sprite)
+	robe_sprite.configure("res://assets/art-studio/assets/characters/player/colourways/robe_0/player_founder")
+	var robe_anim := Animator.new()
+	robe_anim.state = "attack"
+	robe_sprite.present(Vector2.DOWN, robe_anim, 0.0, "startup")
+	check(robe_sprite.texture != null and robe_sprite.texture.resource_path.ends_with("player_founder_attack_s.png"),
+		"a colourway without windup frames keeps the strike")
+	motion_sprite.queue_free()
+	robe_sprite.queue_free()
 	check(main.chunks.props[0].visible, "streamed props return with the overworld")
 	check(main.camera_rig.limit_right == int(ChunkManager.world_bounds().end.x), "camera bounds return to the province")
 
