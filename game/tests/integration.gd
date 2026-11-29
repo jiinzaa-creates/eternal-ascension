@@ -629,6 +629,25 @@ func _run() -> void:
 	Game.spirit_stones = auc_stones
 	Game.notoriety = auc_notoriety
 
+	# Item sets (M41): two more sets are authored, and the Broken
+	# Heaven thresholds move the live stat pipeline when worn.
+	var set_gear: Dictionary = player.equipment.duplicate(true)
+	var set_maker := Uniques.new(DB)
+	player.equipment = {"weapon": set_maker.make("item.unique.heaven_shard")}
+	player.rebuild_stats()
+	var crit_one := player.stats.pct("crit_chance")
+	player.equipment["armor"] = set_maker.make("item.unique.firmament_robe")
+	player.rebuild_stats()
+	check(approx(player.stats.pct("crit_chance"), crit_one + 5.0),
+		"a second heaven piece pays the set's crit threshold")
+	var regen_two := player.stats.flat("qi_regen_flat")
+	player.equipment["artifact"] = set_maker.make("item.unique.cracked_mirror")
+	player.rebuild_stats()
+	check(approx(player.stats.flat("qi_regen_flat"), regen_two + 1.5),
+		"the third heaven piece pays the regen threshold")
+	player.equipment = set_gear
+	player.rebuild_stats()
+
 	var herbs := 0
 	for node in main.interactables:
 		if node.kind == Interactable.Kind.HERB and herbs < 2:

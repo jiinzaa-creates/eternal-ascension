@@ -1616,6 +1616,23 @@ func _realm_tests() -> void:
 	for m in three_mods:
 		three_stats.append(String((m as Dictionary).get("stat", "")))
 	check(three_stats.has("cult_speed_pct"), "the third piece, worn on the second finger, completes the set")
+	check(DB.item_sets.size() == 3, "three sets are authored")
+	check(relic_maker.for_source("boss.immortal_ruin").size() == 1, "the ruin warden has one relic")
+	check(relic_maker.for_source("boss.trial_realm").size() == 1, "the examiner has one relic")
+	var heaven_shard: Dictionary = relic_maker.make("item.unique.heaven_shard")
+	var heaven_robe: Dictionary = relic_maker.make("item.unique.firmament_robe")
+	var heaven_mirror: Dictionary = relic_maker.make("item.unique.cracked_mirror")
+	var heaven_two := {"weapon": heaven_shard, "armor": heaven_robe}
+	check(Uniques.set_count(heaven_two, "set.broken_heaven") == 2, "two heaven pieces count as two")
+	var heaven_stats: Array = []
+	for m in Uniques.set_mods(heaven_two, DB):
+		heaven_stats.append(String((m as Dictionary).get("stat", "")))
+	check(heaven_stats.has("crit_chance") and not heaven_stats.has("qi_regen_flat"),
+		"two heaven pieces pay the crit threshold only")
+	var heaven_three_stats: Array = []
+	for m in Uniques.set_mods({"weapon": heaven_shard, "armor": heaven_robe, "artifact": heaven_mirror}, DB):
+		heaven_three_stats.append(String((m as Dictionary).get("stat", "")))
+	check(heaven_three_stats.has("qi_regen_flat"), "the third heaven piece pays the regen threshold")
 	var manual: Dictionary = relic_maker.make("item.unique.manual_still_river")
 	check(String(manual.get("teaches_passive", "")) == "passive.still_mind",
 		"the named manual carries its teaching")
