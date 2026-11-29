@@ -594,6 +594,41 @@ func _run() -> void:
 	venom_mark.queue_free()
 	player.poison_coat = {}
 
+	# Auctions (§13): on a market day the stall calls three lots; a
+	# bid is escrow, a beaten bid returns at once, and the gavel
+	# delivers what the player leads when the stall closes.
+	var auc_day: int = Clock.day
+	var auc_stones: int = Game.spirit_stones
+	var auc_notoriety: int = Game.notoriety
+	Game.notoriety = 0
+	Clock.day = 10
+	check(Auctions.is_auction_day(Clock.day), "the day is a market day")
+	Game.spirit_stones = 100000
+	main._open_shop("shop.market")
+	check(main.shop_open, "the stall opens on a market day")
+	main._ensure_auction_lots()
+	check(main.auction_lots.size() == Auctions.LOT_COUNT, "three lots are called")
+	var auc_led := false
+	for attempt in 40:
+		main._auction_bid(0)
+		if String((main.auction_lots[0] as Dictionary).get("leader", "")) == "player":
+			auc_led = true
+			break
+	check(auc_led, "a deep enough purse takes the lot")
+	var auc_bid := int((main.auction_lots[0] as Dictionary).get("bid", 0))
+	check(Game.spirit_stones == 100000 - auc_bid, "only the leading bid sits in escrow")
+	var auc_item_id := String(((main.auction_lots[0] as Dictionary).get("item", {}) as Dictionary).get("id", ""))
+	main._close_shop()
+	check(not main.shop_open, "the stall closes")
+	var auc_won := false
+	for entry in player.inventory:
+		if String((entry as Dictionary).get("id", "")) == auc_item_id:
+			auc_won = true
+	check(auc_won, "the gavel delivers the lot")
+	Clock.day = auc_day
+	Game.spirit_stones = auc_stones
+	Game.notoriety = auc_notoriety
+
 	var herbs := 0
 	for node in main.interactables:
 		if node.kind == Interactable.Kind.HERB and herbs < 2:
@@ -1836,9 +1871,20 @@ func _run() -> void:
 	player.attrs.add("dex", -guard_dex)
 	player.rebuild_stats()
 	# Gear from an earlier reward can add evasion, which would turn this parry
-	# into a slip. Zero both sources so the stance is what is being tested.
+	# into a slip. Zero every source so the stance is what is being tested.
 	player.stats.add_pct["evasion"] = 0.0
 	player.stats.flat_attrs["agi"] = 0.0
+	# The evasion curve reads AGI composed from three inputs — base,
+	# flat and the realm's remaking of the body. Only the flat one was
+	# zeroed here for a long time, so the curve kept a real chance
+	# (5-15% by this point in the suite) and the parry check below
+	# fell to a seeded coin flip whenever earlier combat had drifted
+	# the evade roll's history. All three are zeroed now and restored
+	# with the dexterity at the end of the block.
+	var guard_agi := player.stats.base.get_attr("agi")
+	player.stats.base.add("agi", -guard_agi)
+	var guard_body := player.stats.realm_body_bonus
+	player.stats.realm_body_bonus = 0
 	player.cultivation.qi = player.cultivation.qi_max(player.stats)
 
 	check(player.guard_state() == "none", "a lowered guard is no stance")
@@ -1907,6 +1953,8 @@ func _run() -> void:
 	player._guard_time = 0.0
 	player._knock = Vector2.ZERO
 	player.attrs.add("dex", guard_dex)
+	player.stats.base.add("agi", guard_agi)
+	player.stats.realm_body_bonus = guard_body
 	player.rebuild_stats()
 	player.cultivation.qi = player.cultivation.qi_max(player.stats)
 	player.hp = player.hp_max

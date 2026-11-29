@@ -1685,6 +1685,12 @@ func _realm_tests() -> void:
 	check(not forced_gear.is_empty() and int(forced_gear.get("rarity", 0)) == 2
 		and ItemGen.is_equipment_slot(String(forced_gear.get("slot", ""))),
 		"a forced rarity yields equipment at that rarity")
+	check(Auctions.is_auction_day(3) and Auctions.is_auction_day(10), "every seventh day is a market day")
+	check(not Auctions.is_auction_day(4) and not Auctions.is_auction_day(0), "other days are not")
+	check(Auctions.start_bid(100) == 50 and Auctions.start_bid(1) == 1, "a lot opens at half its price")
+	check(Auctions.next_bid(100) == 110 and Auctions.next_bid(1) == 2, "a bid rises by a tenth, and always by one")
+	check(Auctions.rival_cap(100, 0.0) == 90 and Auctions.rival_cap(100, 1.0) == 170,
+		"a rival's purse runs nine- to seventeen-tenths of the lot's worth")
 	var inner := NpcProgress.archetype("inner_disciple")
 	var farmer := NpcProgress.archetype("farmer")
 	var fresh_state := {"realm": 2, "sublevel": 1, "insight": 0.0, "injured_until": 0}
