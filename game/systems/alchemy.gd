@@ -21,6 +21,23 @@ const POTENCY_PER_QUALITY := 0.35
 const EXCEPTIONAL_BONUS := 0.25
 const MIN_POTENCY := 0.1
 const MAX_POTENCY := 5.0
+## The unlisted trial (Directive 12.2, Experiment): two herbs and ten
+## stones staked on a question no recipe names. A deliberate trial
+## surfaces a lost recipe two times in five — far better than the one
+## in seven an idle brew manages — because the asking is the work.
+## The rest of the time the pot answers with fumes or insight.
+const EXPERIMENT_HERBS := 2
+const EXPERIMENT_STONES := 10
+const EXPERIMENT_DISCOVERY_CHANCE := 0.40
+const EXPERIMENT_FUMES_CHANCE := 0.30
+
+
+static func experiment_discovers(roll: float) -> bool:
+	return roll < EXPERIMENT_DISCOVERY_CHANCE
+
+
+static func experiment_fumes(roll: float) -> bool:
+	return roll < EXPERIMENT_FUMES_CHANCE
 
 var db: Node
 

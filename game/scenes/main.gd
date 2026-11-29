@@ -2125,6 +2125,11 @@ func alchemy_rows() -> Array:
 			"name": "Raise the %s" % String(next.get("name", "cauldron")),
 			"materials": [], "stones": int(next.get("cost", 0)), "realm": int(next.get("realm", 1)),
 			"desc": "A better vessel: brews fail less and finish stronger. The garden keeps the old pot."})
+	out.append({"kind": "experiment", "id": "experiment",
+		"name": "Experiment — an unlisted trial",
+		"materials": [{"material": "herb", "count": Alchemy.EXPERIMENT_HERBS}],
+		"stones": Alchemy.EXPERIMENT_STONES, "realm": 1,
+		"desc": "Stake two herbs and ten stones on a question no recipe names. The steam may show a lost recipe — or answer with fumes."})
 	return out
 
 
@@ -2149,6 +2154,8 @@ func alchemy_act() -> void:
 			_upgrade_cauldron(row)
 		"refine":
 			_refine(row)
+		"experiment":
+			_experiment(row)
 		_:
 			_brew(row)
 
@@ -2283,6 +2290,51 @@ func _discover_recipe() -> void:
 		Game.discovered_recipes.append(id)
 		Bus.toast.emit("The steam shows you something new — recipe discovered: %s." % String(recipe.get("name", id)))
 		return
+
+
+## The unlisted trial (Directive 12.2, Experiment): where _discover_recipe
+## is something brewing does to you by chance, this is the deliberate
+## act — a stake of herbs and stones, a question no recipe names, and
+## an answer that is a lost recipe two times in five when one is
+## within reach, and fumes or insight the rest of the time. The stake
+## is spent either way, and the trial answers to no profession rank.
+func _experiment(row: Dictionary) -> void:
+	if player == null or alchemy == null:
+		return
+	var check := Crafting.check(row, player.inventory, Game.spirit_stones, player.cultivation.realm)
+	if not bool(check.get("ok", false)):
+		Bus.toast.emit("The cauldron refuses: %s." % String(check.get("reason", "not enough")))
+		return
+	_spend_craft(row)
+	Game.experiments += 1
+	# The prize, when one is in reach: the first lost recipe the realm
+	# can hold, in the same authored walk _discover_recipe makes.
+	var candidate: Dictionary = {}
+	for entry in alchemy.recipes():
+		var recipe: Dictionary = entry
+		if not bool(recipe.get("hidden", false)):
+			continue
+		var id := String(recipe.get("id", ""))
+		if Game.discovered_recipes.has(id):
+			continue
+		if int(recipe.get("realm", 1)) > player.cultivation.realm:
+			continue
+		candidate = recipe
+		break
+	var roll := Rng.stream("alchemy.experiment", Game.experiments, 3).randf()
+	if not candidate.is_empty() and Alchemy.experiment_discovers(roll):
+		Game.discovered_recipes.append(String(candidate.get("id", "")))
+		Bus.toast.emit("The trial clarifies — recipe discovered: %s." % String(candidate.get("name", "")))
+	elif Alchemy.experiment_fumes(Rng.stream("alchemy.experiment", Game.experiments, 4).randf()):
+		player.cultivation.contamination = minf(player.cultivation.contamination + 6.0, Meridians.MAX_CONTAMINATION)
+		Bus.toast.emit("The trial boils wrong — acrid fumes, and contamination rises. The stake is lost.")
+	else:
+		var qi_max := player.cultivation.qi_max(player.stats)
+		player.cultivation.qi = minf(qi_max, player.cultivation.qi + qi_max * 0.15)
+		Bus.toast.emit("The trial shows no recipe, but the steam clears your head — insight, and qi returns.")
+	var practice := Professions.award(Game.professions, "profession.alchemist")
+	if bool(practice.get("leveled", false)):
+		Bus.toast.emit("Alchemist rank: %s." % Professions.rank_name(int(practice.get("level", 0))))
 
 
 func _open_alchemy() -> void:

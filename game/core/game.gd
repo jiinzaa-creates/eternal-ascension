@@ -120,6 +120,9 @@ var chronicle: Array = []
 var achievements: Array = []
 var borne_title := ""
 var appraisals: int = 0
+## Unlisted trials run at the cauldron (Directive 12.2, Experiment);
+## the counter seeds each trial's stream, so it is kept like the rest.
+var experiments: int = 0
 ## Requests the player has been told about and can still answer, with progress
 ## for the hunt work. Expired offers are dropped on the day they lapse.
 var story_offers: Array = []
@@ -207,6 +210,7 @@ func new_run(seed_value: int = 0) -> void:
 	achievements.clear()
 	borne_title = ""
 	appraisals = 0
+	experiments = 0
 	story_offers.clear()
 	faction_standing = Factions.sanitize({})
 	sect_contribution = 0
@@ -295,6 +299,7 @@ func to_dict() -> Dictionary:
 		"achievements": achievements.duplicate(),
 		"borne_title": borne_title,
 		"appraisals": appraisals,
+		"experiments": experiments,
 		"story_offers": story_offers.duplicate(true),
 		"faction_standing": faction_standing.duplicate(true),
 		"sect_contribution": sect_contribution,
@@ -372,6 +377,7 @@ func from_dict(data: Dictionary) -> void:
 	if borne_title != "" and not achievements.has(String(Achievements.for_title(borne_title).get("id", ""))):
 		borne_title = ""
 	appraisals = maxi(0, int(data.get("appraisals", 0)))
+	experiments = maxi(0, int(data.get("experiments", 0)))
 	story_offers = Stories.sanitize_offers(data.get("story_offers", []), Clock.day)
 	faction_standing = Factions.sanitize(data.get("faction_standing", {}))
 	sect_contribution = clampi(int(data.get("sect_contribution", 0)), 0, SectEconomy.cap())
