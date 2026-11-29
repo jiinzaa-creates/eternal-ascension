@@ -802,6 +802,53 @@ func _run() -> void:
 	Clock.day = tourney_day_before
 	main._tournament_day = 0
 
+	# Companion quests (M51) + the dynamic reward fix: a
+	# generated bounty pays its purse now, and a friend's
+	# personal ask runs the whole road - registered by the
+	# tick, accepted in conversation, completed by reports,
+	# paid in stones and regard.
+	var cq_stones := Game.spirit_stones
+	var cq_contribution := Game.sect_contribution
+	var purse_def := Bounties.generate(Clock.day + 500, Game.world_seed, 2)
+	check(main.quests.register_dynamic(purse_def), "a bounty registers in the live log")
+	check(main.quests.accept(String(purse_def["id"]), main._quest_context()), "and is taken up")
+	var purse_step: Dictionary = (purse_def["steps"] as Array)[0]
+	main._report_quests(String(purse_step.get("kind", "")), String(purse_step.get("target", "")), int(purse_step.get("count", 1)))
+	check(Game.spirit_stones == cq_stones + int((purse_def["reward"] as Dictionary).get("spirit_stones", 0)), "a completed bounty pays its purse")
+	Game.spirit_stones = cq_stones
+	Game.sect_contribution = cq_contribution
+	var cq_party: Array = Game.party_ids.duplicate()
+	var cq_memory: Dictionary = Game.npc_memory.duplicate(true)
+	var cq_log: Dictionary = main.quests.to_dict()
+	var cq_friend: Npc = null
+	for candidate in main.npcs:
+		NpcDb.adjust_regard(Game.npc_memory, candidate.npc_id, 30)
+		if int(candidate.bond_to_player().get("score", 0)) >= CompanionQuests.MIN_BOND:
+			cq_friend = candidate as Npc
+			break
+		NpcDb.adjust_regard(Game.npc_memory, candidate.npc_id, -30)
+	check(cq_friend != null, "a friend stands among the town's people")
+	if cq_friend != null:
+		Game.party_ids = [cq_friend.npc_id]
+		main._tick_companion_quests()
+		var cq_id := CompanionQuests.quest_id(cq_friend.npc_id)
+		var cq_def: Dictionary = main.quests.definition(cq_id)
+		check(not cq_def.is_empty(), "the tick registers a friend's ask")
+		main._accept_giver_quests(cq_friend.npc_id)
+		check(bool((main.quests.states.get(cq_id, {}) as Dictionary).get("accepted", false)), "conversation accepts it")
+		NpcDb.adjust_regard(Game.npc_memory, cq_friend.npc_id, -30)
+		var cq_step: Dictionary = (cq_def["steps"] as Array)[0]
+		main._report_quests(String(cq_step.get("kind", "")), String(cq_step.get("target", "")), int(cq_step.get("count", 1)))
+		main._report_quests("return", cq_friend.npc_id)
+		check(Game.spirit_stones == cq_stones + int((cq_def["reward"] as Dictionary).get("spirit_stones", 0)), "the ask pays its purse")
+		check(int(NpcDb.memory_entry(Game.npc_memory, cq_friend.npc_id).get("regard", 0)) == CompanionQuests.REGARD_REWARD, "and its regard")
+		check(main.quests.definition(cq_id).is_empty(), "a told story leaves the log")
+	Game.party_ids = cq_party
+	Game.npc_memory = cq_memory
+	Game.spirit_stones = cq_stones
+	Game.sect_contribution = cq_contribution
+	main.quests.from_dict(cq_log)
+
 	var herbs := 0
 	for node in main.interactables:
 		if node.kind == Interactable.Kind.HERB and herbs < 2:
