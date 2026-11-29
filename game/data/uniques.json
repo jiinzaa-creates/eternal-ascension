@@ -309,6 +309,74 @@
       }
     },
     {
+      "id": "item.unique.manual_heavenly_tide",
+      "name": "Manual of the Heavenly Tide",
+      "base": "base.manual.ancient_scroll",
+      "slot": "consumable",
+      "ilvl": 7,
+      "rarity": 3,
+      "value": 340,
+      "source": "boss.heavenly_garden",
+      "teaches_passive": "passive.heavenly_qi_absorption",
+      "lore": "Kept behind the Jade Gate, where heaven's qi pools before it falls. Breathe with the tide, it says, not against it.",
+      "effect": {
+        "id": "qi_on_kill",
+        "amount": 6.0,
+        "text": "Restores 6 Qi for every kill - the lesson, applied"
+      }
+    },
+    {
+      "id": "item.unique.manual_jade_skin",
+      "name": "Manual of the Jade Skin",
+      "base": "base.manual.ancient_scroll",
+      "slot": "consumable",
+      "ilvl": 6,
+      "rarity": 3,
+      "value": 320,
+      "source": "sect.eternal_medicine",
+      "teaches_passive": "passive.jade_skin",
+      "lore": "Eternal Medicine's refiners copy it by hand for every outer disciple. The skin learns before the mind does.",
+      "effect": {
+        "id": "qi_on_kill",
+        "amount": 5.0,
+        "text": "Restores 5 Qi for every kill - the lesson, applied"
+      }
+    },
+    {
+      "id": "item.unique.manual_battle_trance",
+      "name": "Manual of the Battle Trance",
+      "base": "base.manual.ancient_scroll",
+      "slot": "consumable",
+      "ilvl": 6,
+      "rarity": 3,
+      "value": 320,
+      "source": "sect.crimson_lotus",
+      "teaches_passive": "passive.battle_trance",
+      "lore": "The Crimson Lotus teaches it in one sitting and forbids notes. This copy is therefore contraband twice over.",
+      "effect": {
+        "id": "qi_on_kill",
+        "amount": 5.0,
+        "text": "Restores 5 Qi for every kill - the lesson, applied"
+      }
+    },
+    {
+      "id": "item.unique.manual_flowing_water",
+      "name": "Manual of the Flowing Water",
+      "base": "base.manual.ancient_scroll",
+      "slot": "consumable",
+      "ilvl": 5,
+      "rarity": 3,
+      "value": 280,
+      "source": "sect.shadow_veil",
+      "teaches_passive": "passive.flowing_water",
+      "lore": "Shadow Veil couriers memorize it and burn the page. This page escaped.",
+      "effect": {
+        "id": "qi_on_kill",
+        "amount": 4.0,
+        "text": "Restores 4 Qi for every kill - the lesson, applied"
+      }
+    },
+    {
       "id": "item.unique.heaven_shard",
       "name": "Shard of the Broken Heaven",
       "base": "base.sword.heavy_saber",
