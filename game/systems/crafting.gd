@@ -186,7 +186,7 @@ func craft(recipe: Dictionary, ilvl: int, key: int, counter: int, quality_mult: 
 ## Rerolls a piece's affixes. The base, level, rarity and wear are kept — a
 ## refiner improves a sword, it does not smith a different one.
 func refine(item: Dictionary, key: int, counter: int, quality_mult: float = 1.0,
-		failure_mult: float = 1.0) -> Dictionary:
+		failure_mult: float = 1.0, divine: bool = false) -> Dictionary:
 	var out := {"ok": false, "failed": false, "quality": false, "item": item, "reason": ""}
 	if not Items.is_equipment(String(item.get("slot", ""))):
 		out["reason"] = "only gear can be refined"
@@ -199,11 +199,13 @@ func refine(item: Dictionary, key: int, counter: int, quality_mult: float = 1.0,
 		out["reason"] = "refining is not offered"
 		return out
 	var r: RandomNumberGenerator = Rng.stream("craft.refine", key, counter)
-	if r.randf() < clampf(float(rules.get("failure_chance", 0.0)) * clampf(failure_mult, 0.0, 1.0), 0.0, 1.0):
+	if not divine and r.randf() < clampf(float(rules.get("failure_chance", 0.0)) * clampf(failure_mult, 0.0, 1.0), 0.0, 1.0):
 		out["failed"] = true
 		out["reason"] = "the work fails; the piece survives unchanged"
 		return out
-	var quality := r.randf() < quality_chance(quality_mult)
+	# A divine refine is worked in a fire that does not go out:
+	# it cannot fail, and the quality outcome is not a hope.
+	var quality := divine or r.randf() < quality_chance(quality_mult)
 	var rarity := int(item.get("rarity", 0))
 	if quality:
 		rarity = mini(ItemGen.RARITY_NAMES.size() - 1, rarity + 1)

@@ -1,0 +1,18 @@
+{
+  "materials": [
+    {
+      "id": "item.divine.forgeheart",
+      "lore": "The Nameless Sovereign's heart was not flesh. It was a coal that never cooled, and every smith who has seen it has wept.",
+      "name": "Heavenly Forgeheart",
+      "source": "boss.forbidden_domain",
+      "value": 900
+    },
+    {
+      "id": "item.divine.star_iron",
+      "lore": "Iron that fell through the fold and came back folded a thousand times. It rings in a key no forge can make.",
+      "name": "Folded Star Iron",
+      "source": "boss.spatial_fracture",
+      "value": 850
+    }
+  ]
+}

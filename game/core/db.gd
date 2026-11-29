@@ -35,6 +35,7 @@ var spirit_beasts: Array = []
 var bosses: Array = []
 var uniques: Array = []
 var item_sets: Array = []
+var divine_materials: Array = []
 var loot_tables: Array = []
 var origins: Array = []
 var physiques: Array = []
@@ -128,6 +129,7 @@ func load_all() -> void:
 	bosses = _read("bosses.json").get("bosses", [])
 	uniques = _read("uniques.json").get("uniques", [])
 	item_sets = _read("uniques.json").get("sets", [])
+	divine_materials = _read("divine_materials.json").get("materials", [])
 	loot_tables = _read("loot_tables.json").get("tables", [])
 	origins = _read("origins.json").get("origins", [])
 	physiques = _read("physiques.json").get("physiques", [])
@@ -190,6 +192,7 @@ func load_all() -> void:
 	_index("boss", bosses)
 	_index("unique", uniques)
 	_index("set", item_sets)
+	_index("divine_material", divine_materials)
 	_index("loot", loot_tables)
 	_index("origin", origins)
 	_index("npc_goal", npc_goals)
@@ -337,6 +340,10 @@ func enemy_archetype(id: String) -> Dictionary:
 
 func spirit_beast(id: String) -> Dictionary:
 	return by_id("spirit_beast", id)
+
+
+func divine_material(id: String) -> Dictionary:
+	return by_id("divine_material", id)
 
 
 func boss(id: String) -> Dictionary:
@@ -807,6 +814,22 @@ func validate() -> Array:
 				problems.append("unique %s uses unknown stat %s" % [unique_id, mod_stat])
 		if int(u.get("value", 0)) <= 0:
 			problems.append("unique %s has no value" % unique_id)
+	# Divine materials: fixed identities from real endgame
+	# bosses, named and storied like the relics they stand
+	# beside in section 12.1 of the Directive.
+	if divine_materials.is_empty():
+		problems.append("no divine materials defined")
+	for dm in divine_materials:
+		var dm_id := String(dm.get("id", ""))
+		if not Items.is_stable_id(dm_id) or not dm_id.begins_with("item.divine."):
+			problems.append("divine material %s is not an item.divine.* id" % dm_id)
+		if String(dm.get("name", "")) == "" or String(dm.get("lore", "")) == "":
+			problems.append("divine material %s has no name or lore" % dm_id)
+		var dm_source := String(dm.get("source", ""))
+		if not dm_source.begins_with("boss.") or by_id("boss", dm_source).is_empty():
+			problems.append("divine material %s has unknown source %s" % [dm_id, dm_source])
+		if int(dm.get("value", 0)) <= 0:
+			problems.append("divine material %s has no value" % dm_id)
 	# Item sets: named, at least two authored pieces wearing the
 	# set's mark, thresholds inside the piece count, real stats.
 	for set_entry in item_sets:
@@ -1637,6 +1660,7 @@ func counts() -> Dictionary:
 		"biomes": biomes.size(),
 		"enemy_archetypes": enemy_archetypes.size(),
 		"spirit_beasts": spirit_beasts.size(),
+		"divine_materials": divine_materials.size(),
 		"bosses": bosses.size(),
 		"origins": origins.size(),
 		"physiques": physiques.size(),

@@ -1961,6 +1961,44 @@ func _forge_make(recipe: Dictionary) -> void:
 
 func _forge_refine(item: Dictionary) -> void:
 	var rules: Dictionary = crafting.action("refine")
+	# A divine material in the satchel changes the work itself:
+	# it is spent instead of the ordinary materials (the stones
+	# are still paid), the fire cannot fail, and the piece is
+	# raised. A refusal - a relic, a non-piece - spends nothing.
+	var divine := DivineMaterials.held(player.inventory)
+	if not divine.is_empty():
+		if Game.spirit_stones < int(rules.get("stones", 0)):
+			Bus.toast.emit("The forge still wants its %d spirit stones." % int(rules.get("stones", 0)))
+			return
+		if player.cultivation.realm < maxi(1, int(rules.get("realm", 1))):
+			Bus.toast.emit("Refining needs realm %d." % maxi(1, int(rules.get("realm", 1))))
+			return
+		var d_attempt := Game.crafts_made
+		Game.crafts_made += 1
+		var d_smith: Dictionary = DB.profession("profession.smith")
+		var d_rank := Professions.level_of(Game.professions, "profession.smith")
+		var d_quality := player.stats.crafting_quality_mult() + Professions.quality_bonus(d_smith, d_rank)
+		var d_result := crafting.refine(item, 60000 + d_attempt, 0, d_quality, 0.0, true)
+		if not bool(d_result.get("ok", false)):
+			Bus.toast.emit(String(d_result.get("reason", "the piece refuses the hammer")).capitalize() + ".")
+			return
+		for i in player.inventory.size():
+			if String((player.inventory[i] as Dictionary).get("id", "")) == String(divine.get("id", "")):
+				player.inventory.remove_at(i)
+				break
+		Game.spirit_stones = maxi(0, Game.spirit_stones - int(rules.get("stones", 0)))
+		var d_refined: Dictionary = d_result["item"]
+		for i in player.inventory.size():
+			if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
+				player.inventory[i] = d_refined
+				break
+		Bus.toast.emit("The divine fire takes the work — %s is raised to %s." % [
+			String(d_refined.get("name", "a piece")), String(d_refined.get("rarity_name", "a higher rarity"))])
+		Bus.player_stats_changed.emit()
+		var d_practice := Professions.award(Game.professions, "profession.smith")
+		if bool(d_practice.get("leveled", false)):
+			Bus.toast.emit("Smith rank: %s." % Professions.rank_name(int(d_practice.get("level", 0))))
+		return
 	var check := Crafting.check(rules, player.inventory, Game.spirit_stones, player.cultivation.realm)
 	if not bool(check.get("ok", false)):
 		Bus.toast.emit("Refining needs %s." % String(check.get("reason", "more materials")))
@@ -8487,6 +8525,15 @@ func _on_boss_defeated(id: String, _at: Vector2) -> void:
 		Bus.toast.emit("%s falls. You take the %s." % [name, String((items[0] as Dictionary).get("name", "spoils"))])
 	# Boss ids are already stable `boss.*` keys, matching the relic's source.
 	_grant_unique(id)
+	# A divine material is a fixed identity, not farm stock: the
+	# fall grants it unless one of its kind is already held.
+	for dm_entry in DivineMaterials.for_source(DB.divine_materials, id):
+		var authored := String((dm_entry as Dictionary).get("id", ""))
+		if not DivineMaterials.holds(player.inventory, authored):
+			player.pick_up(DivineMaterials.item_for(dm_entry, Game.kills))
+			Bus.toast.emit("Divine material — %s. %s" % [
+				String((dm_entry as Dictionary).get("name", "?")),
+				String((dm_entry as Dictionary).get("lore", ""))])
 	Bus.player_stats_changed.emit()
 
 
