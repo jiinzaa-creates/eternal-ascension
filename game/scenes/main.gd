@@ -1160,6 +1160,7 @@ func _process(delta: float) -> void:
 	_check_stories()
 	_tick_world_event()
 	_tick_occurrence()
+	_tick_tournament()
 	_tick_bounties()
 	_tick_achievements()
 	_tick_romance()
@@ -8713,6 +8714,7 @@ func _on_elite_died(at: Vector2, ilvl: int) -> void:
 ## The province keeps one tiding at a time. The event is derived from the day
 ## and the seed; only the progress against its task travels through a save.
 var _occurrence_day := 0
+var _tournament_day := 0
 
 
 var _bounty_day := 0
@@ -8735,6 +8737,42 @@ func _tick_bounties() -> void:
 		if quests.register_dynamic(entry) and quests.accept(String(entry.get("id", "")), _quest_context()):
 			Bus.toast.emit("A new bounty is posted at the market board - %s: %s" % [
 				String(entry.get("title", "Bounty")), String(entry.get("summary", ""))])
+
+
+## Sect tournaments (M57): on its day a standing house tests
+## its own disciples. Instantaneous, like a resolve with no
+## start - so the tracker discipline is the occurrence one
+## (first sight initializes, only a change acts) and no state
+## is saved.
+func _tick_tournament() -> void:
+	if String(phase) != "play":
+		return
+	if _tournament_day == 0:
+		_tournament_day = Clock.day
+		return
+	if Clock.day == _tournament_day:
+		return
+	_tournament_day = Clock.day
+	if not Tournaments.is_tournament_day(Clock.day) or Game.sect_world.is_empty():
+		return
+	var host := Tournaments.host_for(Clock.day, Game.sect_world)
+	if host == "":
+		return
+	var sects: Dictionary = Game.sect_world.get("sects", {})
+	if not sects.has(host):
+		return
+	var outcome := Tournaments.resolve(Clock.day, Game.world_seed, host)
+	var entry: Dictionary = sects[host]
+	entry["strength"] = clampi(int(entry["strength"]) + int(outcome["strength"]), 0, 130)
+	entry["treasury"] = clampi(int(entry["treasury"]) + int(outcome["treasury"]), -100, 2000)
+	sects[host] = entry
+	Game.sect_world["sects"] = sects
+	var house := String(Sects.sect(host).get("name", "A sect"))
+	if bool(outcome["deputy_wins"]):
+		Bus.toast.emit("Tournament at %s - deputy %s takes the laurel, and the house stands sharper for it." % [
+			house, String(Sects.sect(host).get("deputy", "the deputy"))])
+	else:
+		Bus.toast.emit("Tournament at %s - a disciple of the house takes the laurel." % house)
 
 
 func _tick_occurrence() -> void:
