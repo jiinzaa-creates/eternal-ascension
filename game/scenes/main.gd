@@ -3848,6 +3848,9 @@ func _close_sect_ledger() -> void:
 	if not sect_ledger_open:
 		return
 	sect_ledger_open = false
+	if player != null:
+		player.set_physics_process(true)
+		player.set_process(true)
 
 func _open_sect_seat(sect_id: String) -> void:
 	if Sects.sect(sect_id).is_empty():
@@ -3904,7 +3907,7 @@ func sect_seat_rows() -> Array:
 				else ("At war with %s - the roads to this gate are watched." % war_names) if war_names != "none"
 				else ("Sworn in pact with %s." % pact_names) if pact_names != "none"
 				else ("At feud with %s - the gates are watched." % feud_names) if feud_names != "none"
-				else "No open feud. The house keeps its own counsel."})
+				else "No open feud. The house keeps its own counsel.")})
 		var works: Array = world_entry.get("facilities", [])
 		var works_line := "No great works yet - the yards are as they were."
 		if not works.is_empty():
@@ -5314,7 +5317,7 @@ func _open_dialogue(npc: Npc, story_suffix: String) -> void:
 	dialogue_npc = npc
 	dialogue_voice = Dialogue.voice_for(npc.role, npc.sect_id, npc.archetype_id)
 	var bond: Dictionary = npc.bond_to_player()
-	var pick := Game.day * 31 + abs(npc.npc_id.hash())
+	var pick: int = Clock.day * 31 + abs(npc.npc_id.hash())
 	dialogue_sub = Schedules.small_talk(npc.current_activity)
 	dialogue_text = Dialogue.greeting(dialogue_voice, Dialogue.band_for(int(bond.get("score", 0))), pick) + story_suffix
 	dialogue_road_asked = false
@@ -5333,7 +5336,7 @@ func dialogue_choices() -> Array:
 		return out
 	if not dialogue_road_asked:
 		out.append({"id": "road", "label": "Ask about the road"})
-	if NpcDb.kind_day(Game.npc_memory, dialogue_npc.npc_id) != Game.day:
+	if NpcDb.kind_day(Game.npc_memory, dialogue_npc.npc_id) != Clock.day:
 		out.append({"id": "kind", "label": "Speak kindly"})
 	out.append({"id": "leave", "label": "Take your leave"})
 	return out
@@ -5350,11 +5353,11 @@ func _dialogue_choose(index: int) -> void:
 		return
 	if id == "road":
 		dialogue_road_asked = true
-		dialogue_text = Dialogue.road_line(dialogue_voice, Game.day * 17 + abs(dialogue_npc.npc_id.hash()))
+		dialogue_text = Dialogue.road_line(dialogue_voice, Clock.day * 17 + abs(dialogue_npc.npc_id.hash()))
 		return
 	if id == "kind":
-		NpcDb.note_kind_day(Game.npc_memory, dialogue_npc.npc_id, Game.day)
-		var roll := Rng.stream("dialogue", abs(dialogue_npc.npc_id.hash()), Game.day).randf()
+		NpcDb.note_kind_day(Game.npc_memory, dialogue_npc.npc_id, Clock.day)
+		var roll := Rng.stream("dialogue", abs(dialogue_npc.npc_id.hash()), Clock.day).randf()
 		var success := roll < Dialogue.kind_chance(player.attrs.get_attr("char"))
 		NpcDb.adjust_regard(Game.npc_memory, dialogue_npc.npc_id, 4 if success else -2)
 		dialogue_text = Dialogue.kind_line(dialogue_voice, success)
@@ -5467,7 +5470,7 @@ func journal_rows() -> Array:
 		var id := String(id_value)
 		var label := quests.title_of(id)
 		if quests.dynamic_ids().has(id):
-			var left := int(quests.definition(id).get("expires_day", Game.day)) - Game.day
+			var left: int = int(quests.definition(id).get("expires_day", Clock.day)) - Clock.day
 			label += " (bounty - %d day%s left)" % [left, "s" if left != 1 else ""]
 		rows.append({"kind": "quest", "label": label, "detail": "%s - step %d of %d" % [
 			quests.objective_text(id), quests.progress_of(id) + 1, maxi(1, quests.steps_of(id).size())]})
@@ -6157,6 +6160,19 @@ func _accept_giver_storylines(giver_id: String) -> void:
 	if player == null or storylines == null or giver_id == "":
 		return
 	var context := _storyline_context()
+	# The market board carries the foreign houses' letters: it takes up the
+	# first one the walker qualifies for, and only one - availability itself
+	# closes the rest while a correspondence is open.
+	if giver_id == "board.market":
+		for value in storylines.available_ids(context):
+			var board_entry := storylines.storyline(String(value))
+			if not String(board_entry.get("giver", "")).begins_with("npc.sect."):
+				continue
+			if storylines.accept(String(value), context):
+				Bus.toast.emit("A house writes — %s: %s" % [
+					String(board_entry.get("title", "Storyline")), String(board_entry.get("summary", ""))])
+			break
+		return
 	for value in storylines.available_ids(context):
 		var id := String(value)
 		var entry := storylines.storyline(id)

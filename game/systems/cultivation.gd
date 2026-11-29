@@ -330,13 +330,15 @@ func attempt_breakthrough(stats: StatBlock, generator: RandomNumberGenerator, ki
 		method_state: Dictionary = {}, composure: float = 0.0) -> Dictionary:
 	if not is_peak():
 		return {"success": false, "reason": "not_at_peak", "chance": 0.0, "roll": 0.0}
-	if not is_full(stats):
-		return {"success": false, "reason": "qi_not_full", "chance": 0.0, "roll": 0.0}
 	# The ladder has twelve rungs. Without this guard realm 12 would "advance"
-	# into a realm that has no data and every formula would read defaults.
+	# into a realm that has no data and every formula would read defaults. The
+	# apex is a structural refusal, so it precedes the Qi check: at the peak of
+	# the last realm the answer is the same whatever the Qi pool holds.
 	if realm >= Realms.count():
 		return {"success": false, "reason": "apex", "chance": 0.0, "roll": 0.0,
 			"realm": realm, "sublevel": sublevel, "consequences": []}
+	if not is_full(stats):
+		return {"success": false, "reason": "qi_not_full", "chance": 0.0, "roll": 0.0}
 
 	var profile := _affixed_profile(method_state)
 	if bool(method_state.get("sacrifice_boon", false)):

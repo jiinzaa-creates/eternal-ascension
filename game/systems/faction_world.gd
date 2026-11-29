@@ -67,9 +67,10 @@ static func sanitize(raw: Variant, day: int, continent: Dictionary) -> Dictionar
 	out["day"] = int(source.get("day", day))
 	var raw_control: Dictionary = source.get("control", {})
 	for key in (out["control"] as Dictionary).keys():
-		var raw_key: Variant = key if raw_control.has(key) else String(key)
-		if raw_control.has(raw_key) and ORDER.has(String(raw_control[raw_key])):
-			(out["control"] as Dictionary)[key] = String(raw_control[raw_key])
+		var raw_key: Variant = key if raw_control.has(key) else str(key)
+		var raw_value: Variant = raw_control.get(raw_key, "")
+		if typeof(raw_value) == TYPE_STRING and ORDER.has(raw_value):
+			(out["control"] as Dictionary)[key] = raw_value
 	var raw_powers: Dictionary = source.get("powers", {})
 	for faction_id in ORDER:
 		if raw_powers.has(faction_id):
