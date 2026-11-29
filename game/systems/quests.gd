@@ -102,12 +102,13 @@ func definition(id: String) -> Dictionary:
 
 
 ## Takes a generated quest into the log. The definition must
-## carry an id under quest.bounty. and at least one step; the
-## board, the tracker and the reward path treat it from here
-## as an ordinary quest with an expiry day.
+## carry an id under quest.bounty. or quest.companion. and at
+## least one step; the board, the tracker and the reward path
+## treat it from here as an ordinary quest, with an expiry
+## day when it carries one.
 func register_dynamic(entry: Dictionary) -> bool:
 	var id := String(entry.get("id", ""))
-	if not id.begins_with("quest.bounty.") or states.has(id):
+	if not (id.begins_with("quest.bounty.") or id.begins_with("quest.companion.")) or states.has(id):
 		return false
 	var steps: Array = entry.get("steps", [])
 	if steps.is_empty():
@@ -486,7 +487,7 @@ func from_dict(data: Dictionary) -> void:
 	if typeof(saved_dynamic) == TYPE_DICTIONARY:
 		for key in (saved_dynamic as Dictionary).keys():
 			var entry: Variant = (saved_dynamic as Dictionary)[key]
-			if typeof(entry) == TYPE_DICTIONARY and String(key).begins_with("quest.bounty."):
+			if typeof(entry) == TYPE_DICTIONARY and (String(key).begins_with("quest.bounty.") or String(key).begins_with("quest.companion.")):
 				dynamic[String(key)] = (entry as Dictionary).duplicate(true)
 	reset()
 	if data.is_empty():

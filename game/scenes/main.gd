@@ -1162,6 +1162,7 @@ func _process(delta: float) -> void:
 	_tick_occurrence()
 	_tick_tournament()
 	_tick_bounties()
+	_tick_companion_quests()
 	_tick_achievements()
 	_tick_romance()
 	_check_realm_access()
@@ -7893,7 +7894,10 @@ func _make_herb(count: int = 1) -> Dictionary:
 func _grant_quest_reward(id: String) -> void:
 	if not quests.mark_rewarded(id):
 		return
-	var entry := DB.quest(id)
+	# The definition comes through the log, not the authored
+	# table: a generated quest's reward lives in its dynamic
+	# definition, and reading DB alone paid bounties nothing.
+	var entry := quests.definition(id)
 	var reward: Dictionary = entry.get("reward", {})
 	var technique_id := String(reward.get("technique", ""))
 	if technique_id != "" and player.learn_technique(technique_id):
@@ -7905,6 +7909,12 @@ func _grant_quest_reward(id: String) -> void:
 		Bus.toast.emit("Passive awakened: %s" % String(passive.get("name", passive_id)))
 	var stones := int(reward.get("spirit_stones", 0))
 	Game.spirit_stones += stones
+	# A personal quest pays partly in the giver's regard - the
+	# writable half of a bond.
+	var regard := int(reward.get("regard", 0))
+	var giver := String(entry.get("giver", ""))
+	if regard != 0 and giver != "" and giver != "board.market":
+		NpcDb.adjust_regard(Game.npc_memory, giver, regard)
 	var contribution := int(reward.get("contribution", SectEconomy.quest_award()))
 	Game.sect_contribution = SectEconomy.award_contribution(Game.sect_contribution, contribution)
 	var sect_id := String(entry.get("sect", ""))
@@ -7940,7 +7950,7 @@ func _accept_giver_quests(giver_id: String) -> void:
 	var context := _quest_context()
 	for value in quests.available_ids(context):
 		var id := String(value)
-		var entry := DB.quest(id)
+		var entry := quests.definition(id)
 		if String(entry.get("giver", "")) != giver_id:
 			continue
 		if quests.accept(id, context):
@@ -7969,7 +7979,7 @@ func _announce_quest_advancements(advancements: Array) -> void:
 		var id := String(entry.get("quest_id", ""))
 		if bool(entry.get("completed", false)):
 			_grant_quest_reward(id)
-			if id.begins_with("quest.bounty."):
+			if id.begins_with("quest.bounty.") or id.begins_with("quest.companion."):
 				quests.unregister_dynamic(id)
 		else:
 			Bus.toast.emit("Quest — %s: %s" % [quests.title_of(id), quests.objective_text(id)])
@@ -8718,6 +8728,26 @@ var _tournament_day := 0
 
 
 var _bounty_day := 0
+
+
+## Companion quests (M51): a travelling companion whose bond
+## has reached friendship eventually has something to ask.
+## The tick only registers the ask; conversation accepts it,
+## as with every giver. Idempotent - once the log holds the
+## id, the companion never asks again.
+func _tick_companion_quests() -> void:
+	if String(phase) != "play" or quests == null or player == null:
+		return
+	for npc in npcs:
+		if not Game.party_ids.has(npc.npc_id):
+			continue
+		var bond := int(npc.bond_to_player().get("score", 0))
+		if not CompanionQuests.available_for(npc.npc_id, bond, quests):
+			continue
+		var entry := CompanionQuests.generate(
+			npc.npc_id, npc.display_name, Clock.day, Game.world_seed, player.cultivation.realm)
+		if quests.register_dynamic(entry):
+			Bus.toast.emit("%s has something to ask of you." % npc.display_name)
 
 
 func _tick_bounties() -> void:
