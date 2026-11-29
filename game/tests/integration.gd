@@ -968,6 +968,32 @@ func _run() -> void:
 	player.cultivation.realm = trial_realm_before
 	player.rebuild_stats()
 
+	# Reputation: the world's account moves a real price.
+	var rep_deeds_before: Array = Game.achievements.duplicate()
+	var rep_trials_before := Game.trial_step
+	var rep_bosses_before: Dictionary = main.bosses_slain.duplicate()
+	var rep_seat_before: Dictionary = Game.sect_seat_won.duplicate(true)
+	var rep_item := {"value": 1000}
+	Game.achievements = []
+	Game.trial_step = 0
+	main.bosses_slain = {}
+	Game.sect_seat_won = {}
+	var price_unknown: int = main._shop_price(rep_item)
+	var rep_full: Array = []
+	for i in 15:
+		rep_full.append("deed.%d" % i)
+	Game.achievements = rep_full
+	Game.trial_step = 9
+	for i in 9:
+		main.bosses_slain["boss.fake.%d" % i] = true
+	Game.sect_seat_won = {"sect.azure_cloud": true}
+	var price_legend: int = main._shop_price(rep_item)
+	check(price_legend < price_unknown, "a legend pays less than an unknown at the same stall")
+	Game.achievements = rep_deeds_before
+	Game.trial_step = rep_trials_before
+	main.bosses_slain = rep_bosses_before
+	Game.sect_seat_won = rep_seat_before
+
 	var herbs := 0
 	for node in main.interactables:
 		if node.kind == Interactable.Kind.HERB and herbs < 2:
@@ -4654,7 +4680,7 @@ func _run() -> void:
 	for m55_i in m55_rungs.size():
 		if String((m55_rungs[m55_i] as Dictionary).get("id", "")) == String(m55_rank.get("id", "")):
 			m55_rank_index = m55_i
-	m55_mult *= Economy.social_multiplier(player.stats.social_score(0, m55_rank_index))
+	m55_mult *= Economy.social_multiplier(player.stats.social_score(Reputation.tier(main._reputation_facts()), m55_rank_index))
 	var m55_expected: int = maxi(1, int(ceil(100.0 * m55_mult)))
 	check(m55_quote == m55_expected, "an honoured name buys at the honoured price")
 	check(m55_quote < Economy.buy_price({"value": 100}), "standing actually cuts the price")

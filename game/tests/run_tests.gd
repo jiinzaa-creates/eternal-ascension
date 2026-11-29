@@ -1795,6 +1795,10 @@ func _realm_tests() -> void:
 		if String((deed_value as Dictionary).get("id", "")) == "ach.ninefold":
 			nine_deed = deed_value
 	check(not nine_deed.is_empty() and String(DB.passive(String(nine_deed.get("passive", ""))).get("source", "")) == "Title", "the ninefold deed grants a title gift")
+	check(Reputation.tier({}) == 0 and Reputation.name_of(0) == "Unknown", "an empty ledger is an unknown walker")
+	check(Reputation.tier({"deeds": 15, "trials": 9, "bosses": 9, "seat": true, "realm": 12}) == 4, "a full ledger makes a legend of the province")
+	check(Reputation.points({"deeds": 3}) == 6 and Reputation.tier({"deeds": 3}) == 1, "three witnessed deeds are enough to be noticed")
+	check(Reputation.to_next({"deeds": 3}) == 9, "the next tier's distance is counted honestly")
 	var heart: Dictionary = {}
 	check(Romance.prompt_action(heart, "npc.heart.a", 49, 10) == "", "courtship needs a warmer bond than +49")
 	check(Romance.prompt_action(heart, "npc.heart.a", 50, 10) == "court", "at +50 the heart can be asked")
