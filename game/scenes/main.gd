@@ -2914,6 +2914,31 @@ func _travel_to(index: int) -> void:
 	var destination: Dictionary = destinations[index]
 	var target: Vector2 = destination["position"]
 	var hours := Realms.travel_hours(target.distance_to(player.global_position), player.cultivation.realm)
+	var roll := 1.0
+	if String(destination.get("id", "")) != "recall":
+		roll = Rng.stream("travel_ambush", Clock.day, String(destination.get("id", "")).hash()).randf()
+	_resolve_journey(destination, target, hours, roll)
+
+
+## A journey, resolved: either the road is walked whole, or something on
+## it objects halfway. A waylaid traveller keeps the destination as a
+## waypoint and does not move their spawn point - the journey never
+## arrived, and the road still leads on.
+func _resolve_journey(destination: Dictionary, target: Vector2, hours: float, roll: float) -> void:
+	var from := player.global_position
+	if Travel.ambushed(hours, roll):
+		player.global_position = from.lerp(target, 0.5) + Vector2(0, 44)
+		Clock.advance(hours * 0.5)
+		chunks.today = Clock.day
+		chunks.stream_around(player.global_position)
+		chunks.settle()
+		camera_rig.reset_smoothing()
+		waypoint_name = String(destination["name"])
+		waypoint_position = target
+		_close_travel()
+		_spawn_ambush(2 + (1 if hours >= 6.0 else 0))
+		Bus.toast.emit("Waylaid on the road to %s - the journey is half done." % String(destination["name"]))
+		return
 	player.global_position = target + Vector2(0, 44)
 	if String(destination.get("id", "")) != "recall":
 		player.spawn_point = player.global_position
@@ -2926,6 +2951,27 @@ func _travel_to(index: int) -> void:
 	waypoint_position = Vector2.ZERO
 	_close_travel()
 	Bus.toast.emit("Travelled to %s (%.1f hours)." % [String(destination["name"]), hours])
+
+
+## The ambush itself: wild bodies of this ground, at closing range, made
+## the way the wild spawn makes them - beasts by the biome's own roll.
+func _spawn_ambush(count: int) -> void:
+	for i in count:
+		var r: RandomNumberGenerator = Rng.stream("travel_ambush_spawn", Clock.day, i)
+		var angle := r.randf_range(0.0, TAU)
+		var spawn := player.global_position + Vector2(cos(angle), sin(angle)) * r.randf_range(130.0, 190.0)
+		var dummy := Dummy.new()
+		dummy.ilvl = maxi(1, player.cultivation.realm)
+		dummy.position = spawn
+		world.add_child(dummy)
+		var biome: Dictionary = DB.biome(Biome.for_chunk(chunks.world_to_chunk(spawn), Game.world_seed))
+		var species := Beasts.roll_on(DB.spirit_beasts, String(biome.get("id", "")), r, Clock.day)
+		var share: RandomNumberGenerator = Rng.stream("travel_ambush_share", Clock.day, i)
+		if not species.is_empty() and share.randf() < BEAST_SHARE:
+			var rank := Beasts.rank_roll(r, maxi(1, player.cultivation.realm))
+			dummy.become_beast(species, player.cultivation.realm, rank, Beasts.bloodline_roll(r))
+		else:
+			dummy.apply_biome_enemy(Biome.pick_enemy(biome, r), player.cultivation.realm)
 
 
 func _set_waypoint(index: int) -> void:

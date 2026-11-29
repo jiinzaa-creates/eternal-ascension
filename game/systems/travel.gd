@@ -12,6 +12,23 @@ const MAX_HOURS := 24.0
 const MAX_ROWS := 24
 ## Arriving this close to a waypoint counts as reaching it.
 const ARRIVE_RADIUS := 80.0
+## Roads shorter than this are travelled in settled country: no ambush.
+const AMBUSH_MIN_HOURS := 2.0
+const AMBUSH_BASE := 0.20
+const AMBUSH_PER_HOUR := 0.04
+const AMBUSH_CAP := 0.65
+
+
+## The road's danger, by its length: nothing under the minimum, then a
+## growing chance that something on the road objects to the traveller.
+static func ambush_chance(hours: float) -> float:
+	if hours < AMBUSH_MIN_HOURS:
+		return 0.0
+	return clampf(AMBUSH_BASE + hours * AMBUSH_PER_HOUR, 0.0, AMBUSH_CAP)
+
+
+static func ambushed(hours: float, roll: float) -> bool:
+	return roll < ambush_chance(hours)
 
 
 static func hours_for(distance: float) -> float:
