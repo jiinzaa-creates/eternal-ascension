@@ -4038,6 +4038,36 @@ func _loot_tests() -> void:
 				immortal_ok = false
 	check(immortal_ok, "the immortal ruin's gear never rolls below spirit grade")
 
+	# Guarantees (Itemization Phase F): the species record and its table.
+	check(Game.record_species_kill("foe.test_wisp"), "the first fall of a species is recorded as first")
+	check(not Game.record_species_kill("foe.test_wisp"), "the second fall is not a first")
+	check(Game.record_species_kill("foe.test_boar"), "firstness is per species")
+	Game.species_kills.erase("foe.test_wisp")
+	Game.species_kills.erase("foe.test_boar")
+	var first_roll := rules.roll("kill.first", 6, 9090, 0)
+	check((first_roll["items"] as Array).size() == 1, "the first-blood table pays exactly one piece")
+	var first_ok := true
+	for i in 30:
+		for item in (rules.roll("kill.first", 6, 9100 + i, 0)["items"] as Array):
+			var piece: Dictionary = item
+			if Items.is_equipment(String(piece["slot"])) and int(piece["rarity"]) < 1:
+				first_ok = false
+	check(first_ok, "first-blood gear never rolls mundane")
+	var key_beast := Dummy.new()
+	add_child(key_beast)
+	key_beast.become_beast(Beasts.profile(DB.spirit_beast("beast.moonfang")), 2)
+	check(key_beast.species_key() == "beast.moonfang", "a beast records against its species")
+	key_beast.queue_free()
+	var key_foe := Dummy.new()
+	add_child(key_foe)
+	key_foe.apply_biome_enemy(Biome.pick_enemy(DB.biome("biome.verdant"), Rng.stream("phase_f", 3, 0)), 2)
+	check(key_foe.species_key().begins_with("foe."), "a wild foe records against its kind")
+	key_foe.queue_free()
+	var key_bare := Dummy.new()
+	add_child(key_bare)
+	check(key_bare.species_key() == "", "a body with no kind records nothing")
+	key_bare.queue_free()
+
 
 # ------------------------------------------------------------ cultivation ----
 

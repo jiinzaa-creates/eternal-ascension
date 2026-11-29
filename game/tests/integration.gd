@@ -3926,6 +3926,50 @@ func _run() -> void:
 	pe_chest.queue_free()
 	pe_realm.queue_free()
 
+	# --- guarantees in the world (Itemization Phase F) ------------------------
+	# Earlier blocks have felled this warden already, so the species
+	# record is reset for him here and restored whole afterwards.
+	var pf_species_before: Dictionary = Game.species_kills.duplicate(true)
+	Game.species_kills.erase("boss.tomb_warden")
+	var pf_realm := HiddenRealm.new()
+	main.world.add_child(pf_realm)
+	pf_realm.generate(54321, "", "family.ancient_tomb", "pf.test")
+	var pf_instance_before: HiddenRealm = main.realm_instance
+	main.realm_instance = pf_realm
+	var pf_warden := Dummy.new()
+	main.world.add_child(pf_warden)
+	pf_warden.global_position = player.global_position + Vector2(120, 0)
+	pf_warden.become_boss(DB.boss("boss.tomb_warden"), 3)
+	var pf_before: int = main.ground_items.size()
+	pf_warden.take_hit(1000000.0, Vector2.ZERO, 0.0, 1.0)
+	await get_tree().process_frame
+	var pf_sources: Dictionary = {}
+	var pf_material := false
+	for i in range(pf_before, main.ground_items.size()):
+		var pf_item: Dictionary = main.ground_items[i]["item"]
+		pf_sources[String(pf_item.get("source", ""))] = true
+		if String(pf_item.get("slot", "")) == "material":
+			pf_material = true
+	check(pf_sources.has("kill.world_boss"), "the warden's fall spills the world-boss pool")
+	check(pf_sources.has("realm.ancient_tomb"), "the warden's fall completes the realm on its own table")
+	check(pf_sources.has("kill.first"), "a first fall pays the first-blood guarantee")
+	check(pf_material, "the completion leaves the family's material beside the spoils")
+	var pf_warden2 := Dummy.new()
+	main.world.add_child(pf_warden2)
+	pf_warden2.global_position = player.global_position + Vector2(140, 0)
+	pf_warden2.become_boss(DB.boss("boss.tomb_warden"), 3)
+	var pf_before2: int = main.ground_items.size()
+	pf_warden2.take_hit(1000000.0, Vector2.ZERO, 0.0, 1.0)
+	await get_tree().process_frame
+	var pf_first_again := false
+	for i in range(pf_before2, main.ground_items.size()):
+		if String((main.ground_items[i]["item"] as Dictionary).get("source", "")) == "kill.first":
+			pf_first_again = true
+	check(not pf_first_again, "a known species pays no second first-blood")
+	main.realm_instance = pf_instance_before
+	Game.species_kills = pf_species_before
+	pf_realm.queue_free()
+
 	var m43_chest := Interactable.new()
 	m43_chest.setup(Interactable.Kind.CHEST, "chest.m43.test", "Test chest")
 	main.world.add_child(m43_chest)
