@@ -254,8 +254,15 @@ func rebuild_stats() -> void:
 		var worn: Dictionary = worn_value
 		if worn.is_empty() or not Items.is_broken(worn):
 			continue
-		var key := "weapon_damage" if slot == "weapon" else "armor"
-		stats.flat_stats[key] = float(stats.flat_stats.get(key, 0.0)) * Items.BROKEN_MULT
+		if slot == "weapon":
+			stats.flat_stats["weapon_damage"] = float(stats.flat_stats.get("weapon_damage", 0.0)) * Items.BROKEN_MULT
+		else:
+			# Per piece, never the whole sheet: several armour pieces are
+			# worn now, and one broken piece must not strip the sound
+			# ones. The broken piece's own base contribution is scaled
+			# to the broken rate; nothing else moves.
+			var own := float(worn.get("armor", 0.0))
+			stats.flat_stats["armor"] = float(stats.flat_stats.get("armor", 0.0)) - own * (1.0 - Items.BROKEN_MULT)
 	poise.set_maximum(Combat.poise_capacity(cultivation.realm, stats.get_attr("str")))
 	_recalc_vitals()
 
