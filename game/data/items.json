@@ -537,6 +537,9 @@
       "kind": "prefix",
       "stat": "physical_damage_pct",
       "stat_label": "physical damage",
+      "family": "offense",
+      "group": "physical_damage_pct",
+      "description": "An edge kept hungry: each cut lands harder.",
       "unit": "%",
       "ilvl": 1,
       "slots": [
@@ -569,6 +572,9 @@
       "kind": "prefix",
       "stat": "attack_speed_pct",
       "stat_label": "attack speed",
+      "family": "offense",
+      "group": "attack_speed_pct",
+      "description": "The blade hurries without being asked.",
       "unit": "%",
       "ilvl": 1,
       "slots": [
@@ -601,6 +607,9 @@
       "kind": "prefix",
       "stat": "qi_regen_flat",
       "stat_label": "Qi regeneration",
+      "family": "cultivation",
+      "group": "qi_regen_flat",
+      "description": "A cool current that returns spent Qi sooner.",
       "unit": "",
       "ilvl": 2,
       "slots": [
@@ -637,6 +646,9 @@
       "kind": "prefix",
       "stat": "crit_chance",
       "stat_label": "critical chance",
+      "family": "offense",
+      "group": "crit_chance",
+      "description": "Light gathers where the blow will fall.",
       "unit": "%",
       "ilvl": 2,
       "slots": [
@@ -670,6 +682,9 @@
       "kind": "prefix",
       "stat": "physical_resist",
       "stat_label": "physical resistance",
+      "family": "defense",
+      "group": "physical_resist",
+      "description": "Turns aside what the body cannot.",
       "unit": "%",
       "ilvl": 1,
       "slots": [
@@ -703,6 +718,9 @@
       "kind": "prefix",
       "stat": "move_speed_pct",
       "stat_label": "movement speed",
+      "family": "utility",
+      "group": "move_speed_pct",
+      "description": "The wearer moves as water moves: without pause.",
       "unit": "%",
       "ilvl": 1,
       "slots": [
@@ -736,6 +754,9 @@
       "kind": "prefix",
       "stat": "cult_speed_pct",
       "stat_label": "cultivation speed",
+      "family": "cultivation",
+      "group": "cult_speed_pct",
+      "description": "Bound to the breath: cultivation quickens.",
       "unit": "%",
       "ilvl": 3,
       "slots": [
@@ -771,6 +792,9 @@
       "kind": "prefix",
       "stat": "qi_max_pct",
       "stat_label": "maximum Qi",
+      "family": "cultivation",
+      "group": "qi_max_pct",
+      "description": "A vessel widened toward heaven's measure.",
       "unit": "%",
       "ilvl": 2,
       "slots": [
@@ -805,6 +829,9 @@
       "kind": "prefix",
       "stat": "penetration",
       "stat_label": "armour penetration",
+      "family": "offense",
+      "group": "penetration",
+      "description": "Finds the seam in any guard.",
       "unit": "%",
       "ilvl": 2,
       "slots": [
@@ -838,6 +865,9 @@
       "kind": "prefix",
       "stat": "cooldown_reduction",
       "stat_label": "cooldown reduction",
+      "family": "utility",
+      "group": "cooldown_reduction",
+      "description": "Arts return to the hand sooner.",
       "unit": "%",
       "ilvl": 2,
       "slots": [
@@ -874,6 +904,9 @@
       "kind": "prefix",
       "stat": "crit_damage",
       "stat_label": "critical damage",
+      "family": "offense",
+      "group": "crit_damage",
+      "description": "When it bites, it bites to the bone.",
       "unit": "%",
       "ilvl": 3,
       "slots": [
@@ -900,6 +933,405 @@
           "max": 60
         }
       ]
+    },
+    {
+      "id": "prefix.weighted",
+      "name": "Weighted",
+      "kind": "prefix",
+      "stat": "weapon_damage",
+      "stat_label": "damage",
+      "family": "offense",
+      "group": "weapon_damage",
+      "description": "Lead folded into the striking face.",
+      "unit": "",
+      "ilvl": 1,
+      "slots": [
+        "weapon"
+      ],
+      "weight": 10,
+      "min": 1,
+      "max": 4,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 1,
+          "max": 4
+        },
+        {
+          "ilvl": 5,
+          "min": 2,
+          "max": 7
+        },
+        {
+          "ilvl": 9,
+          "min": 4,
+          "max": 11
+        }
+      ]
+    },
+    {
+      "id": "prefix.bulwark",
+      "name": "Bulwark",
+      "kind": "prefix",
+      "stat": "armor",
+      "stat_label": "armour",
+      "family": "defense",
+      "group": "armor",
+      "description": "A wall worn close to the skin.",
+      "unit": "",
+      "ilvl": 1,
+      "slots": [
+        "armor",
+        "talisman"
+      ],
+      "weight": 10,
+      "min": 2,
+      "max": 6,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 2,
+          "max": 6
+        },
+        {
+          "ilvl": 5,
+          "min": 4,
+          "max": 10
+        },
+        {
+          "ilvl": 9,
+          "min": 7,
+          "max": 16
+        }
+      ]
+    },
+    {
+      "id": "prefix.leeching",
+      "name": "Leeching",
+      "kind": "prefix",
+      "stat": "lifesteal",
+      "stat_label": "life steal",
+      "family": "special",
+      "group": "lifesteal",
+      "excludes": ["health_regen"],
+      "text_scale": 100,
+      "description": "The blade drinks what it spills.",
+      "unit": "%",
+      "ilvl": 4,
+      "slots": [
+        "weapon"
+      ],
+      "weight": 5,
+      "min": 0.02,
+      "max": 0.04,
+      "tiers": [
+        {
+          "ilvl": 4,
+          "min": 0.02,
+          "max": 0.04
+        },
+        {
+          "ilvl": 7,
+          "min": 0.03,
+          "max": 0.06
+        },
+        {
+          "ilvl": 11,
+          "min": 0.05,
+          "max": 0.09
+        }
+      ]
+    },
+    {
+      "id": "prefix.crushing",
+      "name": "Crushing",
+      "kind": "prefix",
+      "stat": "poise_damage",
+      "stat_label": "poise damage",
+      "family": "offense",
+      "group": "poise_damage",
+      "description": "Stance breaks before flesh does.",
+      "unit": "",
+      "ilvl": 2,
+      "slots": [
+        "weapon"
+      ],
+      "weight": 9,
+      "min": 3,
+      "max": 8,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 3,
+          "max": 8
+        },
+        {
+          "ilvl": 5,
+          "min": 6,
+          "max": 14
+        },
+        {
+          "ilvl": 9,
+          "min": 10,
+          "max": 22
+        }
+      ]
+    },
+    {
+      "id": "prefix.surging",
+      "name": "Surging",
+      "kind": "prefix",
+      "stat": "qi_regen_pct",
+      "stat_label": "Qi regeneration",
+      "family": "cultivation",
+      "group": "qi_regen_pct",
+      "description": "The tide of Qi returns ever faster.",
+      "unit": "%",
+      "ilvl": 2,
+      "slots": [
+        "ring",
+        "necklace",
+        "talisman",
+        "artifact"
+      ],
+      "weight": 7,
+      "min": 5,
+      "max": 15,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 5,
+          "max": 15
+        },
+        {
+          "ilvl": 5,
+          "min": 9,
+          "max": 22
+        },
+        {
+          "ilvl": 9,
+          "min": 14,
+          "max": 32
+        }
+      ]
+    },
+    {
+      "id": "prefix.focused",
+      "name": "Focused",
+      "kind": "prefix",
+      "stat": "crit_chance",
+      "stat_label": "critical chance",
+      "family": "offense",
+      "group": "crit_chance",
+      "description": "One point of light, exactly where it matters.",
+      "unit": "%",
+      "ilvl": 2,
+      "slots": [
+        "talisman",
+        "artifact",
+        "necklace"
+      ],
+      "weight": 7,
+      "min": 2,
+      "max": 6,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 2,
+          "max": 6
+        },
+        {
+          "ilvl": 5,
+          "min": 3,
+          "max": 9
+        },
+        {
+          "ilvl": 9,
+          "min": 4,
+          "max": 13
+        }
+      ]
+    },
+    {
+      "id": "prefix.stormcall",
+      "name": "Stormcall",
+      "kind": "prefix",
+      "stat": "lightning_damage_pct",
+      "stat_label": "lightning damage",
+      "family": "offense",
+      "group": "lightning_damage_pct",
+      "description": "Calls the storm down the length of the arm.",
+      "unit": "%",
+      "ilvl": 3,
+      "slots": [
+        "weapon",
+        "artifact"
+      ],
+      "weight": 6,
+      "min": 6,
+      "max": 18,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 6,
+          "max": 18
+        },
+        {
+          "ilvl": 5,
+          "min": 10,
+          "max": 26
+        },
+        {
+          "ilvl": 9,
+          "min": 15,
+          "max": 38
+        }
+      ]
+    },
+    {
+      "id": "prefix.ironhide",
+      "name": "Ironhide",
+      "kind": "prefix",
+      "stat": "physical_resist",
+      "stat_label": "physical resistance",
+      "family": "defense",
+      "group": "physical_resist",
+      "description": "Skin that remembers being iron.",
+      "unit": "%",
+      "ilvl": 1,
+      "slots": [
+        "ring",
+        "necklace"
+      ],
+      "weight": 9,
+      "min": 3,
+      "max": 11,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 3,
+          "max": 11
+        },
+        {
+          "ilvl": 5,
+          "min": 6,
+          "max": 16
+        },
+        {
+          "ilvl": 9,
+          "min": 9,
+          "max": 23
+        }
+      ]
+    },
+    {
+      "id": "prefix.quickening",
+      "name": "Quickening",
+      "kind": "prefix",
+      "stat": "attack_speed_pct",
+      "stat_label": "attack speed",
+      "family": "offense",
+      "group": "attack_speed_pct",
+      "description": "The hand arrives before the eye expects it.",
+      "unit": "%",
+      "ilvl": 2,
+      "slots": [
+        "ring",
+        "talisman",
+        "artifact"
+      ],
+      "weight": 8,
+      "min": 3,
+      "max": 9,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 3,
+          "max": 9
+        },
+        {
+          "ilvl": 5,
+          "min": 5,
+          "max": 13
+        },
+        {
+          "ilvl": 9,
+          "min": 8,
+          "max": 19
+        }
+      ]
+    },
+    {
+      "id": "prefix.reservoir",
+      "name": "Reservoir",
+      "kind": "prefix",
+      "stat": "qi_max_flat",
+      "stat_label": "maximum Qi",
+      "family": "cultivation",
+      "group": "qi_max_flat",
+      "description": "A still lake kept behind the heart.",
+      "unit": "",
+      "ilvl": 1,
+      "slots": [
+        "necklace",
+        "artifact"
+      ],
+      "weight": 8,
+      "min": 8,
+      "max": 28,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 8,
+          "max": 28
+        },
+        {
+          "ilvl": 5,
+          "min": 14,
+          "max": 42
+        },
+        {
+          "ilvl": 9,
+          "min": 22,
+          "max": 58
+        }
+      ]
+    },
+    {
+      "id": "prefix.shroud",
+      "name": "Shroud",
+      "kind": "prefix",
+      "stat": "evasion",
+      "stat_label": "evasion",
+      "family": "defense",
+      "group": "evasion",
+      "description": "Mist takes the wearer's shape, briefly.",
+      "unit": "%",
+      "ilvl": 2,
+      "slots": [
+        "armor",
+        "talisman"
+      ],
+      "weight": 8,
+      "min": 3,
+      "max": 9,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 3,
+          "max": 9
+        },
+        {
+          "ilvl": 5,
+          "min": 5,
+          "max": 13
+        },
+        {
+          "ilvl": 9,
+          "min": 7,
+          "max": 19
+        }
+      ]
     }
   ],
   "suffixes": [
@@ -909,6 +1341,9 @@
       "kind": "suffix",
       "stat": "str",
       "stat_label": "STR",
+      "family": "attributes",
+      "group": "str",
+      "description": "The tiger's strength, lent to the arm.",
       "unit": "",
       "ilvl": 1,
       "slots": [
@@ -948,6 +1383,9 @@
       "kind": "suffix",
       "stat": "dex",
       "stat_label": "DEX",
+      "family": "attributes",
+      "group": "dex",
+      "description": "The swallow's eye: nothing moves unseen.",
       "unit": "",
       "ilvl": 1,
       "slots": [
@@ -982,6 +1420,9 @@
       "kind": "suffix",
       "stat": "agi",
       "stat_label": "AGI",
+      "family": "attributes",
+      "group": "agi",
+      "description": "The cloud's step: light, and already gone.",
       "unit": "",
       "ilvl": 1,
       "slots": [
@@ -1016,6 +1457,9 @@
       "kind": "suffix",
       "stat": "int",
       "stat_label": "INT",
+      "family": "attributes",
+      "group": "int",
+      "description": "The mind clears; the pattern shows itself.",
       "unit": "",
       "ilvl": 2,
       "slots": [
@@ -1051,6 +1495,9 @@
       "kind": "suffix",
       "stat": "wis",
       "stat_label": "WIS",
+      "family": "attributes",
+      "group": "wis",
+      "description": "A still pond holds the whole sky.",
       "unit": "",
       "ilvl": 2,
       "slots": [
@@ -1087,6 +1534,9 @@
       "kind": "suffix",
       "stat": "char",
       "stat_label": "CHA",
+      "family": "attributes",
+      "group": "char",
+      "description": "Rooms listen when the wearer speaks.",
       "unit": "",
       "ilvl": 3,
       "slots": [
@@ -1121,6 +1571,9 @@
       "kind": "suffix",
       "stat": "qi_max_flat",
       "stat_label": "maximum Qi",
+      "family": "cultivation",
+      "group": "qi_max_flat",
+      "description": "The meridians run deep and full.",
       "unit": "",
       "ilvl": 1,
       "slots": [
@@ -1156,6 +1609,9 @@
       "kind": "suffix",
       "stat": "lightning_damage_pct",
       "stat_label": "lightning damage",
+      "family": "offense",
+      "group": "lightning_damage_pct",
+      "description": "Heaven's anger, borrowed by the strike.",
       "unit": "%",
       "ilvl": 3,
       "slots": [
@@ -1190,6 +1646,9 @@
       "kind": "suffix",
       "stat": "evasion",
       "stat_label": "evasion",
+      "family": "defense",
+      "group": "evasion",
+      "description": "There, and then \u2014 not there.",
       "unit": "%",
       "ilvl": 2,
       "slots": [
@@ -1224,6 +1683,9 @@
       "kind": "suffix",
       "stat": "health_regen",
       "stat_label": "health regeneration",
+      "family": "defense",
+      "group": "health_regen",
+      "description": "Wounds close as if remembering wholeness.",
       "unit": "/s",
       "ilvl": 1,
       "slots": [
@@ -1258,6 +1720,9 @@
       "kind": "suffix",
       "stat": "lifespan",
       "stat_label": "lifespan",
+      "family": "cultivation",
+      "group": "lifespan",
+      "description": "Years are added like beads on a string.",
       "unit": " years",
       "ilvl": 3,
       "slots": [
@@ -1284,6 +1749,625 @@
           "ilvl": 10,
           "min": 20,
           "max": 60
+        }
+      ]
+    },
+    {
+      "id": "suffix.bear",
+      "name": "of the Bear",
+      "kind": "suffix",
+      "stat": "str",
+      "stat_label": "STR",
+      "family": "attributes",
+      "group": "str",
+      "description": "The bear's patience, and its sudden weight.",
+      "unit": "",
+      "ilvl": 1,
+      "slots": [
+        "talisman",
+        "necklace",
+        "artifact"
+      ],
+      "weight": 10,
+      "min": 1,
+      "max": 5,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 1,
+          "max": 5
+        },
+        {
+          "ilvl": 5,
+          "min": 2,
+          "max": 8
+        },
+        {
+          "ilvl": 9,
+          "min": 3,
+          "max": 11
+        }
+      ]
+    },
+    {
+      "id": "suffix.scholar",
+      "name": "of the Scholar",
+      "kind": "suffix",
+      "stat": "int",
+      "stat_label": "INT",
+      "family": "attributes",
+      "group": "int",
+      "description": "Margins full of other men's mistakes, corrected.",
+      "unit": "",
+      "ilvl": 2,
+      "slots": [
+        "weapon",
+        "armor"
+      ],
+      "weight": 8,
+      "min": 1,
+      "max": 4,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 1,
+          "max": 4
+        },
+        {
+          "ilvl": 5,
+          "min": 2,
+          "max": 7
+        },
+        {
+          "ilvl": 9,
+          "min": 3,
+          "max": 10
+        }
+      ]
+    },
+    {
+      "id": "suffix.serpent",
+      "name": "of the Serpent",
+      "kind": "suffix",
+      "stat": "dex",
+      "stat_label": "DEX",
+      "family": "attributes",
+      "group": "dex",
+      "description": "The serpent strikes from where it is not.",
+      "unit": "",
+      "ilvl": 1,
+      "slots": [
+        "talisman",
+        "necklace",
+        "artifact"
+      ],
+      "weight": 10,
+      "min": 1,
+      "max": 5,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 1,
+          "max": 5
+        },
+        {
+          "ilvl": 5,
+          "min": 2,
+          "max": 8
+        },
+        {
+          "ilvl": 9,
+          "min": 3,
+          "max": 11
+        }
+      ]
+    },
+    {
+      "id": "suffix.crane",
+      "name": "of the Crane",
+      "kind": "suffix",
+      "stat": "agi",
+      "stat_label": "AGI",
+      "family": "attributes",
+      "group": "agi",
+      "description": "The crane stands in flood and is unmoved.",
+      "unit": "",
+      "ilvl": 1,
+      "slots": [
+        "ring",
+        "necklace"
+      ],
+      "weight": 9,
+      "min": 1,
+      "max": 5,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 1,
+          "max": 5
+        },
+        {
+          "ilvl": 5,
+          "min": 2,
+          "max": 8
+        },
+        {
+          "ilvl": 9,
+          "min": 3,
+          "max": 11
+        }
+      ]
+    },
+    {
+      "id": "suffix.presence",
+      "name": "of Presence",
+      "kind": "suffix",
+      "stat": "char",
+      "stat_label": "CHA",
+      "family": "attributes",
+      "group": "char",
+      "description": "Silence itself makes room.",
+      "unit": "",
+      "ilvl": 3,
+      "slots": [
+        "armor",
+        "artifact"
+      ],
+      "weight": 5,
+      "min": 1,
+      "max": 4,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 1,
+          "max": 4
+        },
+        {
+          "ilvl": 6,
+          "min": 2,
+          "max": 6
+        },
+        {
+          "ilvl": 10,
+          "min": 3,
+          "max": 9
+        }
+      ]
+    },
+    {
+      "id": "suffix.mountain",
+      "name": "of the Mountain",
+      "kind": "suffix",
+      "stat": "armor",
+      "stat_label": "armour",
+      "family": "defense",
+      "group": "armor",
+      "description": "The mountain does not dodge; it endures.",
+      "unit": "",
+      "ilvl": 1,
+      "slots": [
+        "armor",
+        "talisman"
+      ],
+      "weight": 10,
+      "min": 2,
+      "max": 6,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 2,
+          "max": 6
+        },
+        {
+          "ilvl": 5,
+          "min": 4,
+          "max": 10
+        },
+        {
+          "ilvl": 9,
+          "min": 7,
+          "max": 16
+        }
+      ]
+    },
+    {
+      "id": "suffix.leech",
+      "name": "of the Leech",
+      "kind": "suffix",
+      "stat": "lifesteal",
+      "stat_label": "life steal",
+      "family": "special",
+      "group": "lifesteal",
+      "excludes": ["health_regen"],
+      "text_scale": 100,
+      "description": "It feeds, politely, forever.",
+      "unit": "%",
+      "ilvl": 4,
+      "slots": [
+        "ring",
+        "necklace"
+      ],
+      "weight": 4,
+      "min": 0.02,
+      "max": 0.04,
+      "tiers": [
+        {
+          "ilvl": 4,
+          "min": 0.02,
+          "max": 0.04
+        },
+        {
+          "ilvl": 7,
+          "min": 0.03,
+          "max": 0.06
+        },
+        {
+          "ilvl": 11,
+          "min": 0.04,
+          "max": 0.08
+        }
+      ]
+    },
+    {
+      "id": "suffix.renewal",
+      "name": "of Renewal",
+      "kind": "suffix",
+      "stat": "health_regen",
+      "stat_label": "health regeneration",
+      "family": "defense",
+      "group": "health_regen",
+      "description": "Dawn comes to the flesh a little sooner.",
+      "unit": "/s",
+      "ilvl": 1,
+      "slots": [
+        "necklace",
+        "artifact",
+        "weapon"
+      ],
+      "weight": 9,
+      "min": 0.3,
+      "max": 1.2,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 0.3,
+          "max": 1.2
+        },
+        {
+          "ilvl": 5,
+          "min": 0.6,
+          "max": 2
+        },
+        {
+          "ilvl": 9,
+          "min": 1,
+          "max": 3
+        }
+      ]
+    },
+    {
+      "id": "suffix.ages",
+      "name": "of Ages",
+      "kind": "suffix",
+      "stat": "lifespan",
+      "stat_label": "lifespan",
+      "family": "cultivation",
+      "group": "lifespan",
+      "description": "Empires are a rumour this has outlived.",
+      "unit": " years",
+      "ilvl": 3,
+      "slots": [
+        "weapon",
+        "armor"
+      ],
+      "weight": 4,
+      "min": 5,
+      "max": 25,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 5,
+          "max": 25
+        },
+        {
+          "ilvl": 6,
+          "min": 10,
+          "max": 40
+        },
+        {
+          "ilvl": 10,
+          "min": 20,
+          "max": 60
+        }
+      ]
+    },
+    {
+      "id": "suffix.gale",
+      "name": "of the Gale",
+      "kind": "suffix",
+      "stat": "move_speed_pct",
+      "stat_label": "movement speed",
+      "family": "utility",
+      "group": "move_speed_pct",
+      "description": "The gale lends its road to the feet.",
+      "unit": "%",
+      "ilvl": 1,
+      "slots": [
+        "armor",
+        "ring"
+      ],
+      "weight": 9,
+      "min": 3,
+      "max": 9,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 3,
+          "max": 9
+        },
+        {
+          "ilvl": 5,
+          "min": 5,
+          "max": 13
+        },
+        {
+          "ilvl": 9,
+          "min": 7,
+          "max": 18
+        }
+      ]
+    },
+    {
+      "id": "suffix.focus",
+      "name": "of Focus",
+      "kind": "suffix",
+      "stat": "cooldown_reduction",
+      "stat_label": "cooldown reduction",
+      "family": "utility",
+      "group": "cooldown_reduction",
+      "description": "Breath, art, breath again: no waste between.",
+      "unit": "%",
+      "ilvl": 2,
+      "slots": [
+        "armor",
+        "necklace"
+      ],
+      "weight": 7,
+      "min": 3,
+      "max": 8,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 3,
+          "max": 8
+        },
+        {
+          "ilvl": 5,
+          "min": 5,
+          "max": 12
+        },
+        {
+          "ilvl": 9,
+          "min": 7,
+          "max": 17
+        }
+      ]
+    },
+    {
+      "id": "suffix.ward",
+      "name": "of the Ward",
+      "kind": "suffix",
+      "stat": "physical_resist",
+      "stat_label": "physical resistance",
+      "family": "defense",
+      "group": "physical_resist",
+      "description": "A small, stubborn refusal, worn close.",
+      "unit": "%",
+      "ilvl": 1,
+      "slots": [
+        "ring",
+        "necklace",
+        "artifact"
+      ],
+      "weight": 9,
+      "min": 3,
+      "max": 11,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 3,
+          "max": 11
+        },
+        {
+          "ilvl": 5,
+          "min": 6,
+          "max": 16
+        },
+        {
+          "ilvl": 9,
+          "min": 9,
+          "max": 23
+        }
+      ]
+    },
+    {
+      "id": "suffix.dawn",
+      "name": "of the Dawn",
+      "kind": "suffix",
+      "stat": "cult_speed_pct",
+      "stat_label": "cultivation speed",
+      "family": "cultivation",
+      "group": "cult_speed_pct",
+      "description": "Practice begins before the sun agrees to watch.",
+      "unit": "%",
+      "ilvl": 3,
+      "slots": [
+        "armor",
+        "weapon"
+      ],
+      "weight": 5,
+      "min": 4,
+      "max": 15,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 4,
+          "max": 15
+        },
+        {
+          "ilvl": 6,
+          "min": 8,
+          "max": 23
+        },
+        {
+          "ilvl": 10,
+          "min": 12,
+          "max": 30
+        }
+      ]
+    },
+    {
+      "id": "suffix.tide",
+      "name": "of the Tide",
+      "kind": "suffix",
+      "stat": "qi_regen_flat",
+      "stat_label": "Qi regeneration",
+      "family": "cultivation",
+      "group": "qi_regen_flat",
+      "description": "What the sea spends, the sea returns.",
+      "unit": "",
+      "ilvl": 2,
+      "slots": [
+        "armor",
+        "necklace"
+      ],
+      "weight": 8,
+      "min": 0.5,
+      "max": 2,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 0.5,
+          "max": 2
+        },
+        {
+          "ilvl": 4,
+          "min": 1,
+          "max": 3
+        },
+        {
+          "ilvl": 8,
+          "min": 1.5,
+          "max": 4.5
+        }
+      ]
+    },
+    {
+      "id": "suffix.heart",
+      "name": "of the Heart",
+      "kind": "suffix",
+      "stat": "qi_max_pct",
+      "stat_label": "maximum Qi",
+      "family": "cultivation",
+      "group": "qi_max_pct",
+      "description": "The heart keeps more than it was given.",
+      "unit": "%",
+      "ilvl": 2,
+      "slots": [
+        "talisman",
+        "artifact"
+      ],
+      "weight": 6,
+      "min": 5,
+      "max": 17,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 5,
+          "max": 17
+        },
+        {
+          "ilvl": 5,
+          "min": 9,
+          "max": 25
+        },
+        {
+          "ilvl": 9,
+          "min": 14,
+          "max": 34
+        }
+      ]
+    },
+    {
+      "id": "suffix.edge",
+      "name": "of the Edge",
+      "kind": "suffix",
+      "stat": "penetration",
+      "stat_label": "armour penetration",
+      "family": "offense",
+      "group": "penetration",
+      "description": "Every guard has an edge it forgot to watch.",
+      "unit": "%",
+      "ilvl": 2,
+      "slots": [
+        "talisman",
+        "artifact",
+        "necklace"
+      ],
+      "weight": 7,
+      "min": 4,
+      "max": 11,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 4,
+          "max": 11
+        },
+        {
+          "ilvl": 5,
+          "min": 7,
+          "max": 16
+        },
+        {
+          "ilvl": 9,
+          "min": 10,
+          "max": 21
+        }
+      ]
+    },
+    {
+      "id": "suffix.ruin",
+      "name": "of Ruin",
+      "kind": "suffix",
+      "stat": "crit_damage",
+      "stat_label": "critical damage",
+      "family": "offense",
+      "group": "crit_damage",
+      "description": "It does not wound. It concludes.",
+      "unit": "%",
+      "ilvl": 3,
+      "slots": [
+        "talisman",
+        "artifact"
+      ],
+      "weight": 5,
+      "min": 10,
+      "max": 28,
+      "tiers": [
+        {
+          "ilvl": 1,
+          "min": 10,
+          "max": 28
+        },
+        {
+          "ilvl": 5,
+          "min": 16,
+          "max": 40
+        },
+        {
+          "ilvl": 9,
+          "min": 24,
+          "max": 56
         }
       ]
     }

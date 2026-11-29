@@ -70,10 +70,12 @@ func generate(ilvl: int = 1, key: int = 0, counter: int = 0, force_rarity: int =
 	var slot := String(base.get("slot", "weapon"))
 	if not is_equipment_slot(slot):
 		rarity = 0
+	var counts := _roll_counts(r, rarity)
+	var taken: Dictionary = {}
+	var blocked: Dictionary = {}
 	var mods: Array = []
-	var count: int = [0, 1, 2, 3][rarity]
-	mods.append_array(_pick_affixes(r, slot, "prefix", count, ilvl))
-	mods.append_array(_pick_affixes(r, slot, "suffix", count, ilvl))
+	mods.append_array(_pick_affixes(r, slot, "prefix", counts.x, ilvl, taken, blocked))
+	mods.append_array(_pick_affixes(r, slot, "suffix", counts.y, ilvl, taken, blocked))
 
 	var implicits: Array = []
 	for entry in (base.get("implicits", []) as Array):
@@ -177,37 +179,118 @@ static func affix_weight(affix: Dictionary, slot: String) -> int:
 	return maxi(0, int(affix.get("weight", 10)))
 
 
+## Affix counts per rarity, as [prefixes, suffixes, weight] options rolled
+## on the item's own stream: a Refined piece carries one or two lines, a
+## Treasure piece four to six, and no piece ever carries more than three
+## of a kind. Mortal gear carries none.
+const COUNT_OPTIONS := {
+	0: [[0, 0, 1]],
+	1: [[1, 0, 3], [0, 1, 3], [1, 1, 2]],
+	2: [[1, 2, 2], [2, 1, 2], [2, 2, 3]],
+	3: [[2, 2, 2], [2, 3, 2], [3, 2, 2], [3, 3, 3]],
+}
+
+
+func _roll_counts(r: RandomNumberGenerator, rarity: int) -> Vector2i:
+	var options: Array = COUNT_OPTIONS.get(rarity, [[0, 0, 1]])
+	if options.size() == 1:
+		return Vector2i(int(options[0][0]), int(options[0][1]))
+	var weights: Array = []
+	for option in options:
+		weights.append(int(option[2]))
+	var index: int = Rng.pick_weighted(weights, r)
+	if index < 0:
+		index = 0
+	return Vector2i(int(options[index][0]), int(options[index][1]))
+
+
+## The exclusion group an affix belongs to. Data names it; an affix
+## written before groups existed belongs to its own stat line.
+static func group_of(affix: Dictionary) -> String:
+	var group := String(affix.get("group", ""))
+	return group if group != "" else String(affix.get("stat", ""))
+
+
+## Rolls a value inside a tier, the one way every path rolls: generation,
+## the smith's upgrade and his reforge all call this, so an affix means
+## the same numbers wherever it was rolled. Fraction-scale lines (life
+## steal and its kin, whose whole range lives below one) snap fine;
+## everything else keeps the historic coarse snap.
+static func value_roll(affix: Dictionary, tier: Dictionary, r: RandomNumberGenerator) -> float:
+	var lo := float(tier.get("min", affix.get("min", 1.0)))
+	var hi := float(tier.get("max", lo))
+	var value := lo + (hi - lo) * r.randf()
+	if hi <= 1.0:
+		return snappedf(value, 0.01)
+	if value >= 10.0:
+		return round(value)
+	return snappedf(value, 0.1)
+
+
+## The tier a generated mod lands in: a weighted draw among the tiers
+## the item's level has unlocked, favouring the higher rungs without
+## promising them — weights (index+1)^2, so three unlocked tiers land
+## roughly 7 / 29 / 64. `tier_for` remains the ceiling, and the forge
+## keeps it: variance lives in drops, the smith's path is deliberate.
+func _roll_tier(r: RandomNumberGenerator, affix: Dictionary, ilvl: int) -> int:
+	var tiers := tiers_of(affix)
+	var top := 0
+	for i in tiers.size():
+		if ilvl >= int((tiers[i] as Dictionary).get("ilvl", 1)):
+			top = i
+	var weights: Array = []
+	for i in top + 1:
+		weights.append((i + 1) * (i + 1))
+	var index: int = Rng.pick_weighted(weights, r)
+	return clampi(index, 0, top)
+
+
 ## Weighted and without replacement, drawn only from the item's own stream.
 ## `Array.shuffle()` would have consumed the engine-global RNG here, which is
 ## exactly the order-dependence the generator exists to avoid.
-func _pick_affixes(r: RandomNumberGenerator, slot: String, kind: String, count: int, ilvl: int) -> Array:
+##
+## Exclusions are item-wide: `taken` and `blocked` arrive from the caller
+## and are shared between the prefix and suffix picks, so a group taken
+## by a prefix is closed to suffixes, and an affix whose own `excludes`
+## names a taken group is refused — stolen life and mended life never
+## share a piece.
+func _pick_affixes(r: RandomNumberGenerator, slot: String, kind: String, count: int, ilvl: int,
+		taken: Dictionary, blocked: Dictionary) -> Array:
 	if count <= 0:
 		return []
 	var pool: Array = []
-	var weights: Array = []
 	for affix in db.affixes_for(slot, kind):
 		if int(affix.get("ilvl", 1)) > ilvl + 2:
 			continue
-		var weight := affix_weight(affix, slot)
-		if weight <= 0:
+		if affix_weight(affix, slot) <= 0:
 			continue
 		pool.append(affix)
-		weights.append(weight)
 	var out: Array = []
-	for _i in mini(count, pool.size()):
-		var index: int = Rng.pick_weighted(weights, r)
-		if index < 0 or index >= pool.size():
+	while out.size() < count:
+		var candidates: Array = []
+		var weights: Array = []
+		for affix in pool:
+			if blocked.has(group_of(affix)):
+				continue
+			var refused := false
+			for group_value in (affix.get("excludes", []) as Array):
+				if taken.has(String(group_value)):
+					refused = true
+					break
+			if refused:
+				continue
+			candidates.append(affix)
+			weights.append(affix_weight(affix, slot))
+		if candidates.is_empty():
 			break
-		var affix: Dictionary = pool[index]
-		var tier_index := tier_for(affix, ilvl)
+		var index: int = Rng.pick_weighted(weights, r)
+		if index < 0 or index >= candidates.size():
+			break
+		var affix: Dictionary = candidates[index]
+		pool.erase(affix)
+		var tier_index := _roll_tier(r, affix, ilvl)
 		var tier := tier_data(affix, tier_index)
-		var lo := float(tier.get("min", affix.get("min", 1.0)))
-		var hi := float(tier.get("max", lo))
-		var value := lo + (hi - lo) * r.randf()
-		if value >= 10.0:
-			value = round(value)
-		else:
-			value = snappedf(value, 0.1)
+		var value := value_roll(affix, tier, r)
 		out.append({
 			"id": String(affix.get("id", "")),
 			"stat": String(affix.get("stat", "")),
@@ -215,8 +298,11 @@ func _pick_affixes(r: RandomNumberGenerator, slot: String, kind: String, count: 
 			"tier": tier_index + 1,
 			"text": _affix_text(affix, value),
 		})
-		pool.remove_at(index)
-		weights.remove_at(index)
+		var group := group_of(affix)
+		taken[group] = true
+		blocked[group] = true
+		for group_value in (affix.get("excludes", []) as Array):
+			blocked[String(group_value)] = true
 	return out
 
 
@@ -224,13 +310,16 @@ func _affix_text(affix: Dictionary, value: float) -> String:
 	return affix_text(affix, value)
 
 
-## The one affix line format, shared with the forge's re-rolls.
+## The one affix line format, shared with the forge's re-rolls. An affix
+## may carry `text_scale` when its stored value is a fraction of what a
+## reader should see — life steal is stored as 0.03 and reads as 3%.
 static func affix_text(affix: Dictionary, value: float) -> String:
 	var unit := String(affix.get("unit", ""))
 	var label := String(affix.get("stat_label", String(affix.get("stat", ""))))
-	if value < 10.0:
-		return "+%.1f%s %s" % [value, unit, label]
-	return "+%d%s %s" % [int(value), unit, label]
+	var shown := value * float(affix.get("text_scale", 1.0))
+	if shown < 10.0:
+		return "+%.1f%s %s" % [shown, unit, label]
+	return "+%d%s %s" % [int(shown), unit, label]
 
 
 func _name_for(base: Dictionary, mods: Array, rarity: int) -> String:

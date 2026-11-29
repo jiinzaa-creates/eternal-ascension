@@ -287,13 +287,7 @@ func upgrade(item: Dictionary, key: int, counter: int, failure_mult: float = 1.0
 			if not affix.is_empty():
 				var tier_index := ItemGen.tier_for(affix, new_ilvl)
 				var tier := ItemGen.tier_data(affix, tier_index)
-				var lo := float(tier.get("min", affix.get("min", 1.0)))
-				var hi := float(tier.get("max", lo))
-				var value := lo + (hi - lo) * r.randf()
-				if value >= 10.0:
-					value = round(value)
-				else:
-					value = snappedf(value, 0.1)
+				var value := ItemGen.value_roll(affix, tier, r)
 				mod["value"] = value
 				mod["tier"] = tier_index + 1
 				mod["text"] = ItemGen.affix_text(affix, value)
@@ -499,10 +493,35 @@ func reforge_affix(item: Dictionary, affix_id: String, key: int, counter: int, f
 	var held: Dictionary = {}
 	for mod_value in mods:
 		held[String((mod_value as Dictionary).get("id", ""))] = true
+	# Generation's exclusion law binds the smith too: a group the piece
+	# already carries — or one its carried affixes exclude — is closed
+	# to the reforge, so no verb assembles what a drop may not roll.
+	var held_groups: Dictionary = {}
+	var held_blocked: Dictionary = {}
+	for mod_value in mods:
+		var held_affix: Dictionary = db.by_id("prefix", String((mod_value as Dictionary).get("id", "")))
+		if held_affix.is_empty():
+			held_affix = db.by_id("suffix", String((mod_value as Dictionary).get("id", "")))
+		if held_affix.is_empty():
+			continue
+		var held_group := ItemGen.group_of(held_affix)
+		held_groups[held_group] = true
+		held_blocked[held_group] = true
+		for group_value in (held_affix.get("excludes", []) as Array):
+			held_blocked[String(group_value)] = true
 	var pool: Array = []
 	for affix_value in db.affixes_for(String(item.get("slot", "")), kind):
 		var affix: Dictionary = affix_value
 		if held.has(String(affix.get("id", ""))):
+			continue
+		if held_blocked.has(ItemGen.group_of(affix)):
+			continue
+		var refused := false
+		for group_value in (affix.get("excludes", []) as Array):
+			if held_groups.has(String(group_value)):
+				refused = true
+				break
+		if refused:
 			continue
 		if int(affix.get("weight", 10)) <= 0:
 			continue
@@ -534,13 +553,7 @@ func reforge_affix(item: Dictionary, affix_id: String, key: int, counter: int, f
 			break
 	var tier_index := ItemGen.tier_for(picked, int(item.get("ilvl", 1)))
 	var tier := ItemGen.tier_data(picked, tier_index)
-	var lo := float(tier.get("min", picked.get("min", 0.0)))
-	var hi := float(tier.get("max", picked.get("max", lo)))
-	var value := lo + r.randf() * maxf(0.0, hi - lo)
-	if String(picked.get("unit", "")) == "%" or hi >= 10.0:
-		value = snappedf(value, 0.1)
-	else:
-		value = maxf(1.0, roundf(value))
+	var value := ItemGen.value_roll(picked, tier, r)
 	var worked: Dictionary = item.duplicate(true)
 	var new_mods: Array = (worked.get("mods", []) as Array).duplicate()
 	new_mods[target] = {
