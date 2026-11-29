@@ -3738,6 +3738,141 @@ func _crafting_tests() -> void:
 		"an enchantment cannot be reforged")
 	check(not bool(rules.reforge_affix(rf_piece, "prefix.nope", 100004, 0, 0.0).get("ok", true)),
 		"an affix the piece does not carry cannot be reforged")
+
+	# The deep forge (Itemization Phase H, directive §16/§17): promote,
+	# imbue, attune, elevate, strip, hone — and quality on the sheet.
+	var ph_subject := gen.generate(6, 110101, 1, 1, "ring")
+	var ph_mods_before := (ph_subject.get("mods", []) as Array).size()
+	var ph_promoted := rules.promote(ph_subject, 110001, 0, 0.0)
+	check(bool(ph_promoted.get("ok", false))
+		and int((ph_promoted["item"] as Dictionary).get("rarity", 0)) == 2
+		and String((ph_promoted["item"] as Dictionary).get("rarity_name", "")) == "Spirit"
+		and ((ph_promoted["item"] as Dictionary).get("mods", []) as Array).size() == ph_mods_before + 1
+		and String((ph_promoted["item"] as Dictionary).get("base", "")) == String(ph_subject.get("base", "")),
+		"promotion raises the grade, keeps the piece, and opens one affix")
+	check(JSON.stringify(ph_promoted) == JSON.stringify(rules.promote(ph_subject, 110001, 0, 0.0)),
+		"a promotion is reproducible under its seed")
+	var ph_treasure := gen.generate(6, 110102, 1, 3, "ring")
+	check(not bool(rules.promote(ph_treasure, 110002, 0, 0.0).get("ok", true)),
+		"Treasure has no higher grade to promote to")
+	var ph_fail_seen := false
+	for ph_c in 60:
+		var ph_try := rules.promote(ph_subject, 110003, ph_c, 1.0)
+		if bool(ph_try.get("failed", false)):
+			ph_fail_seen = JSON.stringify(ph_try["item"]) == JSON.stringify(ph_subject)
+			break
+	check(ph_fail_seen, "a failed promotion spends the attempt and leaves the piece byte-identical")
+	var ph_mundane := gen.generate(6, 110103, 1, 0, "ring")
+	check(not bool(rules.imbue(ph_mundane, 120001, 0, 0.0).get("ok", true)),
+		"a mundane piece has no room to imbue — promotion is its road")
+	var ph_roomy: Dictionary = {}
+	for ph_k in 40:
+		var ph_candidate := gen.generate(6, 110110 + ph_k, 1, 1, "ring")
+		if (ph_candidate.get("mods", []) as Array).size() == 1:
+			ph_roomy = ph_candidate
+			break
+	check(not ph_roomy.is_empty(), "a one-affix refined ring exists to imbue")
+	var ph_imbued := rules.imbue(ph_roomy, 120002, 0, 0.0)
+	check(bool(ph_imbued.get("ok", false))
+		and ((ph_imbued["item"] as Dictionary).get("mods", []) as Array).size() == 2,
+		"imbuing works a second affix into a piece with room")
+	var ph_promoted_mods := ((ph_promoted["item"] as Dictionary).get("mods", []) as Array).size()
+	var ph_imbued2 := rules.imbue(ph_promoted["item"], 120003, 0, 0.0)
+	check(bool(ph_imbued2.get("ok", false))
+		and ((ph_imbued2["item"] as Dictionary).get("mods", []) as Array).size() == ph_promoted_mods + 1,
+		"imbuing a Spirit piece with room adds one more affix")
+	var ph_full := gen.generate(6, 110120, 1, 1, "ring")
+	while (ph_full.get("mods", []) as Array).size() < 2:
+		var ph_fill := rules.imbue(ph_full, 120004, 0, 0.0)
+		if not bool(ph_fill.get("ok", false)):
+			break
+		ph_full = ph_fill["item"]
+	check(not bool(rules.imbue(ph_full, 120005, 0, 0.0).get("ok", true)),
+		"a piece at its grade's capacity refuses another affix")
+	var ph_attuned := rules.attune(ph_promoted["item"], 130001, 0, 0.0)
+	var ph_lines_kept := bool(ph_attuned.get("ok", false))
+	if ph_lines_kept:
+		var ph_before_mods: Array = (ph_promoted["item"] as Dictionary).get("mods", [])
+		var ph_after_mods: Array = (ph_attuned["item"] as Dictionary).get("mods", [])
+		if ph_before_mods.size() != ph_after_mods.size():
+			ph_lines_kept = false
+		else:
+			for ph_i in ph_before_mods.size():
+				if String((ph_before_mods[ph_i] as Dictionary).get("id", "")) != String((ph_after_mods[ph_i] as Dictionary).get("id", "")) \
+						or int((ph_before_mods[ph_i] as Dictionary).get("tier", 0)) != int((ph_after_mods[ph_i] as Dictionary).get("tier", 0)):
+					ph_lines_kept = false
+	check(ph_lines_kept, "attuning keeps every affix and tier — only the numbers move")
+	var ph_elevate_target := ""
+	var ph_elevate_affix: Dictionary = {}
+	for ph_mod_value in (ph_promoted["item"] as Dictionary).get("mods", []):
+		var ph_mod: Dictionary = ph_mod_value
+		var ph_affix: Dictionary = DB.by_id("prefix", String(ph_mod.get("id", "")))
+		if ph_affix.is_empty():
+			ph_affix = DB.by_id("suffix", String(ph_mod.get("id", "")))
+		if not ph_affix.is_empty() and int(ph_mod.get("tier", 1)) < (ph_affix.get("tiers", []) as Array).size():
+			ph_elevate_target = String(ph_mod.get("id", ""))
+			ph_elevate_affix = ph_affix
+			break
+	check(ph_elevate_target != "", "the promoted piece carries an affix below its top tier")
+	var ph_tier_before := 0
+	for ph_mod_value in (ph_promoted["item"] as Dictionary).get("mods", []):
+		if String((ph_mod_value as Dictionary).get("id", "")) == ph_elevate_target:
+			ph_tier_before = int((ph_mod_value as Dictionary).get("tier", 1))
+	var ph_elevated := rules.elevate(ph_promoted["item"], ph_elevate_target, 140001, 0, 0.0)
+	var ph_tier_after := 0
+	for ph_mod_value in (ph_elevated.get("item", {}) as Dictionary).get("mods", []):
+		if String((ph_mod_value as Dictionary).get("id", "")) == ph_elevate_target:
+			ph_tier_after = int((ph_mod_value as Dictionary).get("tier", 0))
+	check(bool(ph_elevated.get("ok", false)) and ph_tier_after == ph_tier_before + 1,
+		"elevating raises one affix exactly one tier")
+	var ph_topped: Dictionary = (ph_promoted["item"] as Dictionary).duplicate(true)
+	var ph_topped_mods: Array = (ph_topped.get("mods", []) as Array).duplicate()
+	for ph_i in ph_topped_mods.size():
+		if String((ph_topped_mods[ph_i] as Dictionary).get("id", "")) == ph_elevate_target:
+			var ph_raised: Dictionary = (ph_topped_mods[ph_i] as Dictionary).duplicate()
+			ph_raised["tier"] = (ph_elevate_affix.get("tiers", []) as Array).size()
+			ph_topped_mods[ph_i] = ph_raised
+	ph_topped["mods"] = ph_topped_mods
+	check(not bool(rules.elevate(ph_topped, ph_elevate_target, 140002, 0, 0.0).get("ok", true)),
+		"an affix at its highest tier can rise no further")
+	var ph_strip_id := String(((ph_promoted["item"] as Dictionary).get("mods", [])[0] as Dictionary).get("id", ""))
+	var ph_stripped := rules.strip(ph_promoted["item"], ph_strip_id)
+	var ph_strip_gone := bool(ph_stripped.get("ok", false))
+	if ph_strip_gone:
+		for ph_mod_value in (ph_stripped["item"] as Dictionary).get("mods", []):
+			if String((ph_mod_value as Dictionary).get("id", "")) == ph_strip_id:
+				ph_strip_gone = false
+	check(ph_strip_gone, "stripping removes exactly the named affix")
+	check(not bool(rules.strip(rf_enchanted["item"], "enchant.stormbrand").get("ok", true)),
+		"an enchantment cannot be stripped")
+	var ph_honed := rules.hone(ph_subject)
+	check(bool(ph_honed.get("ok", false)) and int((ph_honed["item"] as Dictionary).get("quality", 0)) == 1,
+		"honing raises quality one step")
+	check(int(Crafting.hone_cost(ph_subject).get("stones", 0)) < int(Crafting.hone_cost(ph_honed["item"]).get("stones", 0)),
+		"each honing step costs more than the last")
+	var ph_perfect: Dictionary = ph_subject.duplicate(true)
+	ph_perfect["quality"] = 20
+	check(not bool(rules.hone(ph_perfect).get("ok", true)), "quality stops at twenty — the loop is bounded")
+	check(absf(Items.quality_mult(ph_perfect) - 1.2) < 0.001 and absf(Items.quality_mult(ph_subject) - 1.0) < 0.001,
+		"quality scales from nothing to a fifth")
+	var ph_eq := Equipment.new(DB)
+	var ph_blade := {"slot": "weapon", "base_damage": 50.0, "armor": 0.0, "quality": 20,
+		"mods": [{"stat": "weapon_damage", "value": 10.0}]}
+	check(absf(float(ph_eq.stat_map(ph_blade).get("weapon_damage", 0.0)) - 70.0) < 0.01,
+		"quality scales the base steel and leaves affix lines alone")
+	var ph_plate := {"slot": "armor", "base_damage": 0.0, "armor": 40.0, "quality": 10, "mods": []}
+	check(absf(float(ph_eq.stat_map(ph_plate).get("armor", 0.0)) - 44.0) < 0.01,
+		"quality scales base armor the same way")
+	var ph_salvage_ring := Crafting.salvage_return(ph_subject)
+	check(int(ph_salvage_ring.get("ore", 0)) == Crafting.disassemble_ore(ph_subject)
+		and int(ph_salvage_ring.get("essence", 0)) == 1 and int(ph_salvage_ring.get("marrow", 0)) == 0,
+		"salvage pays ore by the standing formula and the grade's essence")
+	var ph_dense := gen.generate(9, 110130, 1, 3, "weapon")
+	var ph_dense_return := Crafting.salvage_return(ph_dense)
+	check(int(ph_dense_return.get("essence", 0)) == 3 and int(ph_dense_return.get("marrow", 0)) == 1,
+		"a dense high Treasure yields its marrow")
+	check(int(Crafting.salvage_return({"slot": "weapon", "unique": true, "rarity": 3, "ilvl": 9}).get("ore", 0)) == 0,
+		"a relic breaks down into nothing")
 	check(not bool(Crafting.check(recipe, bag, 10, 1)["ok"]), "a recipe refuses an empty purse")
 	check(String(Crafting.check(recipe, bag, 10, 1)["reason"]).contains("spirit stones"), "the refusal names the missing stones")
 	check(bool(Crafting.check(recipe, bag, 100, 1)["ok"]), "a payable recipe passes")

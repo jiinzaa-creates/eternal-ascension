@@ -3991,11 +3991,18 @@ func _run() -> void:
 	player.passives.erase("passive.fortunes_eye")
 	player.rebuild_stats()
 	var pg_ring_before: Variant = player.equipment.get("ring", {})
+	# The comparison starts from an emptied ring slot (the Phase F
+	# hardening doctrine): whatever earlier blocks left worn may
+	# itself carry rarity, and the delta must be the test ring's
+	# alone. A first Phase H run caught exactly that wobble.
+	player.equipment["ring"] = {}
+	player.rebuild_stats()
+	var pg_ring_base: float = player.stats.pct("item_rarity")
 	var pg_ring: Dictionary = ItemGen.new(DB, Rng).generate(6, 71717, 0, 1, "ring")
 	pg_ring["mods"] = [{"stat": "item_rarity", "value": 12.0}]
 	player.equipment["ring"] = pg_ring
 	player.rebuild_stats()
-	check(absf(player.stats.pct("item_rarity") - pg_rarity_base - 12.0) < 0.01,
+	check(absf(player.stats.pct("item_rarity") - pg_ring_base - 12.0) < 0.01,
 		"a worn Seeker's piece feeds the sheet")
 	if typeof(pg_ring_before) == TYPE_DICTIONARY and not (pg_ring_before as Dictionary).is_empty():
 		player.equipment["ring"] = pg_ring_before
@@ -4022,6 +4029,81 @@ func _run() -> void:
 	check(int(Game.loot_counters.get("kill.wild", 0)) == pg_counter_now,
 		"clearing the ground never rewinds a counter")
 	Game.loot_counters = pg_counters_before
+
+	# The deep forge through the real anvil (Itemization Phase H):
+	# promotion and honing on a carried piece, paid in full, and a
+	# breakdown that returns more than ore now.
+	var ph_ring := Items.normalize_item({
+		"id": "item.ph.ring", "base": "base.ring.jade", "slot": "ring",
+		"name": "Jade Ring", "ilvl": 3, "rarity": 1, "value": 40})
+	player.inventory = Items.add_to_inventory(player.inventory, ph_ring)
+	player.inventory = Items.add_to_inventory(player.inventory, main._make_essence(4))
+	player.inventory = Items.add_to_inventory(player.inventory, main._make_ore(6))
+	var ph_stones_before := Game.spirit_stones
+	Game.spirit_stones = ph_stones_before + 1000
+	var ph_essence_before: int = int(Crafting.material_counts(player.inventory).get("essence", 0))
+	main.forge_mode = main.FORGE_MODES.find("promote")
+	var ph_ring_index := -1
+	for i in main.forge_rows().size():
+		if String((main.forge_rows()[i] as Dictionary).get("id", "")) == "item.ph.ring":
+			ph_ring_index = i
+	check(ph_ring_index >= 0, "the forge lists satchel gear for promoting")
+	main.forge_index = ph_ring_index
+	# The promotion stream's first draw decides failure; pick an
+	# attempt number whose draw clears it, the way the suite seeds
+	# every other dicey verb, so the anvil's success is the thing
+	# being measured — not the dice.
+	var ph_smith: Dictionary = DB.profession("profession.smith")
+	var ph_rank := Professions.level_of(Game.professions, "profession.smith")
+	var ph_fail_line := 0.10 * Professions.failure_mult(ph_smith, ph_rank)
+	var ph_attempt := -1
+	for ph_k in range(Game.crafts_made, Game.crafts_made + 400):
+		if Rng.stream("craft.promote", 110000 + ph_k, 0).randf() >= ph_fail_line:
+			ph_attempt = ph_k
+			break
+	check(ph_attempt >= 0, "a succeeding promotion attempt exists to seed")
+	Game.crafts_made = ph_attempt
+	var ph_iso := _isolate_craft_rewards(main)
+	main.forge_act()
+	_restore_craft_rewards(main, ph_iso)
+	var ph_carried: Dictionary = {}
+	for entry in player.inventory:
+		if String((entry as Dictionary).get("id", "")) == "item.ph.ring":
+			ph_carried = entry
+	check(int(ph_carried.get("rarity", 0)) == 2, "the anvil promotes the carried ring to Spirit")
+	check(Game.spirit_stones == ph_stones_before + 1000 - 150, "promotion charges its stones")
+	check(int(Crafting.material_counts(player.inventory).get("essence", 0)) == ph_essence_before - 2,
+		"promotion spends its essence")
+	main.forge_mode = main.FORGE_MODES.find("hone")
+	ph_ring_index = -1
+	for i in main.forge_rows().size():
+		if String((main.forge_rows()[i] as Dictionary).get("id", "")) == "item.ph.ring":
+			ph_ring_index = i
+	main.forge_index = ph_ring_index
+	var ph_iso2 := _isolate_craft_rewards(main)
+	main.forge_act()
+	_restore_craft_rewards(main, ph_iso2)
+	for entry in player.inventory:
+		if String((entry as Dictionary).get("id", "")) == "item.ph.ring":
+			ph_carried = entry
+	check(int(ph_carried.get("quality", 0)) == 1, "the anvil hones the carried ring")
+	main.forge_mode = main.FORGE_MODES.find("disassemble")
+	ph_ring_index = -1
+	for i in main.forge_rows().size():
+		if String((main.forge_rows()[i] as Dictionary).get("id", "")) == "item.ph.ring":
+			ph_ring_index = i
+	main.forge_index = ph_ring_index
+	var ph_essence_pre: int = int(Crafting.material_counts(player.inventory).get("essence", 0))
+	main.forge_act()
+	check(int(Crafting.material_counts(player.inventory).get("essence", 0)) == ph_essence_pre + 2,
+		"breaking a Spirit piece returns its essence as well as ore")
+	var ph_ring_gone := true
+	for entry in player.inventory:
+		if String((entry as Dictionary).get("id", "")) == "item.ph.ring":
+			ph_ring_gone = false
+	check(ph_ring_gone, "the broken ring leaves the satchel")
+	Game.spirit_stones = ph_stones_before
+	main.close_forge()
 
 	var m43_chest := Interactable.new()
 	m43_chest.setup(Interactable.Kind.CHEST, "chest.m43.test", "Test chest")
