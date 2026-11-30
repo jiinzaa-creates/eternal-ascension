@@ -8500,7 +8500,7 @@ func _options_tests() -> void:
 	check(options.adjust_volume(-500) == 0, "volume stops at silence")
 
 	# Bindings: defaults come from Settings, conflicts displace, unbind clears.
-	check(Options.REBINDABLE.size() == 26, "the controls page owns twenty-six keys")
+	check(Options.REBINDABLE.size() == 29, "the controls page owns twenty-nine keys")
 	check(options.binding_of("open_record") == KEY_F5, "the cultivator's record starts on F5")
 	check(not Options.REBINDABLE.has("open_library") and not Options.REBINDABLE.has("open_realms"), "the record's tabs share one key, not five")
 
@@ -8594,6 +8594,23 @@ func _options_tests() -> void:
 		if ev is InputEventJoypadButton:
 			kept_pad = true
 	check(kept_pad, "rebinding a key keeps the gamepad button")
+	check(options.binding_of("item_lock") == KEY_L and options.binding_of("filter_highlight") == KEY_H
+		and options.binding_of("filter_hide") == KEY_X, "the gear verbs carry their authored keys")
+	var accept_pad := false
+	for ev in InputMap.action_get_events("accept"):
+		if ev is InputEventJoypadButton:
+			accept_pad = true
+	check(accept_pad, "the pad can confirm: accept holds a joypad button")
+	var creation_pad := true
+	for action in ["creation_robe", "creation_hair", "creation_skin", "creation_presentation",
+			"creation_physique", "reroll", "undo_point"]:
+		var has_pad := false
+		for ev in InputMap.action_get_events(action):
+			if ev is InputEventJoypadButton:
+				has_pad = true
+		if not has_pad:
+			creation_pad = false
+	check(creation_pad, "every creation verb holds a joypad button")
 	var displaced: Array = options.rebind("dodge", KEY_A)
 	check(displaced.has("move_left"), "a conflicting key displaces its old action")
 	check(options.binding_of("move_left") == 0, "the displaced action is unbound")

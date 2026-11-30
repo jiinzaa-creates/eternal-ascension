@@ -7258,6 +7258,32 @@ func _run() -> void:
 	main.hud._sync_view_size()
 	check(absf(main.hud.scale.x - 1.0) < 0.001, "and restores to the authored size")
 
+	# --- UI Milestone 20: the pad can walk the whole game -------------------------------
+	var m20_pad := InputEventJoypadButton.new()
+	m20_pad.button_index = JOY_BUTTON_A
+	m20_pad.pressed = true
+	main._unhandled_input(m20_pad)
+	check(main.input_device == "pad", "a pad press makes the pad the live device")
+	var m20_key := InputEventKey.new()
+	m20_key.physical_keycode = KEY_F9
+	m20_key.pressed = true
+	main._unhandled_input(m20_key)
+	check(main.input_device == "keys", "a key press hands the prompts back to the keys")
+	if not main.gear_open:
+		main.toggle_gear()
+	var m20_rows: Array = main.inventory_rows()
+	check(not m20_rows.is_empty(), "the satchel holds a piece to lock")
+	main.gear_index = 0
+	var m20_lock_ev := InputEventAction.new()
+	m20_lock_ev.action = "item_lock"
+	m20_lock_ev.pressed = true
+	main._unhandled_input(m20_lock_ev)
+	check(Items.is_locked(main.inventory_rows()[0]), "the lock verb locks the selected piece")
+	main._unhandled_input(m20_lock_ev)
+	check(not Items.is_locked(main.inventory_rows()[0]), "and unlocks it again")
+	if main.gear_open:
+		main.toggle_gear()
+
 	main.queue_free()
 	await get_tree().process_frame
 
