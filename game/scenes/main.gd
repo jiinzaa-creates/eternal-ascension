@@ -325,6 +325,7 @@ var _physique_rolls := 0
 
 func _ready() -> void:
 	black_merchant.id = "merchant.black"
+	_stash_read()
 	Game.new_run()
 	crafting = Crafting.new(DB)
 	alchemy = Alchemy.new(DB)
@@ -1879,7 +1880,10 @@ func cycle_inventory_sort() -> void:
 func storage_rows(side: int) -> Array:
 	if player == null:
 		return []
-	return player.inventory if side == 0 else storage.items
+	if side != 0:
+		GridBag.layout(storage.items, Storage.ROWS, 1)
+		return storage.items
+	return player.inventory
 
 
 func storage_selected() -> Dictionary:
@@ -1906,6 +1910,7 @@ func storage_move() -> void:
 		return
 	var bag: Array = moved.get("inventory", [])
 	player.inventory = bag
+	_stash_write()
 	storage_index = clampi(storage_index, 0, maxi(0, storage_rows(storage_side).size() - 1))
 	var verb := "Stored" if storage_side == 0 else "Withdrew"
 	Bus.toast.emit("%s %s." % [verb, Items.label(chosen)])
@@ -1928,6 +1933,58 @@ func close_storage() -> void:
 	if player != null:
 		player.set_physics_process(true)
 		player.set_process(true)
+
+
+# ------------------------------------------------------------- the stash ----
+## The stash keeps its own ledger (ruling U2): a checksummed file
+## beside the run saves, in the Save system's envelope discipline,
+## written on every move and read at startup. It is preferred over
+## any run save's storehouse copy, so it survives new runs, deaths,
+## and other slots entirely.
+
+const STASH_PATH := "user://saves/stash.sav"
+
+
+func _stash_write() -> void:
+	DirAccess.make_dir_recursive_absolute(Save.SAVE_DIR)
+	var body := JSON.stringify({"storage": storage.to_dict()}, "\t")
+	var tmp := STASH_PATH + ".tmp"
+	var file := FileAccess.open(tmp, FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_string(JSON.stringify({"checksum": body.sha256_text(), "body": body}, "\t"))
+	file.close()
+	DirAccess.rename_absolute(tmp, STASH_PATH)
+
+
+## True when a stash file existed and verified. A corrupt or absent
+## file leaves the current shelves untouched and answers false, so
+## the caller can fall back to a run save's copy.
+func _stash_read() -> bool:
+	if not FileAccess.file_exists(STASH_PATH):
+		return false
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(STASH_PATH))
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var body := String((parsed as Dictionary).get("body", ""))
+	if body == "" or body.sha256_text() != String((parsed as Dictionary).get("checksum", "")):
+		return false
+	var data: Variant = JSON.parse_string(body)
+	if typeof(data) != TYPE_DICTIONARY:
+		return false
+	storage.from_dict((data as Dictionary).get("storage", {}))
+	return true
+
+
+## What a legacy storehouse held beyond the grid's room rides in
+## the satchel instead — adopted, never dropped.
+func _rehome_stash_overflow() -> void:
+	var over := storage.take_overflow()
+	if over.is_empty() or player == null:
+		return
+	for entry in over:
+		player.inventory = Items.add_to_inventory(player.inventory, entry)
+	Bus.toast.emit("The old storehouse held more than the stash's grid: %d stack(s) ride in your satchel now." % over.size())
 
 
 # ------------------------------------------------------------------ forge ----
@@ -3849,11 +3906,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		var storage_list := storage_rows(storage_side)
 		if event.is_action_pressed("ui_down"):
-			storage_index = mini(storage_index + 1, maxi(0, storage_list.size() - 1))
+			storage_index = GridBag.neighbour(storage_list, storage_index, GridBag.COLS) if storage_side == 1 \
+				else mini(storage_index + 1, maxi(0, storage_list.size() - 1))
 			return
 		if event.is_action_pressed("ui_up"):
-			storage_index = maxi(0, storage_index - 1)
+			storage_index = GridBag.neighbour(storage_list, storage_index, -GridBag.COLS) if storage_side == 1 \
+				else maxi(0, storage_index - 1)
 			return
+
 		if event.is_action_pressed("accept"):
 			storage_move()
 			return
@@ -7820,8 +7880,8 @@ func interaction_prompt() -> String:
 			npc.display_name, npc.role, drowsy, hint]
 	var interactable := best as Interactable
 	if interactable.kind == Interactable.Kind.STORAGE:
-		return "%s  %s  (%d/%d kinds stored)" % [Options.binding_label("interact"),
-			interactable.display_label(), storage.slots_used(), Storage.CAPACITY]
+		return "%s  %s  (stash %d/%d cells)" % [Options.binding_label("interact"),
+			interactable.display_label(), storage.cells_used(), storage.cells_total()]
 	return "%s  %s" % [Options.binding_label("interact"), interactable.display_label()]
 
 
@@ -10281,7 +10341,14 @@ func _load_game(slot: int) -> void:
 	chunks.delta = world_delta
 	merchant.from_dict(data.get("shop", {}))
 	black_merchant.from_dict(data.get("black_shop", {}))
-	storage.from_dict(data.get("storage", {}))
+	# The stash is its own ledger (U2): the independent file wins
+	# over the run save's copy. A save from before the split is
+	# adopted once — overflow rehomes to the satchel — and the
+	# file takes over from there.
+	if not _stash_read():
+		storage.from_dict(data.get("storage", {}))
+		_rehome_stash_overflow()
+		_stash_write()
 	travel_sites = data.get("travel_sites", {}).duplicate(true)
 	_realm_access_day = -1
 	_realm_rumor_day = -1

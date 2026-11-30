@@ -2200,27 +2200,47 @@ func draw_storage(player: Player) -> void:
 	var side := int(host.storage_side)
 	var store: Storage = host.storage
 	_text(origin + Vector2(22.0, 64.0), "SATCHEL  (%d kinds)" % player.inventory.size(), 11, ACCENT if side == 0 else MUTED)
-	_text(origin + Vector2(390.0, 64.0), "STORED  (%d/%d kinds)" % [store.slots_used(), Storage.CAPACITY], 11, ACCENT if side == 1 else MUTED)
+	_text(origin + Vector2(390.0, 64.0), "STASH  (%d/%d cells)" % [store.cells_used(), store.cells_total()], 11, ACCENT if side == 1 else MUTED)
 	var cursor := clampi(int(host.storage_index), 0, 999)
-	for column in 2:
-		var column_rows: Array = host.storage_rows(column)
-		var active := column == side
-		var chosen_index := cursor if active else 0
-		chosen_index = clampi(chosen_index, 0, maxi(0, column_rows.size() - 1))
-		var first := maxi(0, chosen_index - 9)
-		var x := origin.x + (22.0 if column == 0 else 390.0)
-		var y := origin.y + 90.0
-		if column_rows.is_empty():
-			_text(Vector2(x, y), "Empty.", 11, Color("#4a5a63"))
-		for i in range(first, mini(column_rows.size(), first + 11)):
-			var item: Dictionary = column_rows[i]
-			var line := _fit(Items.label(item), 12, 330.0)
-			var color := _item_color(item)
-			if active and i == chosen_index:
-				line = "> " + line
-				color = ACCENT
-			_text(Vector2(x, y), line, 12, color)
-			y += 20.0
+	# Satchel column: the list, as it was.
+	var satchel_rows: Array = host.storage_rows(0)
+	var chosen_index := clampi(cursor, 0, maxi(0, satchel_rows.size() - 1))
+	var first := maxi(0, chosen_index - 9)
+	var x := origin.x + 22.0
+	var y := origin.y + 90.0
+	if satchel_rows.is_empty():
+		_text(Vector2(x, y), "Empty.", 11, Color("#4a5a63"))
+	for i in range(first, mini(satchel_rows.size(), first + 11)):
+		var item: Dictionary = satchel_rows[i]
+		var line := _fit(Items.label(item), 12, 330.0)
+		var color := _item_color(item)
+		if side == 0 and i == chosen_index:
+			line = "> " + line
+			color = ACCENT
+		_text(Vector2(x, y), line, 12, color)
+		y += 20.0
+	# Stash column: the 8x4 grid (U2), items spanning their footprints.
+	var grid_origin := origin + Vector2(390.0, 90.0)
+	var cell := Vector2(40.0, 40.0)
+	for gy in Storage.ROWS:
+		for gx in Storage.COLS:
+			var empty := Rect2(grid_origin + Vector2(float(gx) * (cell.x + 3.0), float(gy) * (cell.y + 3.0)), cell)
+			UiFrame.card(self, empty, Color("#0d1418"), Color("#1c262d"))
+	var stash_rows: Array = host.storage_rows(1)
+	var selected := clampi(cursor, 0, maxi(0, stash_rows.size() - 1))
+	for i in stash_rows.size():
+		var item: Dictionary = stash_rows[i]
+		if not GridBag.placed(item):
+			continue
+		var size := GridBag.footprint(item)
+		var rect := Rect2(grid_origin + Vector2(float(int(item["gx"])) * (cell.x + 3.0), float(int(item["gy"])) * (cell.y + 3.0)),
+			Vector2(size.x * cell.x + float(size.x - 1) * 3.0, size.y * cell.y + float(size.y - 1) * 3.0))
+		UiFrame.card(self, rect, Color("#111a1f"), Color("#243039"))
+		if side == 1 and i == selected:
+			draw_rect(rect, Color("#d8c070", 0.85), false, 2.0)
+		_text(rect.position + Vector2(3.0, 13.0), _fit(Items.label(item), 8, rect.size.x - 6.0), 8, _item_color(item))
+	if stash_rows.is_empty():
+		_text(grid_origin + Vector2(0.0, 14.0), "Empty.", 11, Color("#4a5a63"))
 
 	var chosen: Dictionary = host.storage_selected()
 	var footer_y := origin.y + 372.0
@@ -2229,7 +2249,7 @@ func draw_storage(player: Player) -> void:
 		_text(Vector2(origin.x + 22.0, footer_y), _fit(line, 12, 716.0), 12, _item_color(chosen))
 	else:
 		_text(Vector2(origin.x + 22.0, footer_y), "Nothing selected.", 12, MUTED)
-	_text(Vector2(origin.x + 22.0, footer_y + 26.0), "ENTER moves the whole stack across. The storehouse is saved with the run.", 11, MUTED)
+	_text(Vector2(origin.x + 22.0, footer_y + 26.0), "ENTER moves the whole stack across. The stash keeps its own ledger — it outlives any single run.", 11, MUTED)
 
 
 func draw_prompt() -> void:

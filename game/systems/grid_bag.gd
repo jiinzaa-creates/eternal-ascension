@@ -44,8 +44,8 @@ static func page_count(entries: Array) -> int:
 	return pages
 
 
-static func _cells_free(entries: Array, page: int, at: Vector2i, size: Vector2i, ignore: int) -> bool:
-	if at.x < 0 or at.y < 0 or at.x + size.x > COLS or at.y + size.y > ROWS:
+static func _cells_free(entries: Array, page: int, at: Vector2i, size: Vector2i, ignore: int, rows_v: int = ROWS) -> bool:
+	if at.x < 0 or at.y < 0 or at.x + size.x > COLS or at.y + size.y > rows_v:
 		return false
 	for i in entries.size():
 		if i == ignore or typeof(entries[i]) != TYPE_DICTIONARY:
@@ -63,28 +63,34 @@ static func _cells_free(entries: Array, page: int, at: Vector2i, size: Vector2i,
 
 ## The first fit for a footprint, scanning pages in order, rows
 ## before columns — and one fresh page beyond the last, which always
-## fits, so placement can never fail.
-static func find_fit(entries: Array, size: Vector2i) -> Vector3i:
+## fits, so placement can never fail. A capped bag (max_pages > 0 —
+## the stash's single page) answers (-1, -1, -1) when nothing fits.
+static func find_fit(entries: Array, size: Vector2i, rows_v: int = ROWS, max_pages: int = -1) -> Vector3i:
 	var pages := page_count(entries)
-	for page in pages + 1:
-		for y in ROWS:
+	var last := pages + 1
+	if max_pages > 0:
+		last = mini(last, max_pages)
+	for page in last:
+		for y in rows_v:
 			for x in COLS:
-				if _cells_free(entries, page, Vector2i(x, y), size, -1):
+				if _cells_free(entries, page, Vector2i(x, y), size, -1, rows_v):
 					return Vector3i(x, y, page)
-	return Vector3i(0, 0, pages)
+	return Vector3i(-1, -1, -1) if max_pages > 0 else Vector3i(0, 0, pages)
 
 
 ## Places everything unplaced, in array order, and first unplaces
 ## anything whose recorded cells collide — a hand-edited save or a
 ## changed footprint repairs itself instead of stacking two items
 ## on one cell. Idempotent: a laid-out bag is left exactly as it was.
-static func layout(entries: Array) -> void:
+## In a capped bag, what cannot fit stays unplaced — the caller
+## decides where overflow goes; it is never silently dropped.
+static func layout(entries: Array, rows_v: int = ROWS, max_pages: int = -1) -> void:
 	for i in entries.size():
 		if typeof(entries[i]) != TYPE_DICTIONARY:
 			continue
 		var item: Dictionary = entries[i]
 		if placed(item) and not _cells_free(entries, int(item["gp"]),
-				Vector2i(int(item["gx"]), int(item["gy"])), footprint(item), i):
+				Vector2i(int(item["gx"]), int(item["gy"])), footprint(item), i, rows_v):
 			item["gp"] = -1
 	for i in entries.size():
 		if typeof(entries[i]) != TYPE_DICTIONARY:
@@ -92,7 +98,9 @@ static func layout(entries: Array) -> void:
 		var item: Dictionary = entries[i]
 		if placed(item):
 			continue
-		var at := find_fit(entries, footprint(item))
+		var at := find_fit(entries, footprint(item), rows_v, max_pages)
+		if at.z < 0:
+			continue
 		item["gx"] = at.x
 		item["gy"] = at.y
 		item["gp"] = at.z
