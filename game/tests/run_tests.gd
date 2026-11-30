@@ -54,6 +54,7 @@ func _ready() -> void:
 	_itemization_property_tests()
 	_review_fix_tests()
 	_ui_theme_tests()
+	_ui_hud_tests()
 	_cultivation_tests()
 	_combat_tests()
 	_world_tests()
@@ -10776,3 +10777,40 @@ func _ui_theme_tests() -> void:
 	check(String(stored.get("preset", "")) == "filter.strict", "options keep a chosen filter preset")
 	check((stored.get("custom", []) as Array).is_empty(), "options drop a malformed filter rule")
 	Options.set_value("loot_filter", before)
+
+
+func _ui_hud_tests() -> void:
+	print("[ui hud] Milestone 3 wiring, pinned")
+	# Realm progress: the fraction the cluster's Qi-to-peak line draws.
+	var stats := StatBlock.new(Attributes.new())
+	stats.rebuild({}, [], 1, 1.0)
+	var road := Cultivation.new()
+	road.realm = 1
+	road.sublevel = 1
+	road.qi = 0.0
+	check(road.realm_progress(stats) == 0.0, "an empty vessel at the first sublevel reads no progress")
+	road.qi = road.qi_max(stats) * 0.5
+	check(absf(road.realm_progress(stats) - 0.05) < 0.001, "half a sublevel's Qi reads five hundredths of the realm")
+	road.sublevel = Cultivation.SUBLEVELS
+	road.qi = road.qi_max(stats)
+	check(road.realm_progress(stats) == 1.0, "the peak with a full vessel reads the whole road")
+	# The ward's measure reaches the HUD.
+	var body := Player.new()
+	body._shield_hp = 42.0
+	check(body.shield_hp() == 42.0, "the shield measure reads the standing ward")
+	# Status chips: buffs first, the cap holds, the overflow is counted.
+	var packed := Hud.status_chips(["Ward 9s", "Flow 4s"], ["Poison 12s", "Bleed 3s"], 3)
+	check((packed["chips"] as Array).size() == 3, "the status row honours its cap")
+	check(int(packed["overflow"]) == 1, "the status row counts what it cannot show")
+	check(String((packed["chips"][0] as Dictionary)["text"]) == "Ward 9s", "buffs lead the status row")
+	check((Hud.status_chips([], [], 8)["chips"] as Array).is_empty(), "no effects, no chips")
+	# Tracker assembly: the event leads, headers and objectives alternate,
+	# the cap holds, and silence assembles to nothing.
+	var lines := Hud.tracker_lines_for("Incursion: beasts in the wilds - 1 of 6 slain",
+		["QUEST — A", "do a", "QUEST — B", "do b"], ["STORY — C", "do c"], 7)
+	check(lines.size() == 7, "the tracker honours its line cap")
+	check(String((lines[0] as Dictionary)["kind"]) == "event", "the world's event leads the tracker")
+	check(String((lines[1] as Dictionary)["kind"]) == "head"
+		and String((lines[2] as Dictionary)["kind"]) == "body",
+		"quest lines keep their header/objective parity")
+	check(Hud.tracker_lines_for("", [], [], 7).is_empty(), "nothing tracked, no tracker")

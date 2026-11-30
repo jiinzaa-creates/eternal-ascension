@@ -6568,6 +6568,24 @@ func _run() -> void:
 	check(player.inventory_sort == "value", "the satchel order survives a save")
 	Save.delete_slot(98)
 
+	# --- UI Milestone 3: the HUD's new wiring, live ----------------------------
+	# A ward up and a status running: the cluster's shield arc, the status
+	# row and the tracker all draw from live state (the harness counts
+	# script errors), and the assembled tracker lines are the quest
+	# system's own.
+	player._shield_hp = 40.0
+	player.statuses = Status.apply(player.statuses,
+		{"id": "poison", "duration": 30.0, "magnitude": 1.0})
+	main.hud.queue_redraw()
+	await frames(3)
+	check(player.shield_hp() == 40.0, "the ward stands while the HUD reads it")
+	check(not player.status_labels().is_empty(), "the status the HUD draws is the player's own")
+	var tracked := Hud.tracker_lines_for(String(main.occurrence_line()),
+		main.quests.tracker_lines(2), main.storylines.tracker_lines(1), 7)
+	check(not tracked.is_empty(), "the tracker assembles the live quest lines")
+	player._shield_hp = 0.0
+	player.statuses.clear()
+
 	main.queue_free()
 	await get_tree().process_frame
 
