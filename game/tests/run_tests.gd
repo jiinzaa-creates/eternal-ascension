@@ -56,6 +56,7 @@ func _ready() -> void:
 	_ui_theme_tests()
 	_ui_hud_tests()
 	_ui_bars_tests()
+	_ui_target_tests()
 	_cultivation_tests()
 	_combat_tests()
 	_world_tests()
@@ -10856,3 +10857,32 @@ func _ui_bars_tests() -> void:
 		* Realms.technique_mult(body.cultivation.realm)
 	check(absf(body.technique_cooldown(tech_id) - expected_cd) < 0.001,
 		"a swift art's cooldown timer carries its affix")
+
+
+func _ui_target_tests() -> void:
+	print("[ui target] Milestone 5 target frame lines, pinned")
+	# Titles wear the tier openly; a boss is named as itself.
+	check(Hud.target_title("Stone Ape", "normal", false, false) == "Stone Ape",
+		"a common foe is named plainly")
+	check(Hud.target_title("Stone Ape", "magic", false, false) == "Magic Stone Ape",
+		"a magic foe wears its tier")
+	check(Hud.target_title("Stone Ape", "rare", false, false) == "Rare Stone Ape",
+		"a rare foe wears its tier")
+	check(Hud.target_title("Stone Ape", "champion", false, false) == "Champion Stone Ape",
+		"a champion wears its tier")
+	check(Hud.target_title("Stone Ape", "normal", false, true) == "Elite Stone Ape",
+		"an elite wears its mark")
+	check(Hud.target_title("Tomb Warden", "champion", true, false) == "Tomb Warden",
+		"a boss is named as itself, never tiered")
+	# Colours match the overhead rings.
+	check(Hud.target_tier_color("magic", false, false, Color.RED) == Color("#5aa7e0"),
+		"magic speaks the ring's blue")
+	check(Hud.target_tier_color("normal", true, false, Color("#d0b0ff")) == Color("#d0b0ff"),
+		"a boss speaks in its own colour")
+	# The status line: the shared formatter, capped with the count kept.
+	var statuses: Array = []
+	for id in ["burn", "bleed", "chill", "shock", "poison"]:
+		statuses = Status.apply(statuses, {"id": id, "duration": 30.0, "magnitude": 1.0})
+	var line := Hud.target_status_text(statuses, 4)
+	check(line.contains("+1 more"), "the status line counts what it cannot show")
+	check(Hud.target_status_text([], 4) == "", "no statuses, no line")

@@ -6652,6 +6652,35 @@ func _run() -> void:
 		player.bars = m4_bars
 		player.technique_affixes = m4_affixes
 
+	# --- UI Milestone 5: the target frame's subject, live -----------------------
+	var m5_foe := Dummy.new()
+	m5_foe.ilvl = 3
+	m5_foe.aggressive = false
+	main.add_child(m5_foe)
+	m5_foe.global_position = player.global_position + Vector2(48, 0)
+	m5_foe.statuses = Status.apply(m5_foe.statuses,
+		{"id": "burn", "duration": 20.0, "magnitude": 1.0})
+	main._on_hit_landed(m5_foe, 10.0, false, "")
+	check(main.current_target() == m5_foe, "a landed blow names the target frame's subject")
+	main.hud.queue_redraw()
+	await frames(2)
+	check(Hud.target_status_text(m5_foe.statuses, 4) != "",
+		"the frame's status line reads the foe's own statuses")
+	var m5_boss := Dummy.new()
+	m5_boss.aggressive = false
+	main.add_child(m5_boss)
+	m5_boss.become_boss(DB.boss("boss.tomb_warden"), 3)
+	m5_boss.global_position = player.global_position + Vector2(-48, 0)
+	main._on_hit_landed(m5_boss, 10.0, false, "")
+	check(main.current_target() == m5_boss, "a struck boss takes the frame")
+	main.hud.queue_redraw()
+	await frames(2)
+	main._target = null
+	main._target_until_ms = 0
+	m5_foe.queue_free()
+	m5_boss.queue_free()
+	await frames(2)
+
 	main.queue_free()
 	await get_tree().process_frame
 
