@@ -57,6 +57,7 @@ func _ready() -> void:
 	_ui_hud_tests()
 	_ui_bars_tests()
 	_ui_target_tests()
+	_ui_map_tests()
 	_cultivation_tests()
 	_combat_tests()
 	_world_tests()
@@ -8469,7 +8470,7 @@ func _endgame_entry(data: Dictionary, id: String) -> Dictionary:
 func _options_tests() -> void:
 	print("[options] persistent settings, bindings and accessibility switches")
 	var options := _options_model()
-	check(int(options.values.size()) == 8, "the options hold eight values")
+	check(int(options.values.size()) == 9, "the options hold nine values")
 	check(not options.get_bool("high_contrast"), "contrast starts at the authored palette")
 	check(options.get_bool("damage_numbers"), "damage numbers start on")
 	check(options.get_int("volume") == 100, "volume starts at the authored level")
@@ -8494,7 +8495,7 @@ func _options_tests() -> void:
 	check(options.adjust_volume(-500) == 0, "volume stops at silence")
 
 	# Bindings: defaults come from Settings, conflicts displace, unbind clears.
-	check(Options.REBINDABLE.size() == 23, "the controls page owns twenty-three keys")
+	check(Options.REBINDABLE.size() == 25, "the controls page owns twenty-five keys")
 	check(options.binding_of("open_record") == KEY_F5, "the cultivator's record starts on F5")
 	check(not Options.REBINDABLE.has("open_library") and not Options.REBINDABLE.has("open_realms"), "the record's tabs share one key, not five")
 
@@ -10886,3 +10887,27 @@ func _ui_target_tests() -> void:
 	var line := Hud.target_status_text(statuses, 4)
 	check(line.contains("+1 more"), "the status line counts what it cannot show")
 	check(Hud.target_status_text([], 4) == "", "no statuses, no line")
+
+
+func _ui_map_tests() -> void:
+	print("[ui map] Milestone 6 minimap modes, pinned")
+	# Ranges: standard is the disc the game shipped with; far doubles
+	# it, near halves it.
+	check(Hud.minimap_range(1) == 950.0, "the standard minimap keeps its range")
+	check(Hud.minimap_range(2) == 1900.0, "the far minimap doubles the range")
+	check(Hud.minimap_range(3) == 475.0, "the near minimap halves the range")
+	# The cycle walks standard, far, near, hidden, and home again.
+	var mode := 1
+	var walked: Array = []
+	for i in 4:
+		mode = Hud.minimap_next_mode(mode)
+		walked.append(mode)
+	check(walked == [2, 3, 0, 1], "the minimap cycle walks far, near, hidden, home")
+	check(Hud.minimap_mode_name(0) == "hidden" and Hud.minimap_mode_name(2) == "far",
+		"the modes carry their names")
+	# The setting sanitizes like the volume does: an int, clamped.
+	var prior: Variant = Options.get_value("minimap_mode")
+	Options.set_value("minimap_mode", 99)
+	check(int(Options.get_value("minimap_mode")) == 3, "the minimap mode clamps to its faces")
+	Options.set_value("minimap_mode", prior)
+	check(int(Options.get_value("minimap_mode")) == int(prior), "the minimap mode round-trips")

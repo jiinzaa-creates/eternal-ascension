@@ -6681,6 +6681,21 @@ func _run() -> void:
 	m5_boss.queue_free()
 	await frames(2)
 
+	# --- UI Milestone 6: minimap modes and the overlay, live --------------------
+	var m6_prior := int(Options.get_value("minimap_mode"))
+	main.cycle_minimap()
+	check(int(Options.get_value("minimap_mode")) == Hud.minimap_next_mode(m6_prior),
+		"the minimap key advances the mode and keeps it as a setting")
+	main.toggle_overlay()
+	check(main.overlay_open, "the overlay opens over the live world")
+	check(player.is_physics_processing(), "the world does not pause for the overlay")
+	main.hud.queue_redraw()
+	await frames(2)
+	main._close_modals()
+	check(not main.overlay_open, "a true screen opening puts the overlay away")
+	while int(Options.get_value("minimap_mode")) != m6_prior:
+		main.cycle_minimap()
+
 	main.queue_free()
 	await get_tree().process_frame
 
