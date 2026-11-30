@@ -129,10 +129,25 @@ func _push_toast(text: String, kind: String) -> void:
 	queue_redraw()
 
 
+## The UI scale steps (Milestone 19): the option stores an index
+## into this table; 1.0 is the authored size.
+const UI_SCALES := [0.8, 0.9, 1.0, 1.1, 1.25]
+
+
+static func ui_scale_factor() -> float:
+	return float(UI_SCALES[clampi(Options.get_int("ui_scale"), 0, UI_SCALES.size() - 1)])
+
+
+## The control's local size is the real view divided by the scale,
+## and the control itself is scaled to match — layout, drawing and
+## mouse all live in local space, so one law scales everything.
 func _sync_view_size() -> void:
-	var view := get_viewport_rect().size
-	if size != view:
-		size = view
+	var real := get_viewport_rect().size
+	var s := ui_scale_factor()
+	var target := real / s
+	if size != target or scale != Vector2.ONE * s:
+		size = target
+		scale = Vector2.ONE * s
 		position = Vector2.ZERO
 		queue_redraw()
 
@@ -224,6 +239,7 @@ func _draw() -> void:
 	draw_companion_screen(player)
 	draw_record_screen(player)
 	draw_cultivation_screen(player)
+	draw_save_screen(player)
 	draw_meridian_screen(player)
 	draw_method_screen(player)
 	draw_breakthrough_screen(player)
@@ -244,7 +260,7 @@ func _draw() -> void:
 ## The end of the road: a quiet screen with the life that was lived, and the
 ## only key that still does anything.
 func draw_ended(player: Player) -> void:
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#06080a", 0.9))
 	var center := view * 0.5
 	var title := "THE DAO RELEASES YOU"
@@ -355,7 +371,7 @@ func draw_captive_ledger(player: Player) -> void:
 	if not bool(host.captives_open):
 		return
 	var rows: Array = host.captive_rows()
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#06080a", 0.82))
 	var w := minf(720.0, maxf(320.0, view.x - 32.0))
 	var h := minf(470.0, maxf(240.0, view.y - 32.0))
@@ -409,7 +425,7 @@ func draw_companion_screen(player: Player) -> void:
 	if not bool(host.companions_open):
 		return
 	var rows: Dictionary = host.companion_rows()
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#06080a", 0.82))
 	var w := minf(720.0, maxf(320.0, view.x - 32.0))
 	var h := minf(520.0, maxf(240.0, view.y - 32.0))
@@ -457,7 +473,7 @@ func draw_companion_screen(player: Player) -> void:
 func draw_chronicle(player: Player) -> void:
 	if not bool(host.chronicle_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#06080a", 0.82))
 	var _pr := _page_rect(760.0, 500.0)
 	var w := _pr.size.x
@@ -501,7 +517,7 @@ func draw_chronicle(player: Player) -> void:
 func draw_factions(player: Player) -> void:
 	if not bool(host.factions_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#06080a", 0.84))
 	var _pr := _page_rect(760.0, 470.0)
 	var w := _pr.size.x
@@ -577,7 +593,7 @@ func draw_sect_window(player: Player) -> void:
 			draw_player_sect(player)
 		6:
 			draw_storylines(player)
-	var view := get_viewport_rect().size
+	var view := size
 	var font := ThemeDB.fallback_font
 	var labels: Array = []
 	for i in SECT_TAB_LABELS.size():
@@ -602,7 +618,7 @@ func draw_sect_window(player: Player) -> void:
 func draw_sects(player: Player) -> void:
 	if not bool(host.sects_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#06080a", 0.86))
 	var _pr := _page_rect(1000.0, 600.0)
 	var w := _pr.size.x
@@ -651,7 +667,7 @@ func draw_sects(player: Player) -> void:
 func draw_hierarchy(player: Player) -> void:
 	if not bool(host.hierarchy_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#06080a", 0.86))
 	var _pr := _page_rect(900.0, 570.0)
 	var w := _pr.size.x
@@ -725,7 +741,7 @@ func draw_hierarchy(player: Player) -> void:
 func draw_sect_ledger(player: Player) -> void:
 	if not bool(host.sect_ledger_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#06080a", 0.86))
 	var _pr := _page_rect(820.0, 500.0)
 	var w := _pr.size.x
@@ -770,7 +786,7 @@ func draw_sect_ledger(player: Player) -> void:
 func draw_sect_seat(player: Player) -> void:
 	if not bool(host.sect_seat_tab_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#06080a", 0.86))
 	var _pr := _page_rect(860.0, 540.0)
 	var w := _pr.size.x
@@ -816,7 +832,7 @@ func draw_sect_seat(player: Player) -> void:
 func draw_council(player: Player) -> void:
 	if not bool(host.council_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#06080a", 0.86))
 	var _pr := _page_rect(860.0, 520.0)
 	var w := _pr.size.x
@@ -872,7 +888,7 @@ func draw_council(player: Player) -> void:
 func draw_player_sect(player: Player) -> void:
 	if not bool(host.player_sect_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#06080a", 0.86))
 	var _pr := _page_rect(880.0, 560.0)
 	var w := _pr.size.x
@@ -960,7 +976,7 @@ func draw_player_sect(player: Player) -> void:
 func draw_storylines(_player: Player) -> void:
 	if not bool(host.storylines_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#06080a", 0.86))
 	var _pr := _page_rect(1040.0, 652.0)
 	var w := _pr.size.x
@@ -1029,7 +1045,7 @@ func draw_storylines(_player: Player) -> void:
 func draw_narrative(_player: Player) -> void:
 	if not bool(host.narrative_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#06080a", 0.88))
 	var _pr := _page_rect(1100.0, 664.0)
 	var w := _pr.size.x
@@ -1129,7 +1145,7 @@ func draw_dialogue_panel(player: Player) -> void:
 	if host == null or not bool(host.dialogue_open) or host.dialogue_npc == null:
 		return
 	var npc: Npc = host.dialogue_npc
-	var view := get_viewport_rect().size
+	var view := size
 	var w := minf(760.0, maxf(320.0, view.x - 32.0))
 	var h := 148.0
 	var x := view.x * 0.5 - w * 0.5
@@ -1171,7 +1187,7 @@ func draw_dialogue_panel(player: Player) -> void:
 func draw_record_screen(player: Player) -> void:
 	if host == null or not bool(host.record_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
 	var tab: int = clampi(int(host.record_tab), 0, 5)
 	var rows: Array = host.record_rows()
@@ -1353,7 +1369,7 @@ func draw_record_screen(player: Player) -> void:
 func draw_cultivation_screen(player: Player) -> void:
 	if host == null or not bool(host.cultivation_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
 	var rows: Array = host.cultivation_screen_rows()
 	var cursor := clampi(int(host.cultivation_index), 0, maxi(0, rows.size() - 1))
@@ -1384,10 +1400,40 @@ func draw_cultivation_screen(player: Player) -> void:
 ## The hall of meridians (Milestone 12 Part B): all twelve, each
 ## with its grant, its gate and both its costs — the walker's
 ## choice, not the data order's.
+## The save slots (Milestone 19): three doors, the armed one lit.
+func draw_save_screen(player: Player) -> void:
+	if host == null or not bool(host.save_open):
+		return
+	var view := size
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
+	var rows: Array = host.save_slot_rows()
+	var cursor := clampi(int(host.save_index), 0, maxi(0, rows.size() - 1))
+	var mode := String(host.save_mode)
+	var w := minf(560.0, maxf(320.0, view.x - 32.0))
+	var h := 150.0 + rows.size() * 21.0 + 26.0
+	var x := view.x * 0.5 - w * 0.5
+	var y := minf(64.0, maxf(16.0, view.y - h - 16.0))
+	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), Color("#8fd8c0", 0.4))
+	_text(Vector2(x + 24.0, y + 34.0), "SAVE THE RUN" if mode == "save" else "TAKE UP A RUN", 22, Color("#b8e8d8"))
+	_text(Vector2(x + 24.0, y + 56.0), "ENTER chooses — and asks again before anything is written or ended.", 11, MUTED)
+	var ly := y + 92.0
+	for vi in rows.size():
+		var row: Dictionary = rows[vi]
+		var is_cursor := vi == cursor
+		var armed := int(host.save_arm) == int(row.get("slot", 0))
+		if is_cursor:
+			draw_rect(Rect2(x + 16.0, ly - 15.0, w - 32.0, 21.0), Color(1.0, 1.0, 1.0, 0.07))
+			draw_rect(Rect2(x + 16.0, ly - 15.0, 3.0, 21.0), Color("#e08080") if armed else Color("#8fd8c0"))
+		_text(Vector2(x + 24.0, ly), String(row.get("label", "")), 11, Color("#ffe9b0") if is_cursor else Color("#e8dcc0"))
+		_text(Vector2(x + 224.0, ly), "armed — ENTER again to be sure" if armed else String(row.get("detail", "")), 11, Color("#e08080") if armed else MUTED)
+		ly += 21.0
+	_text(Vector2(x + 24.0, ly + 8.0), "arrows choose — E steps back out", 11, MUTED)
+
+
 func draw_meridian_screen(player: Player) -> void:
 	if host == null or not bool(host.meridian_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
 	var rows: Array = host.meridian_rows()
 	var cursor := clampi(int(host.meridian_index), 0, maxi(0, rows.size() - 1))
@@ -1418,7 +1464,7 @@ func draw_meridian_screen(player: Player) -> void:
 func draw_method_screen(player: Player) -> void:
 	if host == null or not bool(host.method_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
 	var rows: Array = host.method_rows()
 	var cursor := clampi(int(host.method_index), 0, maxi(0, rows.size() - 1))
@@ -1448,7 +1494,7 @@ func draw_method_screen(player: Player) -> void:
 func draw_breakthrough_screen(player: Player) -> void:
 	if host == null or not bool(host.breakthrough_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
 	var rows: Array = host.breakthrough_rows()
 	var w := minf(760.0, maxf(320.0, view.x - 32.0))
@@ -1473,7 +1519,7 @@ func draw_breakthrough_screen(player: Player) -> void:
 func draw_debug_screen(player: Player) -> void:
 	if host == null or not bool(host.debug_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
 	var rows: Array = host.debug_rows()
 	var actions: Array = host.debug_actions()
@@ -1520,7 +1566,7 @@ func draw_tooltip(lines: Array, anchor: Vector2) -> void:
 		w = maxf(w, font.get_string_size(String(value), HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x)
 	w += 20.0
 	var h := 12.0 + lines.size() * 15.0
-	var view := get_viewport_rect().size
+	var view := size
 	var pos := Vector2(maxf(8.0, minf(anchor.x, view.x - w - 8.0)), maxf(8.0, minf(anchor.y, view.y - h - 8.0)))
 	UiFrame.page(self, Rect2(pos, Vector2(w, h)), Color("#0c1012", 0.97), Color("#c8b070", 0.55))
 	var ly := pos.y + 20.0
@@ -1552,7 +1598,7 @@ static func tooltip_lines(label: String, detail: String, width: int = 58) -> Arr
 func draw_endgame(_player: Player) -> void:
 	if host == null or not bool(host.endgame_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.9))
 	var _pr := _page_rect(1100.0, 664.0)
 	var w := _pr.size.x
@@ -1693,7 +1739,7 @@ func _draw_page_choices(x: float, y: float, w: float) -> void:
 func draw_character(_player: Player) -> void:
 	if host == null or not bool(host.character_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.9))
 	var _pr := _page_rect(1120.0, 664.0)
 	var w := _pr.size.x
@@ -1762,7 +1808,7 @@ func _draw_paper_doll(_player: Player, rect: Rect2) -> void:
 func draw_settings(_player: Player) -> void:
 	if host == null or not bool(host.settings_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.9))
 	var _pr := _page_rect(1000.0, 600.0)
 	var w := _pr.size.x
@@ -1905,7 +1951,7 @@ func draw_techniques(player: Player) -> void:
 func draw_gear(player: Player) -> void:
 	if host == null or not bool(host.gear_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.86))
 	var panel := Rect2(view * 0.5 - Vector2(440.0, 260.0), Vector2(880.0, 520.0))
 	UiFrame.page(self, panel, Color("#0b1014", 0.97), Color("#7fd3e0", 0.45))
@@ -2055,7 +2101,7 @@ func draw_gear(player: Player) -> void:
 func draw_forge(player: Player) -> void:
 	if host == null or not bool(host.forge_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.86))
 	var panel := Rect2(view * 0.5 - Vector2(390.0, 240.0), Vector2(780.0, 480.0))
 	UiFrame.page(self, panel, Color("#0b1014", 0.97), Color("#e0a060", 0.45))
@@ -2384,7 +2430,7 @@ func draw_forge(player: Player) -> void:
 func draw_alchemy(player: Player) -> void:
 	if host == null or not bool(host.alchemy_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.86))
 	var panel := Rect2(view * 0.5 - Vector2(370.0, 215.0), Vector2(740.0, 430.0))
 	UiFrame.page(self, panel, Color("#0b1014", 0.97), Color("#8fd8a0", 0.45))
@@ -2469,7 +2515,7 @@ func draw_alchemy(player: Player) -> void:
 func draw_storage(player: Player) -> void:
 	if host == null or not bool(host.storage_open):
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.86))
 	var panel := Rect2(view * 0.5 - Vector2(380.0, 240.0), Vector2(760.0, 480.0))
 	UiFrame.page(self, panel, Color("#0b1014", 0.97), Color("#c8b070", 0.45))
@@ -3072,6 +3118,8 @@ func draw_status_row(player: Player) -> void:
 ## systems' own lines decide what is known.
 func draw_tracker() -> void:
 	if host == null or host.quests == null or host.storylines == null:
+		return
+	if not Options.get_bool("show_tracker"):
 		return
 	var lines := tracker_lines_for(String(host.occurrence_line()),
 		host.quests.tracker_lines(2), host.storylines.tracker_lines(1), 7)

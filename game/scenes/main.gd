@@ -255,6 +255,12 @@ var breakthrough_open := false
 var settings_open := false
 var menu_open := false
 var menu_index := 0
+## Milestone 19: the title arm and the save-slot screen's state.
+var title_arm := false
+var save_open := false
+var save_mode := "save"
+var save_index := 0
+var save_arm := -1
 var settings_tab := 0
 var settings_index := 0
 ## The action waiting for its next key, or "" when the controls page is idle.
@@ -1258,7 +1264,7 @@ func _process(delta: float) -> void:
 			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sect_open \
 			or narrative_open or forge_open or storage_open \
 			or _name_edit != null \
-			or endgame_open or record_open or debug_open or dialogue_open or character_open or cultivation_open or meridian_open or method_open or breakthrough_open or settings_open or menu_open:
+			or endgame_open or record_open or debug_open or dialogue_open or character_open or cultivation_open or meridian_open or method_open or breakthrough_open or save_open or settings_open or menu_open:
 		return
 
 	_tick_inheritance_trial(delta)
@@ -1547,6 +1553,8 @@ func _close_modals(except: String = "") -> void:
 		_close_method_panel()
 	if except != "breakthrough" and breakthrough_open:
 		_close_breakthrough()
+	if except != "save" and save_open:
+		_close_save_slots()
 	if except != "settings" and settings_open:
 		_close_settings()
 	if except != "map" and world_map != null and world_map.visible:
@@ -4026,6 +4034,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
 			_close_method_panel()
 		return
+
+	if save_open:
+		if event.is_action_pressed("ui_down"):
+			save_index = mini(save_index + 1, 2)
+			save_arm = -1
+			return
+		if event.is_action_pressed("ui_up"):
+			save_index = maxi(0, save_index - 1)
+			save_arm = -1
+			return
+		if event.is_action_pressed("accept"):
+			_save_slot_activate()
+			return
+		if event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
+			_close_save_slots()
+			return
 
 	if meridian_open:
 		if event.is_action_pressed("ui_down"):
@@ -7317,13 +7341,16 @@ func _endgame_choose(index: int) -> bool:
 ## opening an entry calls the same function its own key calls.
 func menu_entries() -> Array:
 	return [
+		{"id": "resume", "label": "Resume", "key": ""},
 		{"header": "CHARACTER"},
-		{"id": "character", "label": "Character Sheet", "key": "C"},
+		{"id": "character", "label": "Character Sheet", "key": Options.binding_label("open_character")},
+		{"id": "cultivation", "label": "Cultivation", "key": Options.binding_label("open_cultivation")},
 		{"id": "bars", "label": "Skill Bars", "key": "B"},
 		{"id": "gear", "label": "Gear & Satchel", "key": "I"},
 		{"id": "meridian", "label": "Meridians", "key": ""},
 		{"header": "WORLD"},
 		{"id": "map", "label": "World Map", "key": "M"},
+		{"id": "journal", "label": "Journal", "key": Options.binding_label("open_record")},
 		{"id": "chronicle", "label": "Chronicle", "key": "J"},
 		{"id": "captives", "label": "Captives", "key": "L"},
 		{"header": "SECT"},
@@ -7337,8 +7364,11 @@ func menu_entries() -> Array:
 		{"id": "storylines", "label": "Sect Stories", "key": "."},
 		{"id": "narrative", "label": "Sect Archive", "key": ","},
 		{"header": "SYSTEM"},
+		{"id": "save_game", "label": "Save Game", "key": ""},
+		{"id": "load_game", "label": "Load Game", "key": ""},
 		{"id": "keybinds", "label": "Keybinds", "key": ""},
 		{"id": "settings", "label": "Settings", "key": "X"},
+		{"id": "title", "label": "Return to Title", "key": ""},
 		{"id": "quit", "label": "Quit Game", "key": ""},
 	]
 
@@ -7380,9 +7410,17 @@ func _menu_activate() -> void:
 			target = String((entry as Dictionary).get("id", ""))
 			break
 	_close_menu()
+	if target != "title":
+		title_arm = false
 	match target:
+		"resume":
+			pass
 		"character":
 			_open_character()
+		"cultivation":
+			_open_cultivation()
+		"journal":
+			_open_record(3)
 		"bars":
 			toggle_bars()
 		"gear":
@@ -7419,6 +7457,16 @@ func _menu_activate() -> void:
 			settings_index = 0
 		"settings":
 			_open_settings()
+		"save_game":
+			_open_save_slots("save")
+		"load_game":
+			_open_save_slots("load")
+		"title":
+			if title_arm:
+				get_tree().reload_current_scene()
+			else:
+				title_arm = true
+				Bus.toast.emit("Return to Title ends this sitting — unsaved steps are lost. Choose it again to go.")
 		"quit":
 			_save(1)
 			get_tree().quit()
@@ -7718,12 +7766,29 @@ func _apply_options() -> void:
 	if Options == null:
 		return
 	Options.apply_runtime(hud, combat_audio, Game.hitstop, damage_numbers)
-	# The score follows the same volume as the combat voices and has its own
-	# switch, so a player can keep one and silence the other.
+	# The score has its own volume and its own switch (Milestone 19),
+	# so a player can keep one and silence the other.
 	if Music != null:
 		Music.set_enabled(Options.get_bool("music"))
-		Music.set_volume(Options.get_int("volume"))
+		Music.set_volume(Options.get_int("music_volume"))
+	_apply_display()
 	_sync_loot_filter()
+
+
+## The display options made real (Milestone 19): the window mode,
+## the windowed size, and the HUD's scale. Fullscreen ignores the
+## size — the display decides there.
+func _apply_display() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if Options.get_int("window_mode") == 1:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		var sizes := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]
+		DisplayServer.window_set_size(sizes[clampi(Options.get_int("resolution"), 0, 2)])
+	if hud != null:
+		hud._sync_view_size()
 
 
 ## The loot filter is a preference, not progression (UI Directive
@@ -7784,7 +7849,47 @@ func settings_rows() -> Array:
 		out.append(_option_row("captivity", "Captivity content",
 			"Whether people can be subdued, bound and kept. Turning it off refuses new binds; a run that already holds captives keeps them."))
 		out.append(_option_row("music", "Ambient music",
-			"The synthesized score that plays under the title and the province. It shares the volume above and is never required to play."))
+			"The synthesized score that plays under the title and the province. It has its own volume below and is never required to play."))
+		out.append({
+			"kind": "volume", "key": "music_volume", "action": "music_volume", "label": "Music volume",
+			"value": "%d%%" % Options.get_int("music_volume"),
+			"detail": "The level of the score alone, split from the combat voices (Milestone 19).",
+			"hint": "←/→ adjusts in steps of five. ENTER steps up by ten.",
+		})
+		var window_labels := ["Windowed", "Fullscreen"]
+		out.append({
+			"kind": "choice", "key": "window_mode", "action": "window_mode", "label": "Window mode",
+			"value": window_labels[clampi(Options.get_int("window_mode"), 0, 1)],
+			"labels": window_labels,
+			"detail": "Fullscreen gives the province the whole display; windowed keeps it in a frame you can move.",
+			"hint": "←/→ or ENTER chooses.",
+		})
+		var resolution_labels := ["1280 × 720", "1600 × 900", "1920 × 1080"]
+		out.append({
+			"kind": "choice", "key": "resolution", "action": "resolution", "label": "Resolution",
+			"value": resolution_labels[clampi(Options.get_int("resolution"), 0, 2)],
+			"labels": resolution_labels,
+			"detail": "The window's size when windowed. Fullscreen uses the display's own size.",
+			"hint": "←/→ or ENTER chooses.",
+		})
+		var scale_labels := ["80%", "90%", "100%", "110%", "125%"]
+		out.append({
+			"kind": "choice", "key": "ui_scale", "action": "ui_scale", "label": "Interface scale",
+			"value": scale_labels[clampi(Options.get_int("ui_scale"), 0, 4)],
+			"labels": scale_labels,
+			"detail": "Every screen, panel and letter grows or shrinks together. 100% is the authored size.",
+			"hint": "←/→ or ENTER chooses.",
+		})
+		out.append(_option_row("show_tracker", "Quest tracker",
+			"The road lines at the screen's top-right: the world's current event and your active roads. Turning it off hides them; the journal keeps them all."))
+		var density_labels := ["Quiet — typed only", "All"]
+		out.append({
+			"kind": "choice", "key": "toast_density", "action": "toast_density", "label": "Notifications",
+			"value": density_labels[clampi(Options.get_int("toast_density"), 0, 1)],
+			"labels": density_labels,
+			"detail": "Quiet keeps only the typed announcements — rewards, progression, warnings. All adds the routine word.",
+			"hint": "←/→ or ENTER chooses.",
+		})
 		var filter_preset := String(Game.loot_filter.get("preset", "filter.cultivator"))
 		var filter_rules: Array = Game.loot_filter.get("custom", [])
 		out.append({
@@ -7831,7 +7936,9 @@ func _settings_activate(index: int) -> void:
 			var on := Options.toggle(key)
 			Bus.toast.emit("%s %s." % [String(row.get("label", key)), "on" if on else "off"])
 		"volume":
-			Options.adjust_volume(10)
+			_adjust_volume_key(String(row.get("key", "volume")), 10)
+		"choice":
+			_cycle_choice(row, 1)
 		"loot_filter":
 			var updated := Game.loot_filter.duplicate(true)
 			updated["preset"] = LootFilter.cycled_preset(
@@ -7860,6 +7967,25 @@ func _settings_activate(index: int) -> void:
 	Bus.player_stats_changed.emit()
 
 
+## A choice row cycles its option through the row's own labels
+## (Milestone 19); the option's sanitizer clamps the range.
+func _cycle_choice(row: Dictionary, delta: int) -> void:
+	var labels: Array = row.get("labels", [])
+	if labels.is_empty():
+		return
+	var key := String(row.get("key", ""))
+	Options.set_value(key, wrapi(Options.get_int(key) + delta, 0, labels.size()))
+
+
+## Volumes by key: the combat volume keeps its standing helper;
+## any other volume option clamps the same way (Milestone 19).
+func _adjust_volume_key(key: String, delta: int) -> void:
+	if key == "volume":
+		Options.adjust_volume(delta)
+	else:
+		Options.set_value(key, clampi(Options.get_int(key) + delta, 0, 100))
+
+
 ## Left/right adjusts rather than toggles so a volume can be swept without
 ## pressing ENTER ten times. Toggles still answer both directions.
 func _settings_adjust(delta: int) -> void:
@@ -7871,7 +7997,9 @@ func _settings_adjust(delta: int) -> void:
 		"toggle":
 			Options.set_value(String(row.get("key", "")), delta > 0)
 		"volume":
-			Options.adjust_volume(5 * delta)
+			_adjust_volume_key(String(row.get("key", "volume")), 5 * delta)
+		"choice":
+			_cycle_choice(row, delta)
 		"loot_filter":
 			Game.loot_filter["preset"] = LootFilter.cycled_preset(
 				String(Game.loot_filter.get("preset", "filter.cultivator")), delta)
@@ -11101,6 +11229,64 @@ func _read_world_event() -> void:
 
 
 # ----------------------------------------------------------- save/load ----
+
+## The save-slot screen (Milestone 19): one modal, two modes.
+## ENTER arms; the second ENTER performs — overwriting a slot
+## and taking up another run both end something, so both ask
+## twice. Slots are the standing 1–3; quick save keeps slot 1.
+func _open_save_slots(mode: String) -> void:
+	if player == null or String(phase) != "play":
+		return
+	_close_modals("save")
+	save_mode = mode
+	save_index = 0
+	save_arm = -1
+	save_open = true
+	player.set_physics_process(false)
+	player.set_process(false)
+
+
+func _close_save_slots() -> void:
+	if not save_open:
+		return
+	save_open = false
+	save_arm = -1
+	if player != null and String(phase) == "play":
+		player.set_physics_process(true)
+		player.set_process(true)
+
+
+func save_slot_rows() -> Array:
+	var out: Array = []
+	for slot in range(1, 4):
+		out.append({
+			"slot": slot,
+			"occupied": Save.has_save(slot),
+			"label": "Slot %d" % slot,
+			"detail": "a run rests here" if Save.has_save(slot) else "empty",
+		})
+	return out
+
+
+func _save_slot_activate() -> void:
+	var rows := save_slot_rows()
+	if rows.is_empty():
+		return
+	var slot := int((rows[clampi(save_index, 0, rows.size() - 1)] as Dictionary).get("slot", 1))
+	if save_arm != slot:
+		save_arm = slot
+		if save_mode == "save":
+			Bus.toast.emit("Save to slot %d? Choose it again to write." % slot)
+		else:
+			Bus.toast.emit("Take up the run in slot %d? This sitting ends. Choose it again to load." % slot)
+		return
+	save_arm = -1
+	_close_save_slots()
+	if save_mode == "save":
+		_save(slot)
+	else:
+		_load_game(slot)
+
 
 func _save(slot: int) -> void:
 	if String(phase) == "ended":

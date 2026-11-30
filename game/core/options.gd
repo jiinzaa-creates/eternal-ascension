@@ -23,6 +23,11 @@ const DEFAULTS := {
 	"loot_filter": {},
 	"minimap_mode": 1,
 	"toast_density": 1,
+	"window_mode": 0,
+	"resolution": 0,
+	"ui_scale": 2,
+	"music_volume": 100,
+	"show_tracker": true,
 }
 
 ## Actions the controls page may rebind. The list is deliberately finite: these
@@ -278,6 +283,22 @@ func _sanitize_one(key: String, value: Variant) -> Variant:
 			if typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT:
 				return clampi(int(value), 0, 1)
 			return int(DEFAULTS["toast_density"])
+		"window_mode":
+			if typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT:
+				return clampi(int(value), 0, 1)
+			return int(DEFAULTS["window_mode"])
+		"resolution":
+			if typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT:
+				return clampi(int(value), 0, 2)
+			return int(DEFAULTS["resolution"])
+		"ui_scale":
+			if typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT:
+				return clampi(int(value), 0, 4)
+			return int(DEFAULTS["ui_scale"])
+		"music_volume":
+			if typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT:
+				return clampi(int(value), 0, 100)
+			return int(DEFAULTS["music_volume"])
 		_:
 			if typeof(value) == TYPE_BOOL:
 				return bool(value)

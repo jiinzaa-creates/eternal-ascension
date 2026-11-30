@@ -115,7 +115,6 @@ const JOY_BUTTON_BINDINGS := {
 ## and must be safe to disable on an existing save.
 var content := {
 	"captivity": true,
-	"gore": false,
 }
 
 var bindings: Dictionary = {}

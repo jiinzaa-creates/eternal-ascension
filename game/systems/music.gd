@@ -41,7 +41,7 @@ func refresh() -> void:
 	if Options == null:
 		return
 	set_enabled(Options.get_bool("music"))
-	set_volume(Options.get_int("volume"))
+	set_volume(Options.get_int("music_volume"))
 
 
 func set_enabled(value: bool) -> void:
