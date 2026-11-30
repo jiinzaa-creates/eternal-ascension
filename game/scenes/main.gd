@@ -104,13 +104,14 @@ var crafting: Crafting
 var forge_open := false
 var forge_mode := 0
 var forge_enchant_item := ""
+var forge_socket_item := ""
 var forge_fuse_chassis := ""
 var forge_reforge_item := ""
 var forge_elevate_item := ""
 var forge_strip_item := ""
 var _personalize_item := ""
 var forge_index := 0
-const FORGE_MODES: Array[String] = ["forge", "refine", "upgrade", "enchant", "fuse", "personalize", "reforge", "disassemble", "promote", "imbue", "attune", "elevate", "strip", "hone"]
+const FORGE_MODES: Array[String] = ["forge", "refine", "upgrade", "enchant", "fuse", "personalize", "reforge", "disassemble", "promote", "imbue", "attune", "elevate", "strip", "hone", "socket", "unsocket"]
 ## Alchemy: one cauldron, one list of potions, frozen play for the same reason.
 var alchemy: Alchemy
 var alchemy_open := false
@@ -1998,6 +1999,12 @@ func forge_rows() -> Array:
 		var marked := _inventory_item(forge_enchant_item)
 		if not marked.is_empty():
 			return DB.enchants_for(String(marked.get("slot", "")))
+	if FORGE_MODES[forge_mode] == "socket" and forge_socket_item != "":
+		var runes: Array = []
+		for entry in player.inventory:
+			if typeof(entry) == TYPE_DICTIONARY and String((entry as Dictionary).get("slot", "")) == "rune":
+				runes.append(entry)
+		return runes
 	if FORGE_MODES[forge_mode] == "reforge" and forge_reforge_item != "":
 		var host_item := _inventory_item(forge_reforge_item)
 		if not host_item.is_empty():
@@ -2183,6 +2190,24 @@ func forge_act() -> void:
 					_forge_strip(target_item, chosen)
 		"hone":
 			_forge_hone(chosen)
+		"socket":
+			if forge_socket_item == "":
+				if Sockets.free_sockets(chosen) <= 0:
+					Bus.toast.emit("%s has no free socket." % String(chosen.get("name", "The piece")))
+				else:
+					forge_socket_item = String(chosen.get("id", ""))
+					forge_index = 0
+					Bus.toast.emit("Choose the rune for %s." % String(chosen.get("name", "the piece")))
+			elif String(chosen.get("id", "")) == forge_socket_item:
+				Bus.toast.emit("Choose a rune, not the piece itself.")
+			else:
+				var host := _inventory_item(forge_socket_item)
+				forge_socket_item = ""
+				forge_index = 0
+				if not host.is_empty():
+					_forge_socket(host, chosen)
+		"unsocket":
+			_forge_unsocket(chosen)
 
 
 func _spend_craft(cost: Dictionary) -> void:
@@ -2528,6 +2553,36 @@ func _forge_promote(item: Dictionary) -> void:
 	var practice := Professions.award(Game.professions, "profession.smith")
 	if bool(practice.get("leveled", false)):
 		Bus.toast.emit("Smith rank: %s." % Professions.rank_name(int(practice.get("level", 0))))
+
+
+## Seats a rune in a piece (Sockets, ruling U5). The rune is the
+## price — no stones, no materials — and it is consumed from the
+## satchel into the host's record.
+func _forge_socket(host: Dictionary, rune: Dictionary) -> void:
+	var result := Sockets.socket_into(host, rune)
+	if not bool(result.get("ok", false)):
+		Bus.toast.emit("The rune will not seat — %s." % String(result.get("reason", "refused")))
+		return
+	_replace_inventory_item(String(host.get("id", "")), result["item"])
+	_consume_inventory_item(String(rune.get("id", "")))
+	Bus.toast.emit("Socketed %s into %s — %s." % [String(rune.get("name", "a rune")),
+		String(host.get("name", "the piece")),
+		String((rune.get("rune_mod", {}) as Dictionary).get("text", "its power joins the piece"))])
+	Bus.player_stats_changed.emit()
+
+
+## Draws the last-seated rune back out of a piece, whole.
+func _forge_unsocket(item: Dictionary) -> void:
+	var result := Sockets.unsocket_last(item)
+	if not bool(result.get("ok", false)):
+		Bus.toast.emit("Nothing to draw out — %s." % String(result.get("reason", "no rune is socketed")))
+		return
+	_replace_inventory_item(String(item.get("id", "")), result["item"])
+	player.inventory = Items.add_to_inventory(player.inventory, result["rune"])
+	Bus.toast.emit("Drew %s back out of %s." % [
+		String((result["rune"] as Dictionary).get("name", "the rune")),
+		String(item.get("name", "the piece"))])
+	Bus.player_stats_changed.emit()
 
 
 func _forge_imbue(item: Dictionary) -> void:
@@ -3881,6 +3936,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			forge_reforge_item = ""
 			forge_elevate_item = ""
 			forge_strip_item = ""
+			forge_socket_item = ""
 			return
 		var forge_list := forge_rows()
 		if event.is_action_pressed("ui_down"):

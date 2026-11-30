@@ -191,6 +191,15 @@ func stat_map(item: Dictionary) -> Dictionary:
 		if stat == "":
 			continue
 		out[stat] = float(out.get(stat, 0.0)) + float((mod as Dictionary).get("value", 0.0))
+	# Socketed runes speak with the mods (ruling U5): the same
+	# pipeline, under the same silence while a piece is unread.
+	for rune in item.get("runes", []):
+		if typeof(rune) != TYPE_DICTIONARY:
+			continue
+		var rstat := String((rune as Dictionary).get("stat", ""))
+		if rstat == "":
+			continue
+		out[rstat] = float(out.get(rstat, 0.0)) + float((rune as Dictionary).get("value", 0.0))
 	return out
 
 

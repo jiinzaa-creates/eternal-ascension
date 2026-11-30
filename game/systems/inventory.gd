@@ -24,11 +24,11 @@ const SORT_LABELS := {
 }
 ## Left to right in the grid: what a body can wear first, then what it carries.
 const SLOT_ORDER := {
-	"weapon": 0, "armor": 1, "helmet": 2, "gloves": 3, "boots": 4, "belt": 5, "ring": 6, "necklace": 7, "bracelet": 8, "talisman": 9, "artifact": 10, "consumable": 11, "material": 12,
+	"weapon": 0, "armor": 1, "helmet": 2, "gloves": 3, "boots": 4, "belt": 5, "ring": 6, "necklace": 7, "bracelet": 8, "talisman": 9, "artifact": 10, "rune": 11, "consumable": 12, "material": 13,
 }
 const SLOT_LABELS := {
 	"weapon": "Weapon", "armor": "Armour", "helmet": "Helmet", "gloves": "Gloves", "boots": "Boots", "belt": "Belt", "ring": "Ring", "necklace": "Necklace", "bracelet": "Bracelet", "talisman": "Talisman", "artifact": "Artifact",
-	"material": "Material", "consumable": "Consumable",
+	"material": "Material", "consumable": "Consumable", "rune": "Rune",
 }
 
 

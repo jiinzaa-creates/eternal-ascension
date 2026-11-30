@@ -16,7 +16,7 @@ extends RefCounted
 ## Stacking is by `(slot, base, name)` and only for materials and consumables.
 ## Equipment never stacks: two swords are two swords even with the same name.
 
-const SLOTS: Array[String] = ["weapon", "armor", "helmet", "gloves", "boots", "belt", "ring", "necklace", "bracelet", "talisman", "artifact", "material", "consumable"]
+const SLOTS: Array[String] = ["weapon", "armor", "helmet", "gloves", "boots", "belt", "ring", "necklace", "bracelet", "talisman", "artifact", "material", "consumable", "rune"]
 const EQUIP_SLOTS: Array[String] = ["weapon", "armor", "helmet", "gloves", "boots", "belt", "ring", "necklace", "bracelet", "talisman", "artifact"]
 ## Worn keys: where pieces live on the body. One more than the
 ## item slots - a ring item may sit on either of two fingers.
@@ -42,7 +42,7 @@ const FIELDS: Array[String] = [
 	"category", "ilvl", "rarity", "rarity_name", "name", "quality", "implicit",
 	"implicits", "base_damage", "armor", "mods", "value", "unique", "named",
 	"unidentified", "lore", "set", "teaches_passive", "material", "potency", "count",
-	"enchant", "durability", "locked", "gx", "gy", "gp",
+	"enchant", "durability", "locked", "gx", "gy", "gp", "sockets", "runes", "rune_mod",
 ]
 
 
@@ -202,6 +202,18 @@ static func normalize_item(value: Variant) -> Dictionary:
 	out["gx"] = int(data.get("gx", -1))
 	out["gy"] = int(data.get("gy", -1))
 	out["gp"] = int(data.get("gp", -1))
+	# Sockets (Sockets): -1 means the piece predates the roll and
+	# its count is derived from its seed until first worked.
+	out["sockets"] = int(data.get("sockets", -1))
+	out["runes"] = _normalize_mods(data.get("runes", []))
+	# A rune item's power, from its base when the record is bare —
+	# the same record-wins, base-fills law as implicits.
+	var rm: Variant = data.get("rune_mod", {})
+	if typeof(rm) != TYPE_DICTIONARY or (rm as Dictionary).is_empty():
+		if String(out["base"]) != "":
+			var rune_base: Dictionary = DB.by_id("base", String(out["base"]))
+			rm = rune_base.get("rune_mod", {})
+	out["rune_mod"] = _normalize_rune_mod(rm)
 	out["unidentified"] = bool(data.get("unidentified", false))
 	out["lore"] = String(data.get("lore", ""))
 	out["set"] = String(data.get("set", ""))
@@ -245,6 +257,19 @@ static func _normalize_implicits(value: Variant) -> Array:
 			"value": float((entry as Dictionary).get("value", 0.0)),
 		})
 	return out
+
+
+static func _normalize_rune_mod(value: Variant) -> Dictionary:
+	if typeof(value) != TYPE_DICTIONARY:
+		return {}
+	var data: Dictionary = value
+	if String(data.get("stat", "")) == "":
+		return {}
+	return {
+		"stat": String(data["stat"]),
+		"value": float(data.get("value", 0.0)),
+		"text": String(data.get("text", "")),
+	}
 
 
 static func _normalize_mods(value: Variant) -> Array:

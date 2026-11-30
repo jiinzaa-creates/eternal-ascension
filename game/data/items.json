@@ -907,6 +907,102 @@
       },
       "implicit": "+1 Qi regeneration",
       "implicits": [{"stat": "qi_regen_flat", "value": 1.0}]
+    },
+    {
+      "id": "base.rune.ember",
+      "name": "Ember Rune",
+      "slot": "rune",
+      "ilvl": 1,
+      "weight": 6,
+      "value": 14,
+      "tags": [
+        "rune"
+      ],
+      "rune_mod": {"stat": "weapon_damage", "value": 2.0, "text": "+2 weapon damage"}
+    },
+    {
+      "id": "base.rune.ward",
+      "name": "Ward Rune",
+      "slot": "rune",
+      "ilvl": 1,
+      "weight": 6,
+      "value": 14,
+      "tags": [
+        "rune"
+      ],
+      "rune_mod": {"stat": "armor", "value": 2.0, "text": "+2 armour"}
+    },
+    {
+      "id": "base.rune.gale",
+      "name": "Gale Rune",
+      "slot": "rune",
+      "ilvl": 5,
+      "weight": 6,
+      "value": 26,
+      "tags": [
+        "rune"
+      ],
+      "rune_mod": {"stat": "crit_chance", "value": 3.0, "text": "+3% critical chance"}
+    },
+    {
+      "id": "base.rune.insight",
+      "name": "Insight Rune",
+      "slot": "rune",
+      "ilvl": 5,
+      "weight": 6,
+      "value": 26,
+      "tags": [
+        "rune"
+      ],
+      "rune_mod": {"stat": "int", "value": 2.0, "text": "+2 Intelligence"}
+    },
+    {
+      "id": "base.rune.vigor",
+      "name": "Vigor Rune",
+      "slot": "rune",
+      "ilvl": 1,
+      "weight": 6,
+      "value": 16,
+      "tags": [
+        "rune"
+      ],
+      "rune_mod": {"stat": "health_regen", "value": 0.6, "text": "+0.6 health regeneration"}
+    },
+    {
+      "id": "base.rune.flow",
+      "name": "Flow Rune",
+      "slot": "rune",
+      "ilvl": 5,
+      "weight": 6,
+      "value": 24,
+      "tags": [
+        "rune"
+      ],
+      "rune_mod": {"stat": "qi_regen_flat", "value": 1.0, "text": "+1 Qi regeneration"}
+    },
+    {
+      "id": "base.rune.fortune",
+      "name": "Fortune Rune",
+      "slot": "rune",
+      "ilvl": 9,
+      "weight": 6,
+      "value": 40,
+      "tags": [
+        "rune"
+      ],
+      "rune_mod": {"stat": "item_rarity", "value": 4.0, "text": "+4% item rarity"}
+    },
+    {
+      "id": "base.rune.swiftness",
+      "name": "Swiftness Rune",
+      "slot": "rune",
+      "ilvl": 5,
+      "weight": 6,
+      "value": 24,
+      "tags": [
+        "rune"
+      ],
+      "rune_mod": {"stat": "agi", "value": 2.0, "text": "+2 Agility"}
     }
   ],
   "prefixes": [

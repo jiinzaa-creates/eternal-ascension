@@ -86,6 +86,13 @@ func generate(ilvl: int = 1, key: int = 0, counter: int = 0, force_rarity: int =
 			"value": float((entry as Dictionary).get("value", 0.0)),
 		})
 
+	var rune_mod: Dictionary = {}
+	if typeof(base.get("rune_mod", {})) == TYPE_DICTIONARY:
+		rune_mod = (base.get("rune_mod", {}) as Dictionary).duplicate(true)
+	# Sockets are rolled with the piece (Sockets, ruling U5): none
+	# on anything that is not gear, the full cap on a Treasure.
+	var socket_roll := Sockets.roll_count(r, {"slot": slot, "ilvl": ilvl, "rarity": rarity})
+
 	return {
 		"id": "item.%d.%d" % [key, counter],
 		"seed": key,
@@ -106,6 +113,9 @@ func generate(ilvl: int = 1, key: int = 0, counter: int = 0, force_rarity: int =
 		"base_damage": float(base.get("damage", 0.0)),
 		"armor": float(base.get("armor", 0.0)),
 		"mods": mods,
+		"sockets": socket_roll,
+		"runes": [],
+		"rune_mod": rune_mod,
 		"value": int(ceil(float(base.get("value", 5)) * RARITY_MULT[rarity] * (1.0 + float(ilvl) * 0.15))),
 	}
 
