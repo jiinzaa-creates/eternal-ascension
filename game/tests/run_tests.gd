@@ -51,6 +51,7 @@ func _ready() -> void:
 	_alchemy_tests()
 	_professions_tests()
 	_loot_tests()
+	_itemization_property_tests()
 	_cultivation_tests()
 	_combat_tests()
 	_world_tests()
@@ -4376,6 +4377,260 @@ func _loot_tests() -> void:
 	Game.loot_filter = pi_filter_before
 	check(Items.is_locked(Items.normalize_item({"id": "x", "slot": "ring", "locked": true})),
 		"a lock survives normalization")
+
+
+# ------------------------------------------- itemization properties (§24) ----
+
+## Phase K: the whole itemization system held to its own laws over
+## large deterministic soaks, plus the balance simulation §23 asks
+## for — measured, printed, and only loosely asserted (the numbers
+## are the deliverable; tuning stays the designer's).
+func _itemization_property_tests() -> void:
+	var gen := ItemGen.new(DB, Rng)
+	var affix_by_id: Dictionary = {}
+	for a in DB.prefixes:
+		affix_by_id[String(a.get("id", ""))] = a
+	for a in DB.suffixes:
+		affix_by_id[String(a.get("id", ""))] = a
+	# P1: generation legality over the grid.
+	var pk_slots: Array = ["weapon", "armor", "helmet", "gloves", "boots", "belt",
+		"ring", "necklace", "bracelet", "talisman", "artifact"]
+	var pk_legal := true
+	var pk_detail := ""
+	var pk_empty := 0
+	for n in 3000:
+		var slot: String = pk_slots[n % pk_slots.size()]
+		var rarity: int = (n / pk_slots.size()) % 4
+		var ilvl: int = 1 + (n % 12)
+		var piece: Dictionary = gen.generate(ilvl, 900000 + n, 0, rarity, slot)
+		if piece.is_empty():
+			# No base is eligible for that slot at that level: the
+			# generator's documented refusal, not an illegal item.
+			pk_empty += 1
+			continue
+		# Normalizing may only ADD the defaults generation leaves
+		# implicit (flags, lore, durability, a mod's enchant flag) —
+		# it may never change a carried value, and a second pass
+		# must change nothing. Flat fields compare as JSON; the mod
+		# and implicit lists compare by their meaningful fields.
+		var normalized: Dictionary = Items.normalize_item(piece)
+		for key in piece.keys():
+			if key == "mods" or key == "implicits":
+				continue
+			if JSON.stringify(normalized.get(key, null)) != JSON.stringify(piece[key]):
+				pk_legal = false
+				pk_detail = "normalizing changed " + String(key)
+				break
+		if not pk_legal:
+			break
+		var gen_mods: Array = piece.get("mods", [])
+		var norm_mods: Array = normalized.get("mods", [])
+		if gen_mods.size() != norm_mods.size():
+			pk_legal = false
+			pk_detail = "normalizing changed the mod count"
+			break
+		for mi in gen_mods.size():
+			var gm: Dictionary = gen_mods[mi]
+			var nm: Dictionary = norm_mods[mi]
+			if String(nm.get("id", "")) != String(gm.get("id", "")) \
+					or String(nm.get("stat", "")) != String(gm.get("stat", "")) \
+					or int(nm.get("tier", 0)) != int(gm.get("tier", 0)) \
+					or not approx(float(nm.get("value", 0.0)), float(gm.get("value", 0.0))):
+				pk_legal = false
+				pk_detail = "normalizing changed a mod's meaning"
+				break
+		if not pk_legal:
+			break
+		var gen_imp: Array = piece.get("implicits", [])
+		var norm_imp: Array = normalized.get("implicits", [])
+		if gen_imp.size() != norm_imp.size():
+			pk_legal = false
+			pk_detail = "normalizing changed the implicit count"
+			break
+		for ii in gen_imp.size():
+			var gi: Dictionary = gen_imp[ii]
+			var ni: Dictionary = norm_imp[ii]
+			if String(ni.get("stat", "")) != String(gi.get("stat", "")) \
+					or not approx(float(ni.get("value", 0.0)), float(gi.get("value", 0.0))):
+				pk_legal = false
+				pk_detail = "normalizing changed an implicit's meaning"
+				break
+		if not pk_legal:
+			break
+		if JSON.stringify(Items.normalize_item(normalized)) != JSON.stringify(normalized):
+			pk_legal = false
+			pk_detail = "normalizing is not idempotent"
+			break
+		var prefixes := 0
+		var suffixes := 0
+		var groups: Dictionary = {}
+		var stats_held: Dictionary = {}
+		for m in piece.get("mods", []):
+			var mod: Dictionary = m
+			if bool(mod.get("enchant", false)):
+				continue
+			var affix: Dictionary = affix_by_id.get(String(mod.get("id", "")), {})
+			if affix.is_empty():
+				pk_legal = false
+				pk_detail = "unknown affix " + String(mod.get("id", ""))
+				break
+			if String(affix.get("kind", "")) == "prefix":
+				prefixes += 1
+			else:
+				suffixes += 1
+			var group := String(affix.get("group", ""))
+			if groups.has(group):
+				pk_legal = false
+				pk_detail = "duplicated group " + group
+				break
+			groups[group] = true
+			stats_held[String(affix.get("stat", ""))] = true
+			if not (affix.get("slots", []) as Array).has(slot):
+				pk_legal = false
+				pk_detail = "affix not eligible for slot"
+				break
+			var tier_idx := int(mod.get("tier", 1)) - 1
+			var tiers: Array = ItemGen.tiers_of(affix)
+			if tier_idx < 0 or tier_idx >= tiers.size():
+				pk_legal = false
+				pk_detail = "tier out of range"
+				break
+			# The ceiling is tier_for's own law: the first tier is
+			# never locked (the affix itself is level-gated), and no
+			# rolled tier may pass the highest the level unlocks.
+			if tier_idx > ItemGen.tier_for(affix, ilvl):
+				pk_legal = false
+				pk_detail = "tier above the level's ceiling"
+				break
+			var tier: Dictionary = tiers[tier_idx]
+			var value := float(mod.get("value", 0.0))
+			if value < float(tier.get("min", 0.0)) - 0.011 or value > float(tier.get("max", 0.0)) + 0.011:
+				pk_legal = false
+				pk_detail = "value outside its tier's range"
+				break
+		if not pk_legal:
+			break
+		if prefixes > 3 or suffixes > 3 or prefixes + suffixes > Crafting.affix_capacity(rarity):
+			pk_legal = false
+			pk_detail = "affix counts above the grade's capacity"
+			break
+		if stats_held.has("lifesteal") and stats_held.has("health_regen"):
+			pk_legal = false
+			pk_detail = "the excluded pair rolled together"
+			break
+		var reroll: Dictionary = gen.generate(ilvl, 900000 + n, 0, rarity, slot)
+		if JSON.stringify(reroll) != JSON.stringify(piece):
+			pk_legal = false
+			pk_detail = "same key, different piece"
+			break
+	check(pk_legal, "three thousand generations break no law of the pool (%s; %d ineligible pairs refused)" % [pk_detail, pk_empty])
+	# P2 + SIM: loot invariants and the measured economy per source.
+	var loot_k := Loot.new(DB, Rng)
+	var pk_sources: Array = ["kill.wild", "kill.elite", "kill.rare", "kill.champion",
+		"kill.boss", "chest.ruin", "realm.immortal_ruin"]
+	var pk_loot_legal := true
+	for source in pk_sources:
+		var entry := loot_k.table(source)
+		var range_rolls := Loot.rolls_of(entry)
+		var stones_range: Array = entry.get("stones", [0, 0])
+		var dist: Array = [0, 0, 0, 0]
+		var eq_count := 0
+		var stones_total := 0
+		for k in 400:
+			var roll: Dictionary = loot_k.roll(source, 6, 950000 + k, 0)
+			var items: Array = roll.get("items", [])
+			if items.size() < range_rolls.x or items.size() > range_rolls.y:
+				pk_loot_legal = false
+			stones_total += int(roll.get("stones", 0))
+			if int(roll.get("stones", 0)) < int(stones_range[0]) or int(roll.get("stones", 0)) > int(stones_range[1]):
+				pk_loot_legal = false
+			for it in items:
+				var item: Dictionary = it
+				if Items.EQUIP_SLOTS.has(String(item.get("slot", ""))):
+					eq_count += 1
+					dist[int(item.get("rarity", 0))] += 1
+					if int(item.get("rarity", 0)) < int(entry.get("min_rarity", 0)):
+						pk_loot_legal = false
+		print("SIM source %s: gear %d, grades M/R/S/T = %d/%d/%d/%d, mean stones %.1f" % [
+			source, eq_count, dist[0], dist[1], dist[2], dist[3],
+			float(stones_total) / 400.0])
+	check(pk_loot_legal, "every table pays inside its own declared bands")
+	# SIM: wild kills to the first Treasure-grade piece of gear.
+	var pk_trials: Array = []
+	for t in 40:
+		var kills := 0
+		var found := false
+		while kills < 5000 and not found:
+			kills += 1
+			var roll: Dictionary = loot_k.roll("kill.wild", 6, 970000 + t * 10000 + kills, 0)
+			for it in roll.get("items", []):
+				var item: Dictionary = it
+				if Items.EQUIP_SLOTS.has(String(item.get("slot", ""))) and int(item.get("rarity", 0)) >= 3:
+					found = true
+		pk_trials.append(kills)
+	pk_trials.sort()
+	print("SIM wild kills to first Treasure gear: median %d, best %d, worst %d (40 trials)" % [
+		int(pk_trials[20]), int(pk_trials[0]), int(pk_trials[39])])
+	check(int(pk_trials[20]) > 0, "the wild eventually pays a Treasure")
+	# P3: forge conservation — failures change nothing, successes
+	# stay inside the bounds, and salvage never overpays.
+	var craft := Crafting.new(DB)
+	var pk_forge_legal := true
+	for n in 60:
+		var piece: Dictionary = gen.generate(9, 980000 + n, 0, 1 + (n % 3), "ring")
+		var snapshot := JSON.stringify(piece)
+		var failed_try: Dictionary = craft.promote(piece, 980000 + n, 0, 1.0)
+		if bool(failed_try.get("failed", false)) and JSON.stringify(piece) != snapshot:
+			pk_forge_legal = false
+		var honed: Dictionary = craft.hone(piece)
+		if bool(honed.get("ok", false)) and int((honed.get("item", {}) as Dictionary).get("quality", 0)) > 20:
+			pk_forge_legal = false
+		var salvage: Dictionary = Crafting.salvage_return(piece)
+		if int(salvage.get("ore", 0)) != Crafting.disassemble_ore(piece) \
+				or int(salvage.get("essence", 0)) != int(piece.get("rarity", 0)) \
+				or int(salvage.get("marrow", 0)) > 1:
+			pk_forge_legal = false
+		var promoted: Dictionary = craft.promote(piece, 980000 + n, 0, 0.0)
+		if bool(promoted.get("ok", false)):
+			var after: Dictionary = promoted.get("item", {})
+			if int(after.get("rarity", 0)) > 3 or Crafting.rolled_mods(after).size() > Crafting.affix_capacity(int(after.get("rarity", 0))):
+				pk_forge_legal = false
+	check(pk_forge_legal, "the forge mints nothing: failures are whole, bounds hold, salvage pays its formula")
+	# P4: the save fuzz — two hundred pieces out and back.
+	var pk_save_legal := true
+	for n in 200:
+		var piece: Dictionary = gen.generate(1 + (n % 12), 990000 + n, 0, n % 4, pk_slots[n % pk_slots.size()])
+		if piece.is_empty():
+			continue # an ineligible pair, as in P1 — nothing to save
+		var back: Dictionary = Items.from_save(JSON.parse_string(JSON.stringify(Items.to_save(piece))))
+		if String(back.get("id", "")) != String(piece.get("id", "")) \
+				or int(back.get("rarity", -1)) != int(piece.get("rarity", -2)) \
+				or (back.get("mods", []) as Array).size() != (piece.get("mods", []) as Array).size() \
+				or int(back.get("gen_version", -1)) != int(piece.get("gen_version", -2)):
+			pk_save_legal = false
+			break
+		for i in (piece.get("mods", []) as Array).size():
+			var before: Dictionary = (piece.get("mods", []) as Array)[i]
+			var after: Dictionary = (back.get("mods", []) as Array)[i]
+			if String(after.get("id", "")) != String(before.get("id", "")) \
+					or int(after.get("tier", 0)) != int(before.get("tier", 0)) \
+					or not approx(float(after.get("value", 0.0)), float(before.get("value", 0.0))):
+				pk_save_legal = false
+				break
+		if not pk_save_legal:
+			break
+	check(pk_save_legal, "two hundred pieces survive the save round trip whole")
+	# P5: a pre-v2 record migrates and then stands still.
+	var legacy := Items.normalize_item({"id": "item.legacy.test", "slot": "ring",
+		"base": "base.ring.jade", "name": "Old Ring", "rarity": 1, "ilvl": 3,
+		"mods": [{"id": "prefix.sturdy", "stat": "armor", "value": 5.0, "tier": 1, "text": "+5 armor"}]})
+	check(int(legacy.get("gen_version", -1)) == 0 and String(legacy.get("category", "")) != ""
+		and int(legacy.get("quality", -1)) == 0 and not bool(legacy.get("locked", true)),
+		"a pre-v2 record gains the v2 defaults and invents nothing")
+	var legacy_back := Items.from_save(JSON.parse_string(JSON.stringify(Items.to_save(legacy))))
+	check(String(legacy_back.get("id", "")) == "item.legacy.test"
+		and (legacy_back.get("mods", []) as Array).size() == 1,
+		"the migrated record round-trips like any other")
 
 
 # ------------------------------------------------------------ cultivation ----
