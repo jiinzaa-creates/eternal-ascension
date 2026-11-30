@@ -246,6 +246,7 @@ var meridian_index := 0
 var method_open := false
 var method_mode := "primary"
 var method_index := 0
+var breakthrough_open := false
 var settings_open := false
 var menu_open := false
 var menu_index := 0
@@ -1251,7 +1252,7 @@ func _process(delta: float) -> void:
 			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sect_open \
 			or narrative_open or forge_open or storage_open \
 			or _name_edit != null \
-			or endgame_open or record_open or debug_open or dialogue_open or character_open or cultivation_open or meridian_open or method_open or settings_open or menu_open:
+			or endgame_open or record_open or debug_open or dialogue_open or character_open or cultivation_open or meridian_open or method_open or breakthrough_open or settings_open or menu_open:
 		return
 
 	_tick_inheritance_trial(delta)
@@ -1536,6 +1537,8 @@ func _close_modals(except: String = "") -> void:
 		_close_meridian()
 	if except != "method" and method_open:
 		_close_method_panel()
+	if except != "breakthrough" and breakthrough_open:
+		_close_breakthrough()
 	if except != "settings" and settings_open:
 		_close_settings()
 	if except != "map" and world_map != null and world_map.visible:
@@ -3823,6 +3826,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("accept"):
 			_endgame_activate(endgame_index)
 			return
+		return
+
+	if breakthrough_open:
+		if event.is_action_pressed("accept"):
+			_confirm_breakthrough()
+			return
+		if event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
+			_close_breakthrough()
 		return
 
 	if method_open:
@@ -8272,7 +8283,59 @@ func _face_tribulation() -> void:
 	if not player.cultivation.is_full(player.stats):
 		Bus.toast.emit("Your Qi is not full. Heaven will not answer half a challenge.")
 		return
+	_open_breakthrough()
+
+
+## The gate of heaven (Milestone 13): facing the tribulation is a
+## decision read before it is made — target, honest chance, the
+## storm's name and weight, what preparation buys, and both prices.
+## ENTER steps through; stepping back costs nothing.
+func _open_breakthrough() -> void:
+	if player == null or String(phase) != "play":
+		return
+	_close_modals("breakthrough")
+	breakthrough_open = true
+	player.set_physics_process(false)
+	player.set_process(false)
+
+
+func _close_breakthrough() -> void:
+	if not breakthrough_open:
+		return
+	breakthrough_open = false
+	if player != null:
+		player.set_physics_process(true)
+		player.set_process(true)
+
+
+func _confirm_breakthrough() -> void:
+	_close_breakthrough()
 	_start_tribulation()
+
+
+func breakthrough_rows() -> Array:
+	var rows: Array = []
+	if player == null:
+		return rows
+	var c := player.cultivation
+	var state := player.method_state()
+	var next_realm := c.realm + 1
+	rows.append({"label": "Target", "detail": "%s — from %s" % [
+		Realms.stage_label(next_realm, 1), c.stage_label()]})
+	rows.append({"label": "Chance", "detail": "%d%% — the honest estimate. Composure earned in the storm can add up to +12%% more." % int(round(player.breakthrough_chance_estimate() * 100.0))})
+	var trial: Dictionary = Tribulation.find(c.tribulation_id())
+	rows.append({"label": "Tribulation", "detail": "%s — %s" % [
+		String(trial.get("name", "")), String(trial.get("desc", ""))]})
+	var scale := c.tribulation_with(Game.kills, Game.karma, state)
+	rows.append({"label": "Heaven's weight", "detail": "danger x%.2f across %d waves" % [scale, int(trial.get("waves", 3))]})
+	rows.append({"label": "Preparation", "detail": "%d of %d banked — each buys +6%% chance, -10%% storm weight, -15%% failure harm. The attempt spends them all." % [
+		c.preparation, Cultivation.MAX_PREPARATION]})
+	rows.append({"label": "Victory's price", "detail": "even triumph wounds: %d%% of your health" % int(round(clampf(scale * 0.15, 0.05, 0.4) * 100.0))})
+	var harm := c.failure_harm(state)
+	rows.append({"label": "Failure", "detail": "Qi deviation: %d%% of your health, your Qi empties, your channels foul. A poor fall damages a meridian; a wretched one (8%%, less with preparation) can cost a whole realm." % int(round(clampf(0.35 * harm, 0.1, 0.6) * 100.0))})
+	rows.append({"label": "Record", "detail": "%d attempts, %d failures — heaven remembers both" % [
+		c.breakthrough_attempts, c.failures]})
+	return rows
 
 
 func _start_tribulation() -> void:

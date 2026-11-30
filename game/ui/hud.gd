@@ -171,6 +171,7 @@ func _draw() -> void:
 	draw_cultivation_screen(player)
 	draw_meridian_screen(player)
 	draw_method_screen(player)
+	draw_breakthrough_screen(player)
 	draw_debug_screen(player)
 	draw_dialogue_panel(player)
 	draw_chronicle(player)
@@ -1333,6 +1334,30 @@ func draw_method_screen(player: Player) -> void:
 	_text(Vector2(x + 24.0, ly + 8.0), "arrows choose — E steps back out", 11, MUTED)
 
 
+## The gate of heaven (Milestone 13): the breakthrough read in
+## full before it is attempted — ENTER steps through, E steps back.
+func draw_breakthrough_screen(player: Player) -> void:
+	if host == null or not bool(host.breakthrough_open):
+		return
+	var view := get_viewport_rect().size
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
+	var rows: Array = host.breakthrough_rows()
+	var w := minf(760.0, maxf(320.0, view.x - 32.0))
+	var h := minf(150.0 + rows.size() * 24.0 + 26.0, view.y - 32.0)
+	var x := view.x * 0.5 - w * 0.5
+	var y := minf(64.0, maxf(16.0, view.y - h - 16.0))
+	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), Color("#d0b0ff", 0.45))
+	_text(Vector2(x + 24.0, y + 34.0), "THE GATE OF HEAVEN", 22, Color("#e3d3ff"))
+	_text(Vector2(x + 24.0, y + 56.0), "Read the storm before you call it.", 11, MUTED)
+	var ly := y + 92.0
+	for row_value in rows:
+		var row: Dictionary = row_value
+		_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")).to_upper(), 11, 150.0), 11, Color("#d8c8f0"))
+		_text(Vector2(x + 184.0, ly), _fit(String(row.get("detail", "")), 11, w - 208.0), 11, Color("#c8d4da"))
+		ly += 24.0
+	_text(Vector2(x + 24.0, ly + 8.0), "ENTER — face the tribulation · E — step back", 11, Color("#ffe9b0"))
+
+
 ## The Worldwright's Ledger (F10): the debugging grimoire, drawn in the
 ## Record's dress - bronze frame, section headers, a cursor on the
 ## writable row, and the world's living counts at the foot.
@@ -2437,10 +2462,16 @@ func draw_tribulation() -> void:
 	var text := "TRIBULATION — %s · Wave %d/%d · Hits %d" % [
 		Tribulation.name_of(trial.type_id), trial.wave, trial.waves_total, trial.hits
 	]
-	var width := _text_width(text, 16) + 32.0
+	# The storm's readouts (Milestone 13): its weight, the walker's
+	# banked preparation, and the composure perfect waves have earned.
+	var sub := "Danger x%.2f · Preparation %d · Composure +%d%%" % [
+		trial.scale, host.player.cultivation.preparation,
+		int(round(Tribulation.composure(trial.perfect_waves) * 100.0))]
+	var width := maxf(_text_width(text, 16), _text_width(sub, 11)) + 32.0
 	var pos := Vector2(size.x * 0.5 - width * 0.5, 56.0)
-	UiFrame.plaque(self, Rect2(pos, Vector2(width, 30.0)), Color("#120d18", 0.85), Color(color, 0.7), 1.5)
+	UiFrame.plaque(self, Rect2(pos, Vector2(width, 48.0)), Color("#120d18", 0.85), Color(color, 0.7), 1.5)
 	_text(pos + Vector2(16.0, 20.0), text, 16, color)
+	_text(pos + Vector2(16.0, 38.0), sub, 11, Color("#c8d4da"))
 
 
 func draw_toasts() -> void:
