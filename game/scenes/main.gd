@@ -238,6 +238,7 @@ var dialogue_voice := "townsfolk"
 var dialogue_text := ""
 var dialogue_sub := ""
 var dialogue_road_asked := false
+var dialogue_index := 0
 var endgame_index := 0
 ## -1 until ENTER has armed the selected page; a second ENTER writes it.
 var endgame_confirm_index := -1
@@ -1501,6 +1502,8 @@ func _on_window_resized() -> void:
 ## Dialogue and the pause menu are not windows and keep their rules.
 func _close_modals(except: String = "") -> void:
 	overlay_open = false
+	if except != "dialogue" and dialogue_open:
+		_close_dialogue()
 	if except != "shop" and shop_open:
 		_close_shop()
 	if except != "storage" and storage_open:
@@ -3958,6 +3961,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if event.is_action_pressed("skill_4"):
 			_dialogue_choose(3)
+			return
+		# The cursor path (Milestone 17): arrows + ENTER beside
+		# the number keys.
+		if event.is_action_pressed("ui_down") or event.is_action_pressed("ui_right"):
+			dialogue_index = mini(dialogue_index + 1, maxi(0, dialogue_choices().size() - 1))
+			return
+		if event.is_action_pressed("ui_up") or event.is_action_pressed("ui_left"):
+			dialogue_index = maxi(0, dialogue_index - 1)
+			return
+		if event.is_action_pressed("accept"):
+			_dialogue_choose(dialogue_index)
 			return
 		if event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
 			_close_dialogue()
@@ -6468,6 +6482,7 @@ func _evaluate_narrative() -> void:
 ## A conversation opens: their moment first (the schedule's small talk),
 ## then what their voice makes of you, which the band decides.
 func _open_dialogue(npc: Npc, story_suffix: String) -> void:
+	_close_modals("dialogue")
 	dialogue_npc = npc
 	dialogue_voice = Dialogue.voice_for(npc.role, npc.sect_id, npc.archetype_id)
 	var bond: Dictionary = npc.bond_to_player()
@@ -6475,26 +6490,45 @@ func _open_dialogue(npc: Npc, story_suffix: String) -> void:
 	dialogue_sub = Schedules.small_talk(npc.current_activity)
 	dialogue_text = Dialogue.greeting(dialogue_voice, Dialogue.band_for(int(bond.get("score", 0))), pick) + story_suffix
 	dialogue_road_asked = false
+	dialogue_index = 0
 	dialogue_open = true
+	# A conversation holds the body still (Milestone 17) — the
+	# audit's defect 2: dialogue was the one screen that never
+	# froze the player, and it was not in the modal family.
+	if player != null:
+		player.set_physics_process(false)
+		player.set_process(false)
 
 
 func _close_dialogue() -> void:
+	if not dialogue_open:
+		return
 	dialogue_open = false
 	dialogue_npc = null
+	if player != null:
+		player.set_physics_process(true)
+		player.set_process(true)
 
 
-## The choices a conversation currently offers, in key order.
+## The choices a conversation offers, in key order. Spent
+## choices stay on the panel, disabled with their reason
+## (Milestone 17) — the numbering no longer shifts mid-talk.
 func dialogue_choices() -> Array:
 	var out: Array = []
 	if dialogue_npc == null:
 		return out
-	if not dialogue_road_asked:
-		out.append({"id": "road", "label": "Ask about the road"})
-	if NpcDb.kind_day(Game.npc_memory, dialogue_npc.npc_id) != Clock.day:
-		out.append({"id": "kind", "label": "Speak kindly"})
-	if NpcDb.theft_day(Game.npc_memory, dialogue_npc.npc_id) != Clock.day:
-		out.append({"id": "steal", "label": "Lift their purse"})
-	out.append({"id": "leave", "label": "Take your leave"})
+	out.append({"id": "road", "label": "Ask about the road",
+		"enabled": not dialogue_road_asked,
+		"reason": "asked" if dialogue_road_asked else ""})
+	var kind_spent := NpcDb.kind_day(Game.npc_memory, dialogue_npc.npc_id) == Clock.day
+	out.append({"id": "kind", "label": "Speak kindly",
+		"enabled": not kind_spent,
+		"reason": "spoken kindly today" if kind_spent else ""})
+	var steal_spent := NpcDb.theft_day(Game.npc_memory, dialogue_npc.npc_id) == Clock.day
+	out.append({"id": "steal", "label": "Lift their purse",
+		"enabled": not steal_spent,
+		"reason": "purse lifted today" if steal_spent else ""})
+	out.append({"id": "leave", "label": "Take your leave", "enabled": true, "reason": ""})
 	return out
 
 
@@ -6502,6 +6536,9 @@ func _dialogue_choose(index: int) -> void:
 	var choices := dialogue_choices()
 	if dialogue_npc == null or index < 0 or index >= choices.size():
 		return
+	if not bool((choices[index] as Dictionary).get("enabled", true)):
+		return
+	dialogue_index = index
 	var id := String((choices[index] as Dictionary).get("id", ""))
 	dialogue_sub = ""
 	if id == "leave":

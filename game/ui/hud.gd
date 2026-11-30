@@ -42,6 +42,7 @@ func _page_rect(want_w: float, want_h: float) -> Rect2:
 	return Rect2(Vector2((size.x - w) * 0.5, (size.y - h) * 0.5), Vector2(w, h))
 
 var host: Node
+var dialogue_rects: Array = []
 var _font: Font
 var _toasts: Array = []
 ## The HUD draws live values, but sixty redraws a second buys nothing a player
@@ -1087,11 +1088,26 @@ func draw_dialogue_panel(player: Player) -> void:
 		_text(Vector2(x + 24.0, ly), _fit(String(host.dialogue_sub), 11, w - 48.0), 11, MUTED)
 		ly += 18.0
 	_text(Vector2(x + 24.0, ly), _fit("\"%s\"" % String(host.dialogue_text), 12, w - 48.0), 12, INK)
-	var labels: Array = []
+	# The choices, laid out one by one (Milestone 17): the
+	# cursor's segment lit, spent choices dimmed with their
+	# reason, and every segment's rect kept for the mouse.
 	var choices: Array = host.dialogue_choices()
+	dialogue_rects.clear()
+	var font := get_theme_default_font()
+	var cx := x + 24.0
+	var cy := y + h - 18.0
+	var selected := int(host.dialogue_index)
 	for ci in choices.size():
-		labels.append("%d - %s" % [ci + 1, String((choices[ci] as Dictionary).get("label", ""))])
-	_text(Vector2(x + 24.0, y + h - 18.0), "    ".join(labels), 11, ACCENT)
+		var choice: Dictionary = choices[ci]
+		var enabled := bool(choice.get("enabled", true))
+		var label := "%d - %s" % [ci + 1, String(choice.get("label", ""))]
+		if not enabled and String(choice.get("reason", "")) != "":
+			label += " (%s)" % String(choice.get("reason", ""))
+		var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 11).x
+		dialogue_rects.append(Rect2(cx - 4.0, cy - 12.0, width + 8.0, 16.0))
+		var color := MUTED if not enabled else (Color("#ffd98a") if ci == selected else ACCENT)
+		_text(Vector2(cx, cy), label, 11, color)
+		cx += width + 18.0
 
 
 ## The Cultivator's Record (review phase 3): one window, six tabs. The
@@ -3188,6 +3204,13 @@ func menu_panel_rect() -> Rect2:
 
 
 ## The selectable menu row under `pos`, or -1. Mirrors draw_menu's layout.
+func dialogue_hit(pos: Vector2) -> int:
+	for i in dialogue_rects.size():
+		if (dialogue_rects[i] as Rect2).has_point(pos):
+			return i
+	return -1
+
+
 func menu_hit(pos: Vector2) -> int:
 	if host == null:
 		return -1
@@ -3256,6 +3279,12 @@ func _gui_input(event: InputEvent) -> void:
 			if hovered >= 0 and hovered != int(host.get("menu_index")):
 				host.set("menu_index", hovered)
 				queue_redraw()
+			return
+		if bool(host.get("dialogue_open")):
+			var dhover := dialogue_hit((event as InputEventMouseMotion).position)
+			if dhover >= 0 and dhover != int(host.get("dialogue_index")):
+				host.set("dialogue_index", dhover)
+				queue_redraw()
 		return
 	if not (event is InputEventMouseButton) or not (event as InputEventMouseButton).pressed:
 		return
@@ -3316,6 +3345,12 @@ func _gui_input(event: InputEvent) -> void:
 					queue_redraw()
 				accept_event()
 		return
+	if bool(host.get("dialogue_open")):
+		var dhit := dialogue_hit(pos)
+		if dhit >= 0:
+			host._dialogue_choose(dhit)
+			accept_event()
+			return
 	for page_key in LIST_PAGES.keys():
 		var cfg: Dictionary = LIST_PAGES[page_key]
 		if bool(host.get(String(cfg["open"]))):
