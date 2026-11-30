@@ -48,6 +48,11 @@ var add_pct: Dictionary = {}
 var flat_stats: Dictionary = {}
 var passives: Array = []
 var sources: Array = []
+## Every applied mod, kept with its source and value: the record the
+## character sheet's breakdown reads, so a number can be explained.
+## Cleared and rebuilt with the rest — it is a view of the last
+## rebuild, never saved.
+var contributions: Array = []
 ## Fraction of STR/DEX/AGI lost to old age, 0..0.9. Applied to the total of base
 ## and flat attributes so the raw sheet is never rewritten.
 var aging_penalty: float = 0.0
@@ -66,6 +71,7 @@ func reset() -> void:
 	flat_stats.clear()
 	passives.clear()
 	sources.clear()
+	contributions.clear()
 
 
 ## Rebuilds every modifier from equipment and passives. Called whenever the
@@ -144,6 +150,8 @@ func apply_mods(mods: Array, source_name: String = "") -> void:
 		var value := float(mod.get("value", 0.0))
 		if value == 0.0 or stat == "":
 			continue
+		if source_name != "" and (Attributes.KEYS.has(stat) or PERCENT_STATS.has(stat) or FLAT_STATS.has(stat)):
+			contributions.append({"source": source_name, "stat": stat, "value": value})
 		if Attributes.KEYS.has(stat):
 			flat_attrs[stat] = int(flat_attrs.get(stat, 0)) + int(value)
 		elif PERCENT_STATS.has(stat):
@@ -159,6 +167,26 @@ func apply_mods(mods: Array, source_name: String = "") -> void:
 ## negative Qi capacity divides by a negative, negative armour becomes mitigation.
 static func factor(percent: float) -> float:
 	return maxf(0.0, 1.0 + percent / 100.0)
+
+
+## What built one stat, source by source: [{source, value}] with each
+## source's mods summed, in first-seen order. Base attributes and the
+## realm body are not mods and are not recorded here — the sheet adds
+## them itself.
+func contributions_for(stat: String) -> Array:
+	var out: Array = []
+	var seen := {}
+	for entry in contributions:
+		if String(entry.get("stat", "")) != stat:
+			continue
+		var source := String(entry.get("source", ""))
+		if seen.has(source):
+			var at: Dictionary = out[int(seen[source])]
+			at["value"] = float(at["value"]) + float(entry.get("value", 0.0))
+		else:
+			seen[source] = out.size()
+			out.append({"source": source, "value": float(entry.get("value", 0.0))})
+	return out
 
 
 func get_attr(key: String) -> int:

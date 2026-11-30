@@ -1455,6 +1455,7 @@ func draw_character(_player: Player) -> void:
 	_text(Vector2(x + 24.0, y + 34.0), "CHARACTER SHEET", 22, ACCENT)
 	_text(Vector2(x + 24.0, y + 58.0), "Everything the body carries, read from the run itself.", 11, MUTED)
 	_text(Vector2(x + w - 250.0, y + 34.0), "C / E / ESC — close", 10, Color("#7b8b94"))
+	_draw_paper_doll(_player, Rect2(x + w - 116.0, y + 12.0, 92.0, 84.0))
 
 	var sections: Array = host.character_sections()
 	var card_w := 348.0
@@ -1481,6 +1482,30 @@ func draw_character(_player: Player) -> void:
 				line_y += 14.0
 			if line_y > cy + card_h - 10.0:
 				break
+
+
+## The paper doll (ruling U7): the cultivator as the world shows
+## them — the idle-south frame of the very layers the world sprite
+## composes (base, skin, hair, from Player.appearance_bases), so the
+## sheet and the road can never show two different people. A layer
+## whose art is absent simply does not draw.
+func _draw_paper_doll(_player: Player, rect: Rect2) -> void:
+	UiFrame.card(self, rect, Color("#0a0f12", 0.94), Color("#2b343a"))
+	if _player == null:
+		return
+	var bases: Dictionary = _player.appearance_bases()
+	var frame := Rect2(rect.position + Vector2(14.0, 6.0), Vector2(64.0, 64.0))
+	for layer in ["base", "skin", "hair"]:
+		var base := String(bases.get(layer, ""))
+		if base == "":
+			continue
+		var file := base + "_idle_s.png"
+		if not ResourceLoader.exists(file):
+			continue
+		var tex := load(file) as Texture2D
+		if tex != null:
+			draw_texture_rect(tex, frame, false)
+	_text_centred(rect.get_center() + Vector2(0.0, 40.0), "as the road sees you", 8, MUTED)
 
 
 ## Settings and accessibility: two pages, every switch applied the moment it is

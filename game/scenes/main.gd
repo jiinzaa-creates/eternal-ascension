@@ -6811,6 +6811,22 @@ func _close_character() -> void:
 
 ## Six cards, every line read live from the body. The sheet owns no state, so it
 ## cannot disagree with the stats, gear or arts the run is actually using.
+## One attribute, explained: the total, then what built it — the base
+## the body was born with, the realm body's flat gift, and every
+## recorded contribution by name. Until Milestone 8 the sheet printed
+## the attribute summary under the word "Derived" and the real
+## derived values and sources appeared on no screen.
+func _attr_source_line(key: String) -> String:
+	var parts: Array[String] = ["base %d" % player.attrs.get_attr(key)]
+	if player.stats.realm_body_bonus != 0:
+		parts.append("realm body %+d" % player.stats.realm_body_bonus)
+	for entry in player.stats.contributions_for(key):
+		parts.append("%s %+d" % [String(entry["source"]), int(round(float(entry["value"])))])
+	if player.stats.aging_penalty > 0.0 and Aging.AGING_KEYS.has(key):
+		parts.append("aging −%d%%" % int(round(player.stats.aging_penalty * 100.0)))
+	return "%s %d — %s" % [Attributes.LABELS[key], player.stats.get_attr(key), " · ".join(parts)]
+
+
 func character_sections() -> Array:
 	if player == null:
 		return []
@@ -6867,10 +6883,28 @@ func character_sections() -> Array:
 	if evolution_target != "":
 		cultivation.append("Evolution: %s (realm %d, once perfected)" % [Physiques.name_of(evolution_target), Physiques.evolve_realm(player.physique_id)])
 
-	var attributes: Array[String] = [
-		"Attributes: " + player.attrs.summary(),
-		"Derived: " + player.stats.summary(),
-	]
+	var attributes: Array[String] = []
+	for key in Attributes.KEYS:
+		attributes.append(_attr_source_line(key))
+	attributes.append("Finds: item quantity %+d%% · item rarity %+d%%" % [
+		int(player.stats.pct("item_quantity")), int(player.stats.pct("item_rarity"))])
+	var derived := player.stats.derived()
+	attributes.append("Offence: damage ×%.2f · weapon %.0f · crit %d%% (×%.1f) · accuracy %d%% · penetration %d%% · attack speed ×%.2f" % [
+		float(derived["physical_mult"]), float(derived["weapon_damage"]),
+		int(round(float(derived["crit_chance"]) * 100.0)), float(derived["crit_multiplier"]),
+		int(round(float(derived["accuracy"]) * 100.0)), int(round(float(derived["penetration"]) * 100.0)),
+		float(derived["attack_speed"])])
+	attributes.append("Defence: armour %.0f · physical resist %d%% · mental resist %d%% · evasion %d%% · health regen %.1f/s" % [
+		float(derived["armor"]), int(round(float(derived["physical_resist"]) * 100.0)),
+		int(round(float(derived["mental_resist"]) * 100.0)), int(round(float(derived["evasion"]) * 100.0)),
+		float(derived["health_regen"])])
+	attributes.append("Cultivation: qi ×%.2f · qi regen ×%.2f · rate ×%.2f · comprehension ×%.2f · cooldown −%d%%" % [
+		float(derived["max_qi_mult"]), float(derived["qi_regen_mult"]),
+		float(derived["cultivation_rate_mult"]), float(derived["comprehension_mult"]),
+		int(round(float(derived["cooldown_reduction"]) * 100.0))])
+	attributes.append("Body: speed %.0f · lifespan %d years · party %d · carry %d" % [
+		float(derived["move_speed"]), int(derived["lifespan"]),
+		int(derived["party_slots"]), int(derived["carry_slots"])])
 	if player.attr_points > 0:
 		attributes.append("Attribute points: %d - keys 1-6 grow STR / DEX / AGI / INT / WIS / CHA" % player.attr_points)
 

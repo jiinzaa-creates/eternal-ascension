@@ -591,6 +591,21 @@ func _sync_animation(delta: float) -> void:
 	_present_sprite()
 
 
+## The appearance's layer bases — the one path law for how a stored
+## appearance becomes art. The world sprite is fed from here, and the
+## character sheet's paper doll reads the same bases, so if how
+## character models are stored ever changes, both move together.
+func appearance_bases() -> Dictionary:
+	var root := "res://assets/art-studio/assets/characters/player/"
+	var base := root + "player_founder" if appearance.robe == 2 \
+		else root + "colourways/robe_%d/player_founder" % appearance.robe
+	var hair_base := "" if appearance.hair == 0 else \
+		root + "colourways/hair_%d/overlay/player_founder" % appearance.hair
+	var skin_base := "" if appearance.skin == 0 else \
+		root + "colourways/skin_%d/overlay/player_founder" % appearance.skin
+	return {"base": base, "hair": hair_base, "skin": skin_base}
+
+
 ## Feeds the Art Studio sprite the same state the pose Animator just took.
 ## The robe colourway follows `appearance.robe`; robe 2 (jade) is the
 ## master set at the folder root, the rest are pre-baked colourways.
@@ -602,15 +617,9 @@ func _present_sprite() -> void:
 	var key := "%d/%d/%d" % [appearance.robe, appearance.hair, appearance.skin]
 	if key != _sprite_key:
 		_sprite_key = key
-		var root := "res://assets/art-studio/assets/characters/player/"
-		var base := root + "player_founder" if appearance.robe == 2 \
-			else root + "colourways/robe_%d/player_founder" % appearance.robe
-		var hair_base := "" if appearance.hair == 0 else \
-			root + "colourways/hair_%d/overlay/player_founder" % appearance.hair
-		var skin_base := "" if appearance.skin == 0 else \
-			root + "colourways/skin_%d/overlay/player_founder" % appearance.skin
-		_sprite.configure(base, 64.0, ["left", "right"], 1.0, Color.WHITE,
-			false, hair_base, skin_base)
+		var bases := appearance_bases()
+		_sprite.configure(String(bases["base"]), 64.0, ["left", "right"], 1.0, Color.WHITE,
+			false, String(bases["hair"]), String(bases["skin"]))
 	_sprite.present(_facing, animator, _move_ratio(), _attack_state)
 
 
