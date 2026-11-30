@@ -53,6 +53,7 @@ func _ready() -> void:
 	_loot_tests()
 	_itemization_property_tests()
 	_review_fix_tests()
+	_ui_theme_tests()
 	_cultivation_tests()
 	_combat_tests()
 	_world_tests()
@@ -8465,7 +8466,7 @@ func _endgame_entry(data: Dictionary, id: String) -> Dictionary:
 func _options_tests() -> void:
 	print("[options] persistent settings, bindings and accessibility switches")
 	var options := _options_model()
-	check(int(options.values.size()) == 7, "the options hold seven values")
+	check(int(options.values.size()) == 8, "the options hold eight values")
 	check(not options.get_bool("high_contrast"), "contrast starts at the authored palette")
 	check(options.get_bool("damage_numbers"), "damage numbers start on")
 	check(options.get_int("volume") == 100, "volume starts at the authored level")
@@ -10719,3 +10720,59 @@ func _review_fix_tests() -> void:
 	# The branch member gate reads its number from the data.
 	check(PlayerSect.branch_min_members() == 4, "the branch member gate is the data's declared four")
 
+
+
+func _ui_theme_tests() -> void:
+	print("[ui theme] Milestone 2 tokens and the filter preference, pinned")
+	# Both palettes carry every key the HUD reads, in both modes.
+	for mode in [false, true]:
+		var pal := UiTheme.palette(mode)
+		for key in ["panel", "ink", "muted", "accent"]:
+			check(pal.has(key), "the %s palette carries %s" % ["high-contrast" if mode else "standard", key])
+	check(Hud.palette(false) == UiTheme.palette(false), "the HUD palette is the theme's palette")
+	# The frame grammar speaks the tokens, not its own literals.
+	check(UiFrame.BRONZE == UiTheme.BRONZE and UiFrame.BRONZE_DIM == UiTheme.BRONZE_DIM
+		and UiFrame.JADE == UiTheme.JADE and UiFrame.EDGE == UiTheme.EDGE,
+		"the frame colours are the theme's tokens")
+	# One gold, everywhere a panel names it.
+	check(ShopPanel.GOLD == UiTheme.GOLD, "the shop's gold is the theme's gold")
+	check(WorldMap.GOLD == UiTheme.GOLD, "the map's gold is the theme's gold")
+	check(ShopPanel.INK == UiTheme.INK and TravelPanel.ACCENT == UiTheme.ACCENT
+		and SkillBarPanel.COOL_INK == UiTheme.FOCUS,
+		"the satellite panels read the theme's text and state colours")
+	# The realm ladder as colour: twelve rungs, all distinct, clamped.
+	check(UiTheme.REALM_COLORS.size() == 12, "the realm colour table holds twelve rungs")
+	var seen := {}
+	for colour in UiTheme.REALM_COLORS:
+		seen[colour] = true
+	check(seen.size() == 12, "every realm colour is distinct")
+	check(UiTheme.realm_color(0) == UiTheme.REALM_COLORS[0], "realm colour clamps below the ladder")
+	check(UiTheme.realm_color(99) == UiTheme.REALM_COLORS[11], "realm colour clamps above the ladder")
+	check(UiTheme.realm_color(3) == UiTheme.REALM_COLORS[2], "realm colour reads its own rung")
+	# The shared list window keeps the cursor on screen at both ends.
+	var head := UiFrame.list_window(30, 0, 11)
+	check(int(head["first"]) == 0 and int(head["last"]) == 11, "the list window opens at the head")
+	var tail := UiFrame.list_window(30, 29, 11)
+	check(int(tail["first"]) == 19 and int(tail["last"]) == 30, "the list window closes at the tail")
+	var small := UiFrame.list_window(5, 2, 11)
+	check(int(small["first"]) == 0 and int(small["last"]) == 5, "a short list windows whole")
+	var empty := UiFrame.list_window(0, 0, 11)
+	check(int(empty["first"]) == 0 and int(empty["last"]) == 0, "an empty list windows to nothing")
+	# The filter preference: options win, a save is adopted, else default.
+	var customised := LootFilter.default_settings()
+	customised["preset"] = "filter.strict"
+	check(String(LootFilter.resolve_filter(customised, {})["source"]) == "options",
+		"a chosen preference wins over a save")
+	check(String(LootFilter.resolve_filter({}, customised)["source"]) == "save",
+		"a save's filter is adopted when no preference speaks")
+	check(String(LootFilter.resolve_filter({}, {})["source"]) == "default",
+		"silence on both sides resolves to the default")
+	check(LootFilter.is_default(LootFilter.default_settings()), "the default filter reads as default")
+	check(not LootFilter.is_default(customised), "a changed preset is not the default")
+	# Options sanitizes the one structured value through the filter's own rules.
+	var before: Variant = Options.get_value("loot_filter")
+	Options.set_value("loot_filter", {"preset": "filter.strict", "custom": [{"bogus": true}]})
+	var stored := LootFilter.sanitize(Options.get_value("loot_filter"))
+	check(String(stored.get("preset", "")) == "filter.strict", "options keep a chosen filter preset")
+	check((stored.get("custom", []) as Array).is_empty(), "options drop a malformed filter rule")
+	Options.set_value("loot_filter", before)
