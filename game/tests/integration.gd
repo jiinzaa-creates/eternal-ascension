@@ -6809,6 +6809,53 @@ func _run() -> void:
 	player.equipment["ring"] = m10_saved_ring
 	player.equipment["ring2"] = m10_saved_ring2
 
+	# --- UI Milestone 11: the Arts tab reaches, assigns, evolves -------------------
+	var m11_art := ""
+	for tech_value in DB.techniques:
+		var tech_entry: Dictionary = tech_value
+		if String(tech_entry.get("evolves_to", "")) != "" and String(tech_entry.get("kind", "")) != "passive":
+			m11_art = String(tech_entry.get("id", ""))
+			break
+	check(m11_art != "", "an evolvable art exists for the Arts tab")
+	var m11_saved_bars: Array = player.bars.duplicate()
+	var m11_saved_ids: Array = player.technique_ids.duplicate()
+	var m11_saved_xp: Dictionary = player.technique_xp.duplicate(true)
+	if m11_art != "":
+		# By this late hour the walker knows whole evolution chains,
+		# so the target is forgotten for the length of the test —
+		# the snapshot above restores it (the M4 doctrine).
+		player.technique_ids.erase(String(DB.technique(m11_art).get("evolves_to", "")))
+		player.learn_technique(m11_art)
+		player.technique_xp[m11_art] = Mastery.total_xp(Mastery.MAX_TIER)
+		for i in SkillBar.SLOTS_PER_BAR:
+			player.clear_slot(SkillBar.index_of(player.active_bar, i))
+		main.record_tab = 2
+		var m11_rows: Array = main.library_rows()
+		var m11_index := -1
+		for ri in m11_rows.size():
+			if String((m11_rows[ri] as Dictionary).get("id", "")) == m11_art:
+				m11_index = ri
+		check(m11_index >= 0, "the art stands in the library rows")
+		if m11_index >= 0:
+			main.record_art_index = m11_index
+			var m11_detail := String((m11_rows[m11_index] as Dictionary).get("detail", ""))
+			check(m11_detail.contains("evolves to") and m11_detail.contains("(ready)"),
+				"the row shows the evolution, ready")
+			main._record_assign_selected()
+			check(player.bar_slot(SkillBar.index_of(player.active_bar, 0)) == m11_art,
+				"ENTER's law: the art takes the bar's first free slot")
+			check(String((main.library_rows()[m11_index] as Dictionary).get("detail", "")).contains(
+				"on bar %d" % (player.active_bar + 1)), "the row now flags the bar it stands on")
+			var m11_target := player.evolution_target(m11_art)
+			main._record_evolve_selected()
+			check(player.technique_ids.has(m11_art), "the first E only arms the evolution")
+			main._record_evolve_selected()
+			check(not player.technique_ids.has(m11_art) and player.technique_ids.has(m11_target),
+				"the second E evolves the art")
+	player.bars = m11_saved_bars
+	player.technique_ids = m11_saved_ids
+	player.technique_xp = m11_saved_xp
+
 	main.queue_free()
 	await get_tree().process_frame
 
