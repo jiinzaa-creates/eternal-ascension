@@ -5060,6 +5060,19 @@ func _open_sect_seat(sect_id: String) -> void:
 	_open_sect_window(SECT_TAB_SEAT)
 
 
+## The menu's door to the seat (Milestone 16): the hall last
+## visited, or the player's own founded house. Without either,
+## the seat has no context to show.
+func _open_sect_seat_from_menu() -> void:
+	var target := current_sect_id
+	if target == "" and Game.player_sect_id != "":
+		target = Game.player_sect_id
+	if target == "" or Sects.sect(target).is_empty():
+		Bus.toast.emit("Visit a sect hall to stand before its seat.")
+		return
+	_open_sect_seat(target)
+
+
 ## The player's rank inside one established house, or "" when they hold no
 ## standing there. Azure Cloud reads its older ledgers; every other house
 ## reads the membership standing.
@@ -7278,6 +7291,7 @@ func menu_entries() -> Array:
 		{"header": "SECT"},
 		{"id": "factions", "label": "Standings", "key": "K"},
 		{"id": "sects", "label": "Sects", "key": "Y"},
+		{"id": "seat", "label": "Sect Seat", "key": ""},
 		{"id": "hierarchy", "label": "Ranks", "key": "N"},
 		{"id": "ledger", "label": "Sect Ledger", "key": "O"},
 		{"id": "council", "label": "Council", "key": "7"},
@@ -7347,6 +7361,8 @@ func _menu_activate() -> void:
 			_open_factions()
 		"sects":
 			_open_sects()
+		"seat":
+			_open_sect_seat_from_menu()
 		"hierarchy":
 			_open_hierarchy()
 		"ledger":

@@ -322,9 +322,17 @@ func draw_captive_ledger(player: Player) -> void:
 		labour += int(row["labor"])
 		upkeep += int(row["upkeep"])
 	var selected: int = clampi(int(host.captive_index), 0, maxi(0, rows.size() - 1))
-	for i in rows.size():
-		var entry: Dictionary = rows[i]
-		var row_y := y + 124.0 + float(i) * 46.0
+	# The yard is bounded (Milestone 16): the window follows the
+	# cursor at the panel's true capacity — the totals above
+	# still sum every soul held.
+	var capacity := maxi(1, int((h - 124.0 - 66.0) / 46.0))
+	var win := UiFrame.list_window(rows.size(), selected, capacity)
+	var first := int(win["first"])
+	var shown := rows.slice(first, int(win["last"]) + 1)
+	for vi in shown.size():
+		var i := first + vi
+		var entry: Dictionary = shown[vi]
+		var row_y := y + 124.0 + float(vi) * 46.0
 		var background := Color("#16232a", 0.92) if i == selected else Color("#111a1f", 0.6)
 		draw_rect(Rect2(x + 16.0, row_y - 18.0, w - 32.0, 40.0), background)
 		_text(Vector2(x + 28.0, row_y), "%s · realm %d · held %d day%s" % [String(entry["name"]),
@@ -333,7 +341,10 @@ func draw_captive_ledger(player: Player) -> void:
 			String(entry["band"]), int(entry["loyalty"]), int(entry["labor"]),
 			roundi(float(entry["escape"]) * 100.0), int(entry["bounty"])], 11, Color(String(entry["colour"])))
 
-	_text(Vector2(x + 24.0, y + h - 56.0), "Today the yard yields %d stones; rations take %d." % [labour, upkeep], 12, MUTED)
+	var totals_line := "Today the yard yields %d stones; rations take %d." % [labour, upkeep]
+	if rows.size() > shown.size():
+		totals_line += "  Held %d-%d of %d." % [first + 1, first + shown.size(), rows.size()]
+	_text(Vector2(x + 24.0, y + h - 56.0), totals_line, 12, MUTED)
 	_text(Vector2(x + 24.0, y + h - 30.0), "UP/DOWN select · ENTER hand to the watch · U release · TAB terms · L/E close", 11, Color("#7b8b94"))
 
 
