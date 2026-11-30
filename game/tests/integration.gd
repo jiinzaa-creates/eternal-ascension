@@ -6381,7 +6381,7 @@ func _run() -> void:
 	check(not player.is_physics_processing(), "the settings screen freezes the player")
 	check(main.settings_tab == 0, "the display page is shown first")
 	var m71_display: Array = main.settings_rows()
-	check(m71_display.size() == 8, "the display page holds eight settings")
+	check(m71_display.size() == 14, "the display page holds fourteen settings")
 	check(String((m71_display[0] as Dictionary).get("label", "")) == "High contrast",
 		"the first switch is high contrast")
 	check(String((m71_display[0] as Dictionary).get("value", "")) == "OFF", "contrast starts off")
@@ -7205,6 +7205,58 @@ func _run() -> void:
 	check(m18_hud._toasts.size() == 1 and String((m18_hud._toasts[0] as Dictionary).get("kind", "")) == "reward",
 		"a unique find announces itself as a reward")
 	m18_hud._toasts.clear()
+
+	# --- UI Milestone 19: the menu completes itself, the settings deepen ----------------
+	var m19_ids: Array = []
+	for entry in main.menu_entries():
+		if not (entry as Dictionary).has("header"):
+			m19_ids.append(String((entry as Dictionary).get("id", "")))
+			if String((entry as Dictionary).get("id", "")) == "character":
+				check(String((entry as Dictionary).get("key", "")) == Options.binding_label("open_character"),
+					"the sheet's menu key tells the truth")
+	check(m19_ids.has("resume") and m19_ids.has("cultivation") and m19_ids.has("journal")
+		and m19_ids.has("save_game") and m19_ids.has("load_game") and m19_ids.has("title"),
+		"the menu carries resume, cultivation, journal, saves and the title door")
+	main._open_save_slots("save")
+	check(main.save_open and not player.is_physics_processing(), "the save screen opens in the family and holds the body")
+	check(main.save_slot_rows().size() == 3, "three slots stand in a row")
+	main.save_index = 1
+	main._save_slot_activate()
+	check(main.save_open and main.save_arm == 2, "the first choosing only arms the slot")
+	main._save_slot_activate()
+	check(not main.save_open and Save.has_save(2), "the second choosing writes the run to slot 2")
+	Save.delete_slot(2)
+	main._open_save_slots("load")
+	main._save_slot_activate()
+	check(main.save_open and main.save_arm == 1, "taking up a run arms before it ends this sitting")
+	main._close_save_slots()
+	main._open_settings()
+	main.settings_tab = 0
+	var m19_keys: Array = []
+	for row in main.settings_rows():
+		m19_keys.append(String((row as Dictionary).get("key", "")))
+	check(m19_keys.has("window_mode") and m19_keys.has("ui_scale") and m19_keys.has("music_volume")
+		and m19_keys.has("show_tracker") and m19_keys.has("toast_density"),
+		"the display page holds real display rows")
+	main._close_settings()
+	var m19_wm: Variant = Options.get_value("window_mode")
+	main._cycle_choice({"key": "window_mode", "labels": ["Windowed", "Fullscreen"]}, 1)
+	check(Options.get_int("window_mode") == 1, "a choice row cycles its option")
+	main._cycle_choice({"key": "window_mode", "labels": ["Windowed", "Fullscreen"]}, 1)
+	check(Options.get_int("window_mode") == int(m19_wm), "and cycles back around")
+	var m19_mv: Variant = Options.get_value("music_volume")
+	var m19_cv: Variant = Options.get_value("volume")
+	main._adjust_volume_key("music_volume", -40)
+	check(Options.get_int("music_volume") == int(m19_mv) - 40 and Options.get_int("volume") == int(m19_cv),
+		"the music volume moves alone")
+	Options.set_value("music_volume", m19_mv)
+	var m19_scale: Variant = Options.get_value("ui_scale")
+	Options.set_value("ui_scale", 3)
+	main.hud._sync_view_size()
+	check(absf(main.hud.scale.x - 1.1) < 0.001, "the interface scale moves the whole HUD")
+	Options.set_value("ui_scale", m19_scale)
+	main.hud._sync_view_size()
+	check(absf(main.hud.scale.x - 1.0) < 0.001, "and restores to the authored size")
 
 	main.queue_free()
 	await get_tree().process_frame

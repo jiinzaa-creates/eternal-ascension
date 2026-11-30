@@ -8475,7 +8475,7 @@ func _endgame_entry(data: Dictionary, id: String) -> Dictionary:
 func _options_tests() -> void:
 	print("[options] persistent settings, bindings and accessibility switches")
 	var options := _options_model()
-	check(int(options.values.size()) == 10, "the options hold ten values")
+	check(int(options.values.size()) == 15, "the options hold fifteen values")
 	check(not options.get_bool("high_contrast"), "contrast starts at the authored palette")
 	check(options.get_bool("damage_numbers"), "damage numbers start on")
 	check(options.get_int("volume") == 100, "volume starts at the authored level")
