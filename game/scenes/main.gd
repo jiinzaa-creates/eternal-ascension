@@ -241,6 +241,8 @@ var endgame_confirm_index := -1
 var character_open := false
 var cultivation_open := false
 var cultivation_index := 0
+var meridian_open := false
+var meridian_index := 0
 var settings_open := false
 var menu_open := false
 var menu_index := 0
@@ -1246,7 +1248,7 @@ func _process(delta: float) -> void:
 			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sect_open \
 			or narrative_open or forge_open or storage_open \
 			or _name_edit != null \
-			or endgame_open or record_open or debug_open or dialogue_open or character_open or cultivation_open or settings_open or menu_open:
+			or endgame_open or record_open or debug_open or dialogue_open or character_open or cultivation_open or meridian_open or settings_open or menu_open:
 		return
 
 	_tick_inheritance_trial(delta)
@@ -1527,6 +1529,8 @@ func _close_modals(except: String = "") -> void:
 		_close_character()
 	if except != "cultivation" and cultivation_open:
 		_close_cultivation()
+	if except != "meridian" and meridian_open:
+		_close_meridian()
 	if except != "settings" and settings_open:
 		_close_settings()
 	if except != "map" and world_map != null and world_map.visible:
@@ -3814,6 +3818,23 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("accept"):
 			_endgame_activate(endgame_index)
 			return
+		return
+
+	if meridian_open:
+		if event.is_action_pressed("ui_down"):
+			meridian_index = mini(meridian_index + 1, maxi(0, meridian_rows().size() - 1))
+			return
+		if event.is_action_pressed("ui_up"):
+			meridian_index = maxi(0, meridian_index - 1)
+			return
+		if event.is_action_pressed("accept"):
+			var mrows := meridian_rows()
+			if not mrows.is_empty():
+				meridian_index = clampi(meridian_index, 0, mrows.size() - 1)
+				_open_meridian_choice(String((mrows[meridian_index] as Dictionary).get("id", "")))
+			return
+		if event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
+			_close_meridian()
 		return
 
 	if cultivation_open:
@@ -8117,19 +8138,73 @@ func _try_interact() -> void:
 
 
 ## Rui sells one cut to anyone who meets its requirements and can pay.
+## The hall of meridians (Milestone 12 Part B): a choice screen
+## replaces the instant purchase. The old flow bought whichever
+## meridian stood next in data order; now the walker reads all
+## twelve — grant, gate, both costs — and chooses.
 func _open_meridian() -> void:
-	var next := Meridians.next_available(player.cultivation.meridians, player.cultivation.realm)
-	if next.is_empty():
-		Bus.toast.emit("The hall has nothing your realm can still open.")
+	if player == null or String(phase) != "play":
 		return
-	var meridian_id := String(next.get("id", ""))
+	_close_modals("meridian")
+	meridian_open = true
+	meridian_index = 0
+	player.set_physics_process(false)
+	player.set_process(false)
+
+
+func _close_meridian() -> void:
+	if not meridian_open:
+		return
+	meridian_open = false
+	if player != null:
+		player.set_physics_process(true)
+		player.set_process(true)
+
+
+func meridian_rows() -> Array:
+	var rows: Array = []
+	if player == null:
+		return rows
+	var c := player.cultivation
+	for meridian in Meridians.all():
+		var m: Dictionary = meridian
+		var mid := String(m.get("id", ""))
+		var verdict: Dictionary = Meridians.can_open(mid, c.meridians, c.realm)
+		var detail := "(%s) +%s %s" % [String(m.get("element", "")), str(m.get("value", 0)),
+			String(Equipment.label_for(String(m.get("stat", ""))))]
+		if c.meridians.has(mid):
+			detail += " — OPEN"
+		elif bool(verdict.get("ok", false)):
+			detail += " — %d stones, %d Qi" % [Meridians.stone_cost(mid),
+				int(round(Meridians.qi_cost(mid, c.qi_max(player.stats))))]
+		else:
+			detail += " — %s" % String(verdict.get("reason", ""))
+		rows.append({"label": String(m.get("name", mid)), "detail": detail, "id": mid})
+	return rows
+
+
+## The purchase law, unchanged — only its caller is new. The
+## checks speak in the hall's own order: the gate, the stones,
+## the Qi.
+func _open_meridian_choice(meridian_id: String) -> void:
+	var m: Dictionary = Meridians.find(meridian_id)
+	if m.is_empty():
+		return
+	var verdict: Dictionary = Meridians.can_open(meridian_id, player.cultivation.meridians, player.cultivation.realm)
+	if not bool(verdict.get("ok", false)):
+		var reason := String(verdict.get("reason", ""))
+		if reason == "already open":
+			Bus.toast.emit("The %s is already open." % String(m.get("name", meridian_id)))
+		elif reason.begins_with("realm"):
+			Bus.toast.emit("The %s opens at %s." % [String(m.get("name", meridian_id)), reason])
+		return
 	var stones := Meridians.stone_cost(meridian_id)
 	if Game.spirit_stones < stones:
-		Bus.toast.emit("The hall asks %d stones for the %s." % [stones, String(next.get("name", meridian_id))])
+		Bus.toast.emit("The hall asks %d stones for the %s." % [stones, String(m.get("name", meridian_id))])
 		return
 	var qi_cost := Meridians.qi_cost(meridian_id, player.cultivation.qi_max(player.stats))
 	if player.cultivation.qi < qi_cost:
-		Bus.toast.emit("You lack the Qi to force the %s open." % String(next.get("name", meridian_id)))
+		Bus.toast.emit("You lack the Qi to force the %s open." % String(m.get("name", meridian_id)))
 		return
 	Game.spirit_stones -= stones
 	player.cultivation.qi -= qi_cost
@@ -8137,7 +8212,7 @@ func _open_meridian() -> void:
 		return
 	player.rebuild_stats()
 	Bus.toast.emit("Meridian opened: %s (+%s %s)." % [
-		String(next.get("name", meridian_id)), String(next.get("stat", "")), str(next.get("value", 0))])
+		String(m.get("name", meridian_id)), String(m.get("stat", "")), str(m.get("value", 0))])
 	Bus.player_stats_changed.emit()
 	Bus.cultivation_changed.emit()
 

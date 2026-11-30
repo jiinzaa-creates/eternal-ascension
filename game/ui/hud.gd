@@ -169,6 +169,7 @@ func _draw() -> void:
 	draw_companion_screen(player)
 	draw_record_screen(player)
 	draw_cultivation_screen(player)
+	draw_meridian_screen(player)
 	draw_debug_screen(player)
 	draw_dialogue_panel(player)
 	draw_chronicle(player)
@@ -1267,6 +1268,37 @@ func draw_cultivation_screen(player: Player) -> void:
 		ly += 21.0
 	_text(Vector2(x + 24.0, ly + 8.0), "rows %d-%d of %d — %s closes" % [
 		first + 1, first + shown.size(), rows.size(), Options.binding_label("open_cultivation")], 11, MUTED)
+
+
+## The hall of meridians (Milestone 12 Part B): all twelve, each
+## with its grant, its gate and both its costs — the walker's
+## choice, not the data order's.
+func draw_meridian_screen(player: Player) -> void:
+	if host == null or not bool(host.meridian_open):
+		return
+	var view := get_viewport_rect().size
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
+	var rows: Array = host.meridian_rows()
+	var cursor := clampi(int(host.meridian_index), 0, maxi(0, rows.size() - 1))
+	var w := minf(680.0, maxf(320.0, view.x - 32.0))
+	var h := minf(150.0 + rows.size() * 21.0 + 26.0, view.y - 32.0)
+	var x := view.x * 0.5 - w * 0.5
+	var y := minf(64.0, maxf(16.0, view.y - h - 16.0))
+	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), Color("#8fd8c0", 0.4))
+	_text(Vector2(x + 24.0, y + 34.0), "THE HALL OF MERIDIANS", 22, Color("#b8e8d8"))
+	_text(Vector2(x + 24.0, y + 56.0), "%d stones held — Qi %d of %d. ENTER forces the chosen channel open." % [
+		Game.spirit_stones, int(player.cultivation.qi), int(player.cultivation.qi_max(player.stats))], 11, MUTED)
+	var ly := y + 92.0
+	for vi in rows.size():
+		var row: Dictionary = rows[vi]
+		var is_cursor := vi == cursor
+		if is_cursor:
+			draw_rect(Rect2(x + 16.0, ly - 15.0, w - 32.0, 21.0), Color(1.0, 1.0, 1.0, 0.07))
+			draw_rect(Rect2(x + 16.0, ly - 15.0, 3.0, 21.0), Color("#8fd8c0"))
+		_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, 190.0), 11, Color("#ffe9b0") if is_cursor else Color("#e8dcc0"))
+		_text(Vector2(x + 224.0, ly), _fit(String(row.get("detail", "")), 11, w - 248.0), 11, Color("#c8d4da") if is_cursor else MUTED)
+		ly += 21.0
+	_text(Vector2(x + 24.0, ly + 8.0), "arrows choose — E steps back out", 11, MUTED)
 
 
 ## The Worldwright's Ledger (F10): the debugging grimoire, drawn in the
