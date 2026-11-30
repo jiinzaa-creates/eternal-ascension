@@ -60,6 +60,7 @@ func _ready() -> void:
 	_ui_map_tests()
 	_ui_world_tests()
 	_ui_sheet_tests()
+	_grid_bag_tests()
 	_cultivation_tests()
 	_combat_tests()
 	_world_tests()
@@ -10952,3 +10953,51 @@ func _ui_sheet_tests() -> void:
 	check(String(bases["base"]).contains("colourways/robe_1/player_founder"), "other robes live in their colourway")
 	check(String(bases["hair"]).contains("colourways/hair_3/overlay/player_founder"), "hair rides as an overlay")
 	body.free()
+
+
+func _grid_bag_tests() -> void:
+	print("[grid bag] Milestone 9 Part A spatial satchel, pinned")
+	check(GridBag.footprint({"slot": "weapon"}) == Vector2i(1, 3), "a sword stands tall in the bag")
+	check(GridBag.footprint({"slot": "armor"}) == Vector2i(2, 2), "a robe takes a broad square")
+	check(GridBag.footprint({"slot": "material"}) == Vector2i(1, 1), "a material takes one cell")
+	# Twelve swords: eight stand across the first page's top, the
+	# rest flow to page two — and no two ever share a cell.
+	var swords: Array = []
+	for i in 12:
+		swords.append({"id": "sword.%d" % i, "slot": "weapon", "name": "Sword %d" % i, "gx": -1, "gy": -1, "gp": -1})
+	GridBag.layout(swords)
+	check(GridBag.page_count(swords) == 2, "twelve swords need two pages")
+	var covered := {}
+	var overlaps := 0
+	var area := 0
+	for item in swords:
+		check(GridBag.placed(item), "every sword is placed")
+		var size := GridBag.footprint(item)
+		area += size.x * size.y
+		for cy in size.y:
+			for cx in size.x:
+				var key := Vector3i(int(item["gx"]) + cx, int(item["gy"]) + cy, int(item["gp"]))
+				if covered.has(key):
+					overlaps += 1
+				covered[key] = true
+	check(overlaps == 0 and covered.size() == area, "no two items share a cell")
+	check(GridBag.index_at(swords, 0, Vector2i(0, 2)) == 0, "a tall item answers from any of its cells")
+	check(GridBag.index_at(swords, 0, Vector2i(7, 4)) == -1, "an empty cell names nothing")
+	# Neighbours: sideways walks the reading order; down takes the
+	# pill below.
+	check(GridBag.neighbour(swords, 0, 1) == 1, "right walks the reading order")
+	var pills: Array = [
+		{"id": "a", "slot": "consumable", "name": "A", "gx": 0, "gy": 0, "gp": 0},
+		{"id": "b", "slot": "consumable", "name": "B", "gx": 0, "gy": 1, "gp": 0},
+	]
+	check(GridBag.neighbour(pills, 0, GridBag.COLS) == 1, "down takes what lies below")
+	check(GridBag.neighbour(pills, 1, -GridBag.COLS) == 0, "up takes what lies above")
+	# Tidy: the arrangement follows the sort, and nothing is lost.
+	var mixed: Array = [
+		{"id": "z", "slot": "material", "name": "Zinc", "rarity": 0, "ilvl": 1, "gx": -1, "gy": -1, "gp": -1},
+		{"id": "a", "slot": "material", "name": "Ash", "rarity": 0, "ilvl": 1, "gx": -1, "gy": -1, "gp": -1},
+	]
+	var tidied := GridBag.tidy(mixed, "name")
+	var first := GridBag.reading_order(tidied, 0)
+	check(tidied.size() == 2 and String(tidied[int(first[0])]["name"]) == "Ash",
+		"tidy lays the bag out in the sort's order")

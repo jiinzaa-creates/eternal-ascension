@@ -6730,6 +6730,34 @@ func _run() -> void:
 	await frames(2)
 	main._close_character()
 
+	# --- UI Milestone 9 Part A: the spatial satchel, live -------------------------
+	var m9_gen := ItemGen.new(DB, Rng)
+	var m9_before := player.inventory.size()
+	for spec in [[6, 91001, 1, 3, "weapon"], [6, 91002, 1, 3, "armor"], [6, 91003, 0, 3, "helmet"]]:
+		var found: Dictionary = m9_gen.generate(int(spec[0]), int(spec[1]), int(spec[2]), int(spec[3]), String(spec[4]))
+		check(not found.is_empty(), "a %s can be found for the bag" % String(spec[4]))
+		player.inventory = Items.add_to_inventory(player.inventory, found)
+	check(player.inventory.size() == m9_before + 3, "the finds land in the satchel")
+	var m9_rows: Array = main.inventory_rows()
+	var m9_covered := {}
+	var m9_overlap := false
+	for item in m9_rows:
+		if not GridBag.placed(item):
+			continue
+		var size := GridBag.footprint(item)
+		for cy in size.y:
+			for cx in size.x:
+				var key := Vector3i(int(item["gx"]) + cx, int(item["gy"]) + cy, int(item["gp"]))
+				if m9_covered.has(key):
+					m9_overlap = true
+				m9_covered[key] = true
+	check(not m9_overlap, "nothing in the live satchel shares a cell")
+	main.toggle_gear()
+	check(main.gear_open, "the satchel screen opens on the grid")
+	main.hud.queue_redraw()
+	await frames(2)
+	main.toggle_gear()
+
 	main.queue_free()
 	await get_tree().process_frame
 
