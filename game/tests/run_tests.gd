@@ -55,6 +55,7 @@ func _ready() -> void:
 	_review_fix_tests()
 	_ui_theme_tests()
 	_ui_hud_tests()
+	_ui_bars_tests()
 	_cultivation_tests()
 	_combat_tests()
 	_world_tests()
@@ -10814,3 +10815,44 @@ func _ui_hud_tests() -> void:
 		and String((lines[2] as Dictionary)["kind"]) == "body",
 		"quest lines keep their header/objective parity")
 	check(Hud.tracker_lines_for("", [], [], 7).is_empty(), "nothing tracked, no tracker")
+
+
+func _ui_bars_tests() -> void:
+	print("[ui bars] Milestone 4 arm and affix-true numbers, pinned")
+	# The arm: a first step arms, a second on the same target fires, a
+	# step anywhere else re-arms and never fires.
+	var step1 := SkillBarPanel.arm_step("", "slot:3")
+	check(String(step1["arm"]) == "slot:3" and not bool(step1["fire"]),
+		"the first right-click only arms evolution")
+	var step2 := SkillBarPanel.arm_step("slot:3", "slot:3")
+	check(String(step2["arm"]) == "" and bool(step2["fire"]),
+		"the second right-click on the same art evolves it")
+	var step3 := SkillBarPanel.arm_step("slot:3", "slot:4")
+	check(String(step3["arm"]) == "slot:4" and not bool(step3["fire"]),
+		"a step elsewhere moves the arm and never fires")
+	# Affix-true numbers: the displayed cost is the cast's cost.
+	var body := Player.new()
+	body.attrs = Attributes.new()
+	body.stats = StatBlock.new(body.attrs)
+	body.cultivation = Cultivation.new()
+	var tech_id := "tech.sword.azure_cleave"
+	body.technique_ids = [tech_id]
+	var raw := DB.technique(tech_id)
+	var qi_mult := Mastery.qi_mult(body.mastery_tier(tech_id)) \
+		* Realms.technique_mult(body.cultivation.realm)
+	body.technique_affixes = {tech_id: ["affix.tech.frugal"]}
+	check(absf(body.cast_cost(tech_id) - float(raw.get("qi_cost", 0.0)) * 0.85 * qi_mult) < 0.001,
+		"a frugal art's displayed cost carries its affix, as the cast charges it")
+	body.technique_affixes = {}
+	check(absf(body.cast_cost(tech_id) - float(raw.get("qi_cost", 0.0)) * qi_mult) < 0.001,
+		"an unaffixed art costs its record price")
+	# The cooldown timer honours the art's own affix (it did not, before
+	# this milestone: technique_cooldown read the raw record while the
+	# cast built the adjustment into an art nobody timed).
+	body.technique_affixes = {tech_id: ["affix.tech.swift"]}
+	var expected_cd := float(raw.get("cooldown", 0.4)) * 0.85 \
+		* (1.0 - body.stats.cooldown_reduction()) \
+		* Mastery.cooldown_mult(body.mastery_tier(tech_id)) \
+		* Realms.technique_mult(body.cultivation.realm)
+	check(absf(body.technique_cooldown(tech_id) - expected_cd) < 0.001,
+		"a swift art's cooldown timer carries its affix")

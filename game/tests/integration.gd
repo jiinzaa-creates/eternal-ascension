@@ -6586,6 +6586,72 @@ func _run() -> void:
 	player._shield_hp = 0.0
 	player.statuses.clear()
 
+	# --- UI Milestone 4: the bar panel's arm and cursor, live ------------------
+	# A Perfected art with somewhere to evolve: the first right-click
+	# only arms it, the second evolves. Then the keyboard cursor alone
+	# moves an art between slots. Everything the block borrows is handed
+	# back before the panel closes.
+	# The run knows most of the catalogue by now, chains included, so the
+	# block borrows deterministically: snapshot everything, then make
+	# room — the art and its evolution both leave the known list, and
+	# the art returns alone, Perfected.
+	var m4_ids: Array = player.technique_ids.duplicate()
+	var m4_xp: Dictionary = player.technique_xp.duplicate(true)
+	var m4_bars: Array = player.bars.duplicate()
+	var m4_affixes: Dictionary = player.technique_affixes.duplicate(true)
+	var m4_tech := ""
+	for entry in DB.techniques:
+		var candidate := String((entry as Dictionary).get("id", ""))
+		if String((entry as Dictionary).get("evolves_to", "")) != "":
+			m4_tech = candidate
+			break
+	check(m4_tech != "", "the catalogue holds an evolvable art to borrow")
+	if m4_tech != "":
+		var m4_target := String(DB.technique(m4_tech).get("evolves_to", ""))
+		player.technique_ids.erase(m4_tech)
+		player.technique_ids.erase(m4_target)
+		player.technique_ids.append(m4_tech)
+		player.technique_xp[m4_tech] = Mastery.total_xp(Mastery.MAX_TIER)
+		check(player.can_evolve(m4_tech), "the borrowed art stands ready to evolve")
+		player.assign_slot(0, m4_tech)
+		main.toggle_bars()
+		var panel = main.skill_bar_panel
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_RIGHT
+		click.pressed = true
+		click.position = panel._slot_rect(0, 0).get_center()
+		panel._gui_input(click)
+		check(player.technique_ids.has(m4_tech),
+			"the first right-click arms and does not evolve")
+		panel._gui_input(click)
+		check(not player.technique_ids.has(m4_tech),
+			"the second right-click evolves the art")
+		# The cursor alone: pick the art up from slot 0, step right, put
+		# it down in slot 1.
+		player.technique_ids = m4_ids.duplicate()
+		player.technique_xp = m4_xp.duplicate(true)
+		player.bars = m4_bars.duplicate()
+		player.technique_affixes = m4_affixes.duplicate(true)
+		if not player.technique_ids.has(m4_tech):
+			player.technique_ids.append(m4_tech)
+		player.assign_slot(0, m4_tech)
+		panel._cursor = 0
+		var key := InputEventKey.new()
+		key.pressed = true
+		key.keycode = KEY_ENTER
+		panel._unhandled_key_input(key)
+		key.keycode = KEY_RIGHT
+		panel._unhandled_key_input(key)
+		key.keycode = KEY_ENTER
+		panel._unhandled_key_input(key)
+		check(player.bar_slot(1) == m4_tech,
+			"the keyboard cursor alone rearranges the bar")
+		main.toggle_bars()
+		player.technique_ids = m4_ids
+		player.technique_xp = m4_xp
+		player.bars = m4_bars
+		player.technique_affixes = m4_affixes
+
 	main.queue_free()
 	await get_tree().process_frame
 
