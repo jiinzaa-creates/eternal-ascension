@@ -243,6 +243,9 @@ var cultivation_open := false
 var cultivation_index := 0
 var meridian_open := false
 var meridian_index := 0
+var method_open := false
+var method_mode := "primary"
+var method_index := 0
 var settings_open := false
 var menu_open := false
 var menu_index := 0
@@ -1248,7 +1251,7 @@ func _process(delta: float) -> void:
 			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sect_open \
 			or narrative_open or forge_open or storage_open \
 			or _name_edit != null \
-			or endgame_open or record_open or debug_open or dialogue_open or character_open or cultivation_open or meridian_open or settings_open or menu_open:
+			or endgame_open or record_open or debug_open or dialogue_open or character_open or cultivation_open or meridian_open or method_open or settings_open or menu_open:
 		return
 
 	_tick_inheritance_trial(delta)
@@ -1531,6 +1534,8 @@ func _close_modals(except: String = "") -> void:
 		_close_cultivation()
 	if except != "meridian" and meridian_open:
 		_close_meridian()
+	if except != "method" and method_open:
+		_close_method_panel()
 	if except != "settings" and settings_open:
 		_close_settings()
 	if except != "map" and world_map != null and world_map.visible:
@@ -3818,6 +3823,27 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("accept"):
 			_endgame_activate(endgame_index)
 			return
+		return
+
+	if method_open:
+		if event.is_action_pressed("ui_down"):
+			method_index = mini(method_index + 1, maxi(0, method_rows().size() - 1))
+			return
+		if event.is_action_pressed("ui_up"):
+			method_index = maxi(0, method_index - 1)
+			return
+		if event.is_action_pressed("accept"):
+			var xrows := method_rows()
+			if not xrows.is_empty():
+				method_index = clampi(method_index, 0, xrows.size() - 1)
+				var picked := String((xrows[method_index] as Dictionary).get("id", ""))
+				if method_mode == "pairing":
+					_choose_secondary(picked)
+				else:
+					_choose_method(picked)
+			return
+		if event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
+			_close_method_panel()
 		return
 
 	if meridian_open:
@@ -8277,14 +8303,91 @@ func _on_tribulation_finished(result: Dictionary) -> void:
 		Bus.toast.emit("The tribulation fades unresolved.")
 
 
-func _cycle_method() -> void:
-	var state := player.method_state()
-	var next_id := Methods.next(player.cultivation.method_id, state)
-	if next_id == "":
-		Bus.toast.emit("The stele shows you nothing you qualify for.")
+## The method steles (Milestone 12 Part C): choice panels replace
+## blind cycling. The primary stele lists every method with its
+## statistics and its verdict; the pairing stele lists the
+## compatible ring plus walking alone. The switch and pairing
+## laws below are the old cycling laws, unchanged — only the
+## choosing is new.
+func _open_method_panel(mode: String) -> void:
+	if player == null or String(phase) != "play":
 		return
-	if next_id == player.cultivation.method_id:
-		Bus.toast.emit("No other method answers you yet.")
+	_close_modals("method")
+	method_open = true
+	method_mode = mode
+	method_index = 0
+	player.set_physics_process(false)
+	player.set_process(false)
+
+
+func _close_method_panel() -> void:
+	if not method_open:
+		return
+	method_open = false
+	if player != null:
+		player.set_physics_process(true)
+		player.set_process(true)
+
+
+func method_rows() -> Array:
+	var rows: Array = []
+	if player == null:
+		return rows
+	var state := player.method_state()
+	var c := player.cultivation
+	if method_mode == "pairing":
+		var alone_detail := "one circulation — no companion"
+		if c.secondary_method_id == "":
+			alone_detail += " — WALKING ALONE"
+		rows.append({"label": "Walk alone", "detail": alone_detail, "id": ""})
+		for method_value in DB.methods:
+			var pm: Dictionary = method_value
+			var pmid := String(pm.get("id", ""))
+			if pmid == c.method_id:
+				continue
+			if not Methods.compatible(c.method_id, pmid):
+				continue
+			var pverdict: Dictionary = Methods.qualifies(pmid, state)
+			if not bool(pverdict.get("ok", false)):
+				continue
+			var pdetail := "cultivation x%.1f — %s" % [float(pm.get("cult_mult", 1.0)), String(pm.get("mechanic", ""))]
+			if c.secondary_method_id == pmid:
+				pdetail += " — PAIRED"
+			else:
+				pdetail += " — %d stones to pair" % Methods.SWITCH_COST
+			rows.append({"label": String(pm.get("name", pmid)), "detail": pdetail, "id": pmid})
+		return rows
+	for method_value in DB.methods:
+		var m: Dictionary = method_value
+		var mid := String(m.get("id", ""))
+		var detail := "cultivation x%.1f — %s — risk: %s" % [
+			float(m.get("cult_mult", 1.0)), String(m.get("mechanic", "")), String(m.get("risk", ""))]
+		var insight := c.method_insight_points(mid)
+		if insight > 0:
+			detail += " — insight %d" % insight
+		if c.method_id == mid:
+			detail += " — YOUR WAY"
+		else:
+			var verdict: Dictionary = Methods.qualifies(mid, state)
+			if bool(verdict.get("ok", false)):
+				detail += " — %d stones to switch" % Methods.SWITCH_COST
+			else:
+				detail += " — needs %s" % String(verdict.get("reason", ""))
+		rows.append({"label": String(m.get("name", mid)), "detail": detail, "id": mid})
+	return rows
+
+
+## The switch law, unchanged: qualification, the stones, the
+## pairing dissolving when the new way cannot walk with it.
+func _choose_method(next_id: String) -> void:
+	if next_id == "" or next_id == player.cultivation.method_id:
+		Bus.toast.emit("That is already your way.")
+		return
+	var method: Dictionary = DB.by_id("method", next_id)
+	var verdict: Dictionary = Methods.qualifies(next_id, player.method_state())
+	if not bool(verdict.get("ok", false)):
+		Bus.toast.emit("The %s is closed to you yet: %s." % [
+			String(method.get("name", next_id)), String(verdict.get("reason", ""))])
 		return
 	if Game.spirit_stones < Methods.SWITCH_COST:
 		Bus.toast.emit("The stele wants %d stones to reshape a meridian." % Methods.SWITCH_COST)
@@ -8298,44 +8401,35 @@ func _cycle_method() -> void:
 			and not Methods.compatible(next_id, player.cultivation.secondary_method_id):
 		player.cultivation.secondary_method_id = ""
 		Bus.toast.emit("The old pairing dissolves; the new circulation walks alone.")
-	var method: Dictionary = DB.by_id("method", next_id)
 	Bus.toast.emit("The stele reshapes your circulation: %s." % String(method.get("name", next_id)))
 	Bus.cultivation_changed.emit()
 
 
-## The pairing stele cycles a companion method for the current primary:
-## none -> each compatible, qualified method -> none again. Pairing costs
-## what switching costs; unpairing is free.
-func _cycle_secondary() -> void:
-	var state := player.method_state()
+## The pairing law, unchanged: pairing costs what switching
+## costs and teaches comprehension; unpairing is free.
+func _choose_secondary(next_id: String) -> void:
 	var primary := player.cultivation.method_id
-	var ring: Array = [""]
-	for method in DB.methods:
-		var id := String(method.get("id", ""))
-		if id != primary and Methods.compatible(primary, id) \
-				and bool(Methods.qualifies(id, state)["ok"]):
-			ring.append(id)
-	if ring.size() == 1:
-		Bus.toast.emit("No compatible method answers your %s." % String(DB.by_id("method", primary).get("name", primary)))
-		return
-	var current := player.cultivation.secondary_method_id
-	var index := ring.find(current)
-	var next_id := String(ring[(index + 1) % ring.size()])
-	if next_id != "" and Game.spirit_stones < Methods.SWITCH_COST:
-		Bus.toast.emit("The stele wants %d stones to weave a second circulation." % Methods.SWITCH_COST)
+	if next_id == player.cultivation.secondary_method_id:
+		Bus.toast.emit("That pairing already turns.")
 		return
 	if next_id != "":
+		if not Methods.compatible(primary, next_id) \
+				or not bool(Methods.qualifies(next_id, player.method_state()).get("ok", false)):
+			return
+		if Game.spirit_stones < Methods.SWITCH_COST:
+			Bus.toast.emit("The stele wants %d stones to weave a second circulation." % Methods.SWITCH_COST)
+			return
 		Game.spirit_stones -= Methods.SWITCH_COST
-	player.cultivation.secondary_method_id = next_id
-	_note_method_practiced(next_id)
-	# Studying the pairing stele is study of a manual (M28).
-	player.gain_comprehension(10.0, "manuals")
-	if next_id == "":
-		Bus.toast.emit("The pairing dissolves; one circulation remains.")
-	else:
+		player.cultivation.secondary_method_id = next_id
+		_note_method_practiced(next_id)
+		# Studying the pairing stele is study of a manual (M28).
+		player.gain_comprehension(10.0, "manuals")
 		Bus.toast.emit("Two circulations turn together: %s walks with %s." % [
 			String(DB.by_id("method", primary).get("name", primary)),
 			String(DB.by_id("method", next_id).get("name", next_id))])
+	else:
+		player.cultivation.secondary_method_id = ""
+		Bus.toast.emit("The pairing dissolves; one circulation remains.")
 	Bus.cultivation_changed.emit()
 
 
@@ -8742,9 +8836,9 @@ func _use_interactable(node: Interactable) -> void:
 				Bus.toast.emit("You already know what this manual teaches.")
 		Interactable.Kind.METHOD:
 			if node.id == "method.stele.pairing":
-				_cycle_secondary()
+				_open_method_panel("pairing")
 			else:
-				_cycle_method()
+				_open_method_panel("primary")
 		Interactable.Kind.MERIDIAN:
 			_open_meridian()
 		Interactable.Kind.TRIBULATION:
