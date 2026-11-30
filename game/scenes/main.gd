@@ -227,6 +227,8 @@ var _debug_rows_cache: Array = []
 var record_tab := 0
 var record_title_index := 0
 var record_art_index := 0
+var record_journal_index := 0
+var record_passives_index := 0
 var record_art_arm := ""
 var dialogue_open := false
 var dialogue_npc: Npc = null
@@ -3757,6 +3759,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.is_action_pressed("skill_%d" % (tab_i + 1)):
 				record_tab = tab_i
 				record_art_arm = ""
+				record_journal_index = 0
+				record_passives_index = 0
+				return
+		if record_tab == 3:
+			if event.is_action_pressed("ui_down"):
+				record_journal_index = mini(record_journal_index + 1, maxi(0, journal_rows().size() - 1))
+				return
+			if event.is_action_pressed("ui_up"):
+				record_journal_index = maxi(0, record_journal_index - 1)
+				return
+		if record_tab == 4:
+			if event.is_action_pressed("ui_down"):
+				record_passives_index = mini(record_passives_index + 1, maxi(0, passives_rows().size() - 1))
+				return
+			if event.is_action_pressed("ui_up"):
+				record_passives_index = maxi(0, record_passives_index - 1)
 				return
 		if record_tab == 2:
 			if event.is_action_pressed("ui_down"):
@@ -6668,21 +6686,70 @@ func passives_rows() -> Array:
 	return rows
 
 
-## The quest journal's rows: the road underway, then the road behind.
+## One quest's reward, read from its definition: stones, an art,
+## a passive, contribution — only what it actually promises.
+func _quest_reward_line(definition: Dictionary) -> String:
+	var reward: Dictionary = definition.get("reward", {})
+	var parts: Array = []
+	if int(reward.get("spirit_stones", 0)) > 0:
+		parts.append("%d stones" % int(reward.get("spirit_stones", 0)))
+	var tech_id := String(reward.get("technique", ""))
+	if tech_id != "":
+		parts.append("art: %s" % String(DB.technique(tech_id).get("name", tech_id)))
+	var passive_id := String(reward.get("passive", ""))
+	if passive_id != "":
+		parts.append("passive: %s" % String(Passives.find(passive_id).get("name", passive_id)))
+	if int(reward.get("contribution", 0)) > 0:
+		parts.append("%d contribution" % int(reward.get("contribution", 0)))
+	return " · ".join(parts)
+
+
+## A category of the road underway (Milestone 14): each entry
+## carries its objective, its step, its reward, and its summary.
+func _append_quest_group(rows: Array, title: String, ids: Array) -> void:
+	if ids.is_empty():
+		return
+	rows.append({"kind": "header", "label": title, "detail": ""})
+	for id_value in ids:
+		var id := String(id_value)
+		var definition := quests.definition(id)
+		var label := quests.title_of(id)
+		if quests.dynamic_ids().has(id):
+			var left: int = int(definition.get("expires_day", Clock.day)) - Clock.day
+			label += " (%d day%s left)" % [left, "s" if left != 1 else ""]
+		var detail := "%s - step %d of %d" % [
+			quests.objective_text(id), quests.progress_of(id) + 1, maxi(1, quests.steps_of(id).size())]
+		var reward_line := _quest_reward_line(definition)
+		if reward_line != "":
+			detail += " · reward: " + reward_line
+		rows.append({"kind": "quest", "label": label, "detail": detail})
+		var summary := String(definition.get("summary", ""))
+		if summary != "":
+			rows.append({"kind": "quest", "label": "", "detail": summary})
+
+
+## The quest journal's rows: the road underway — sect roads, side
+## roads, bounties — then the road behind, then the places found.
 func journal_rows() -> Array:
 	var rows: Array = []
 	rows.append({"kind": "header", "label": "ON THE ROAD", "detail": ""})
 	var active: Array = quests.active_ids()
 	if active.is_empty():
 		rows.append({"kind": "quest", "label": "Nothing undertaken", "detail": "Sect gates, townsfolk, and the bounty board all offer work."})
+	var sect_roads: Array = []
+	var side_roads: Array = []
+	var bounties: Array = []
 	for id_value in active:
 		var id := String(id_value)
-		var label := quests.title_of(id)
 		if quests.dynamic_ids().has(id):
-			var left: int = int(quests.definition(id).get("expires_day", Clock.day)) - Clock.day
-			label += " (bounty - %d day%s left)" % [left, "s" if left != 1 else ""]
-		rows.append({"kind": "quest", "label": label, "detail": "%s - step %d of %d" % [
-			quests.objective_text(id), quests.progress_of(id) + 1, maxi(1, quests.steps_of(id).size())]})
+			bounties.append(id)
+		elif String(quests.definition(id).get("sect", "")) != "":
+			sect_roads.append(id)
+		else:
+			side_roads.append(id)
+	_append_quest_group(rows, "SECT ROADS", sect_roads)
+	_append_quest_group(rows, "SIDE ROADS", side_roads)
+	_append_quest_group(rows, "BOUNTIES", bounties)
 	var done: Array = []
 	for entry_value in quests.definitions():
 		var entry: Dictionary = entry_value
@@ -6694,7 +6761,95 @@ func journal_rows() -> Array:
 		rows.append({"kind": "done", "label": String(title), "detail": ""})
 	if done.size() > 14:
 		rows.append({"kind": "done", "label": "... and %d more finished roads." % (done.size() - 14), "detail": ""})
+	rows.append({"kind": "header", "label": "DISCOVERIES (%d)" % Game.discovered.size(), "detail": ""})
+	if Game.discovered.is_empty():
+		rows.append({"kind": "done", "label": "No places found yet — the road is unwalked.", "detail": ""})
+	else:
+		var names: Array = []
+		for key_value in Game.discovered.keys():
+			var key := String(key_value)
+			if travel_sites.has(key):
+				names.append(String((travel_sites[key] as Dictionary).get("name", key)))
+			else:
+				names.append(key.trim_prefix("site.").replace("_", " ").capitalize())
+		names.sort()
+		for place in names:
+			rows.append({"kind": "done", "label": String(place), "detail": ""})
+	# The bestiary (Milestone 14): what has fallen, and how often —
+	# the record holds kill counts only, so the page claims no more.
+	rows.append({"kind": "header", "label": "BESTIARY (%d)" % Game.species_kills.size(), "detail": ""})
+	if Game.species_kills.is_empty():
+		rows.append({"kind": "done", "label": "Nothing has fallen to you yet.", "detail": ""})
+	else:
+		var fallen: Array = Game.species_kills.keys()
+		fallen.sort_custom(func(a: String, b: String) -> bool:
+			return int(Game.species_kills[a]) > int(Game.species_kills[b]))
+		for key_value in fallen:
+			var fallen_key := String(key_value)
+			rows.append({"kind": "quest", "label": _species_name(fallen_key),
+				"detail": "%d kills" % int(Game.species_kills[fallen_key])})
+	# The relic collection (Milestone 14): every authored relic by
+	# name (U6 openness), what it does and where it sleeps when
+	# held, and each set's worn count against its next grace.
+	if player != null:
+		var relic_book := Uniques.new(DB)
+		var owned := Uniques.owned_ids(player.equipment, player.inventory)
+		rows.append({"kind": "header", "label": "RELICS (%d of %d held)" % [owned.size(), DB.uniques.size()], "detail": ""})
+		for relic_value in DB.uniques:
+			var relic: Dictionary = relic_value
+			var relic_id := String(relic.get("id", ""))
+			if owned.has(relic_id):
+				var relic_detail := relic_book.effect_text(relic_id)
+				var source := String(relic.get("source", ""))
+				if source != "":
+					relic_detail += " — from " + _source_name(source)
+				rows.append({"kind": "quest", "label": String(relic.get("name", relic_id)), "detail": relic_detail})
+			else:
+				rows.append({"kind": "quest", "label": String(relic.get("name", relic_id)), "detail": "not yet found"})
+		for set_value in DB.item_sets:
+			var set_entry: Dictionary = set_value
+			var set_id := String(set_entry.get("id", ""))
+			var pieces := 0
+			for member_value in DB.uniques:
+				if String((member_value as Dictionary).get("set", "")) == set_id:
+					pieces += 1
+			var worn := Uniques.set_count(player.equipment, set_id)
+			var top := 0
+			var next_at := -1
+			for bonus_value in set_entry.get("bonuses", []):
+				var need := int((bonus_value as Dictionary).get("count", 0))
+				top = maxi(top, need)
+				if worn < need and (next_at == -1 or need < next_at):
+					next_at = need
+			var set_detail := "%d of %d worn" % [worn, pieces]
+			set_detail += " — all graces awake" if worn >= top else " — next grace at %d pieces" % next_at
+			rows.append({"kind": "quest", "label": String(set_entry.get("name", set_id)), "detail": set_detail})
 	return rows
+
+
+## A species key's spoken name, from whichever book holds it:
+## bosses, spirit beasts, or the biome enemy lists.
+func _species_name(key: String) -> String:
+	if key.begins_with("boss."):
+		return String(DB.by_id("boss", key).get("name", key))
+	if key.begins_with("foe."):
+		var foe_id := key.trim_prefix("foe.")
+		for biome_value in DB.biomes:
+			for foe_value in (biome_value as Dictionary).get("enemies", []):
+				if String((foe_value as Dictionary).get("id", "")) == foe_id:
+					return String((foe_value as Dictionary).get("name", foe_id))
+		return foe_id.replace("_", " ").capitalize()
+	return String(DB.by_id("spirit_beast", key).get("name", key))
+
+
+## A relic's source, spoken: a boss by its name, a sect by its
+## name, a site by its words.
+func _source_name(source: String) -> String:
+	if source.begins_with("boss."):
+		return _species_name(source)
+	if source.begins_with("sect."):
+		return String(Sects.sect(source).get("name", source))
+	return source.trim_prefix("site.").replace("_", " ").capitalize()
 
 
 ## The technique library's rows: every known art, read live.

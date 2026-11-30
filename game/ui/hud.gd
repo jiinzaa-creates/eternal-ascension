@@ -1118,6 +1118,8 @@ func draw_record_screen(player: Player) -> void:
 			subtitle = "%d of %d held - %d still unfound." % [held, total, maxi(0, total - held)]
 	var shown: Array = rows
 	var art_first := 0
+	var journal_first := 0
+	var passives_first := 0
 	if tab == 2:
 		# The Arts tab windows around its cursor (Milestone 11) —
 		# every art is reachable now, none truncated away.
@@ -1126,15 +1128,27 @@ func draw_record_screen(player: Player) -> void:
 		art_first = int(win["first"])
 		shown = rows.slice(art_first, int(win["last"]) + 1)
 	elif tab == 4:
-		shown = rows.slice(0, 26)
+		# The Passives page windows around its cursor (Milestone
+		# 14) — the whole collection is reachable now.
+		var pwin := UiFrame.list_window(rows.size(),
+			clampi(int(host.record_passives_index), 0, maxi(0, rows.size() - 1)), 26)
+		passives_first = int(pwin["first"])
+		shown = rows.slice(passives_first, int(pwin["last"]) + 1)
 	elif tab == 3:
-		shown = rows.slice(0, 28)
+		# The Journal windows around its cursor (Milestone 14) —
+		# categories, discoveries and all, everything reachable.
+		var jwin := UiFrame.list_window(rows.size(),
+			clampi(int(host.record_journal_index), 0, maxi(0, rows.size() - 1)), 28)
+		journal_first = int(jwin["first"])
+		shown = rows.slice(journal_first, int(jwin["last"]) + 1)
 	var w := minf(760.0, maxf(320.0, view.x - 32.0))
 	var needed := 150.0
 	if tab == 3:
 		for value in shown:
 			var rk := String((value as Dictionary).get("kind", "quest"))
 			needed += 23.0 if rk == "header" else (34.0 if rk == "quest" else 19.0)
+		if rows.size() > shown.size():
+			needed += 20.0
 	elif tab == 0 or tab == 1:
 		needed += shown.size() * 21.0
 	else:
@@ -1201,10 +1215,13 @@ func draw_record_screen(player: Player) -> void:
 					art_first + 1, art_first + shown.size(), rows.size(), player.active_bar + 1,
 					" · E AGAIN — EVOLVE" if String(host.record_art_arm) != "" else ""], 11, MUTED)
 		3:
-			for value in shown:
-				var row: Dictionary = value
+			var journal_cursor := clampi(int(host.record_journal_index), 0, maxi(0, rows.size() - 1))
+			for vi in shown.size():
+				var row: Dictionary = shown[vi]
 				var kind := String(row.get("kind", "quest"))
 				var row_h := 23.0 if kind == "header" else (34.0 if kind == "quest" else 19.0)
+				if journal_first + vi == journal_cursor and kind != "header":
+					draw_rect(Rect2(x + 16.0, ly - 11.0, w - 32.0, row_h), Color(1.0, 1.0, 1.0, 0.05))
 				if tip.is_empty() and Rect2(x + 16.0, ly - 11.0, w - 32.0, row_h).has_point(mouse) \
 						and (_fit(String(row.get("label", "")), 11, w - 48.0) != String(row.get("label", "")) \
 						or (String(row.get("detail", "")) != "" and _fit(String(row.get("detail", "")), 10, w - 64.0) != String(row.get("detail", "")))):
@@ -1219,11 +1236,18 @@ func draw_record_screen(player: Player) -> void:
 					ly += 15.0
 					_text(Vector2(x + 40.0, ly), _fit(String(row.get("detail", "")), 10, w - 64.0), 10, MUTED)
 				ly += 19.0
+			if rows.size() > shown.size():
+				_text(Vector2(x + 24.0, ly + 4.0), "entries %d-%d of %d — arrows walk the journal" % [
+					journal_first + 1, journal_first + shown.size(), rows.size()], 11, MUTED)
 		_:
 			if rows.is_empty():
 				_text(Vector2(x + 24.0, ly), "None yet. Roots, methods, manuals, and training all grant them.", 11, MUTED)
-			for value in shown:
-				var row: Dictionary = value
+			var passives_cursor := clampi(int(host.record_passives_index), 0, maxi(0, rows.size() - 1))
+			for vi in shown.size():
+				var row: Dictionary = shown[vi]
+				if tab == 4 and passives_first + vi == passives_cursor:
+					draw_rect(Rect2(x + 16.0, ly - 14.0, w - 32.0, 19.0), Color(1.0, 1.0, 1.0, 0.07))
+					draw_rect(Rect2(x + 16.0, ly - 14.0, 3.0, 19.0), Color("#c898d8"))
 				_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, 200.0), 11, Color("#e8dcf0"))
 				_text(Vector2(x + 234.0, ly), _fit(String(row.get("detail", "")), 10, w - 258.0), 10, MUTED)
 				if tip.is_empty() and Rect2(x + 16.0, ly - 14.0, w - 32.0, 19.0).has_point(mouse) \
@@ -1232,7 +1256,11 @@ func draw_record_screen(player: Player) -> void:
 					tip = tooltip_lines(String(row.get("label", "")), String(row.get("detail", "")))
 				ly += 19.0
 			if rows.size() > shown.size():
-				_text(Vector2(x + 24.0, ly + 4.0), "... and %d more held." % (rows.size() - shown.size()), 11, MUTED)
+				if tab == 4:
+					_text(Vector2(x + 24.0, ly + 4.0), "passives %d-%d of %d — arrows walk the page" % [
+						passives_first + 1, passives_first + shown.size(), rows.size()], 11, MUTED)
+				else:
+					_text(Vector2(x + 24.0, ly + 4.0), "... and %d more held." % (rows.size() - shown.size()), 11, MUTED)
 	if not tip.is_empty():
 		draw_tooltip(tip, mouse + Vector2(14.0, 12.0))
 
