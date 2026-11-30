@@ -7027,6 +7027,7 @@ func _run() -> void:
 
 	# Part B: the bestiary, the relic collection, the Passives cursor.
 	var m14_saved_species: Dictionary = Game.species_kills.duplicate(true)
+	var m14_boar_before := int(Game.species_kills.get("foe.ridge_boar", 0))
 	Game.record_species_kill("foe.ridge_boar")
 	Game.record_species_kill("foe.ridge_boar")
 	Game.record_species_kill("foe.ridge_boar")
@@ -7040,7 +7041,7 @@ func _run() -> void:
 		m14_text3 += String(m14_row3.get("label", "")) + " | " + String(m14_row3.get("detail", "")) + "\n"
 	check(m14_text3.contains("BESTIARY"), "the journal keeps a bestiary")
 	check(m14_text3.contains("Ridge Boar"), "a fallen foe is named in it")
-	check(m14_text3.contains("3 kills"), "with its count")
+	check(m14_text3.contains("%d kills" % (m14_boar_before + 3)), "with its count")
 	check(m14_text3.contains("Restores 4 health for every kill"), "a held relic reads its gift")
 	check(m14_text3.contains("Ashen Pilgrim"), "and its set stands with a worn count")
 	while player.inventory.size() > m14_inv_size:
@@ -7055,6 +7056,55 @@ func _run() -> void:
 	main._unhandled_input(m14_down)
 	check(main.record_passives_index == 1, "the passives cursor walks the page")
 	main._close_record()
+
+	# --- UI Milestone 15: the stall's selection --------------------------------------
+	var m15_saved_inventory: Array = player.inventory.duplicate(true)
+	var m15_saved_stones := Game.spirit_stones
+	var m15_saved_stock: Array = main.merchant.stock.duplicate(true)
+	var m15_gen := ItemGen.new(DB, Rng)
+	player.inventory = []
+	for i in 9:
+		player.inventory.append(m15_gen.generate(1, hash("m15junk") + i, i, 0))
+	Game.spirit_stones = 1000
+	main._show_shop("sell")
+	check(main.shop_rows().size() == 9, "the sell list covers the whole satchel, not its last six")
+	main.shop_index = 8
+	main._shop_act_selected()
+	check(player.inventory.size() == 8, "ENTER sells the selected row")
+	check(Game.spirit_stones > 1000, "and the stall pays for it")
+	var m15_prize := m15_gen.generate(9, hash("m15prize"), 1, 3)
+	player.inventory.append(m15_prize)
+	main.shop_index = player.inventory.size() - 1
+	main._shop_act_selected()
+	check(player.inventory.size() == 9 and main.shop_arm != "", "a prized piece arms instead of selling")
+	main._shop_act_selected()
+	check(player.inventory.size() == 8, "the second press lets it go")
+	main.merchant.stock = [Items.normalize_item({
+		"id": "item.test_stack", "base": "base.material.spirit_herb", "slot": "material",
+		"name": "Test Stack", "count": 5, "value": 10, "rarity": 0})]
+	Game.spirit_stones = 100000
+	main.shop_index = 0
+	main.shop_qty = 2
+	main._show_shop("buy")
+	main._buy_index(0)
+	check(main.merchant.stock.size() == 1 and int((main.merchant.stock[0] as Dictionary).get("count", 0)) == 3,
+		"a partial buy leaves the rest on the stall")
+	check(Game.spirit_stones < 100000, "and charges for the part taken")
+	var m15_entries := player.inventory.size()
+	var m15_junk: Dictionary = main._junk_sales()
+	check(int((m15_junk["indices"] as Array).size()) == m15_entries, "the junk tally counts the loose commons")
+	main._sell_all_junk()
+	check(player.inventory.size() == m15_entries, "the bulk sale's first press only arms")
+	main._sell_all_junk()
+	check(player.inventory.is_empty(), "the second press clears the junk")
+	check(int(main.forge_material_totals().get("satchel_total", -1)) == 0,
+		"an empty satchel reads zero materials at the forge")
+	player.inventory = m15_saved_inventory
+	Game.spirit_stones = m15_saved_stones
+	main.merchant.stock = m15_saved_stock
+	main.shop_arm = ""
+	main.shop_qty = 1
+	main.shop_index = 0
 
 	main.queue_free()
 	await get_tree().process_frame
