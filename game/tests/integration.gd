@@ -2114,14 +2114,16 @@ func _run() -> void:
 	var stones_for_meridian: int = Game.spirit_stones
 	Game.spirit_stones = 0
 	main._use_interactable(meridian_hall)
+	check(main.meridian_open, "the hall opens its screen (Milestone 12: choice, not purchase)")
 	check(player.cultivation.meridian_count() == 0, "the hall refuses without stones")
 	Game.spirit_stones = 500
 	player.cultivation.qi = player.cultivation.qi_max(player.stats)
 	var cap_before_meridian: float = player.cultivation.qi_max(player.stats)
 	var wis_before: int = player.stats.get_attr("wis")
 	var qi_before_meridian: float = player.cultivation.qi
-	main._use_interactable(meridian_hall)
+	main._open_meridian_choice("meridian.lung")
 	check(player.cultivation.meridian_count() == 1, "a meridian can be opened")
+	main._close_meridian()
 	check(player.cultivation.qi_max(player.stats) > cap_before_meridian, "an open meridian raises Qi capacity")
 	check(player.stats.get_attr("wis") > wis_before, "the opened meridian adds its stat")
 	check(player.cultivation.qi < qi_before_meridian, "opening a meridian spends Qi")
@@ -6878,6 +6880,46 @@ func _run() -> void:
 	check(player._lifespan_years() == player.stats.lifespan_years() and player._lifespan_years() > 0,
 		"one lifespan path: the Record's number is the StatBlock's number")
 	player.cultivation.realm = m12_saved_realm
+	player.rebuild_stats()
+
+	# --- UI Milestone 12 Part B: the meridian choice screen ------------------------
+	var m12b_saved_stones := Game.spirit_stones
+	var m12b_saved_qi := player.cultivation.qi
+	var m12b_saved_meridians: Array = player.cultivation.meridians.duplicate()
+	var m12b_saved_realm := player.cultivation.realm
+	Game.spirit_stones = 100000
+	player.cultivation.qi = player.cultivation.qi_max(player.stats)
+	main._open_meridian()
+	check(main.meridian_open, "the hall opens as a screen now, not a purchase")
+	check(main.meridian_rows().size() == 12, "all twelve meridians stand in the hall")
+	var m12b_pick := ""
+	for meridian_value in Meridians.all():
+		var m_entry: Dictionary = meridian_value
+		var m_id := String(m_entry.get("id", ""))
+		if not player.cultivation.meridians.has(m_id) and int(m_entry.get("realm", 1)) <= player.cultivation.realm:
+			m12b_pick = m_id
+			break
+	check(m12b_pick != "", "an unopened, reachable meridian exists for the hall")
+	main._open_meridian_choice(m12b_pick)
+	check(player.cultivation.meridians.has(m12b_pick), "the chosen meridian opens")
+	check(Game.spirit_stones == 100000 - Meridians.stone_cost(m12b_pick),
+		"and the hall takes its stones")
+	player.cultivation.realm = 1
+	player.rebuild_stats()
+	var m12b_gated := ""
+	for meridian_value in Meridians.all():
+		if int((meridian_value as Dictionary).get("realm", 1)) > 1:
+			m12b_gated = String((meridian_value as Dictionary).get("id", ""))
+			break
+	var m12b_stones_before := Game.spirit_stones
+	main._open_meridian_choice(m12b_gated)
+	check(not player.cultivation.meridians.has(m12b_gated) and Game.spirit_stones == m12b_stones_before,
+		"a realm-gated meridian refuses, and takes nothing")
+	main._close_meridian()
+	Game.spirit_stones = m12b_saved_stones
+	player.cultivation.qi = m12b_saved_qi
+	player.cultivation.meridians = m12b_saved_meridians
+	player.cultivation.realm = m12b_saved_realm
 	player.rebuild_stats()
 
 	main.queue_free()
