@@ -6793,6 +6793,22 @@ func _run() -> void:
 	check(Sockets.runes_of(main._inventory_item(String(m9_host.get("id", "")))).is_empty(),
 		"the host is bare again")
 
+	# --- UI Milestone 10: the ring comparison names one finger ---------------------
+	var m10_ring_a: Dictionary = m9_gen.generate(6, 91021, 0, 1, "ring")
+	var m10_ring_b: Dictionary = m9_gen.generate(6, 91022, 0, 1, "ring")
+	var m10_candidate: Dictionary = m9_gen.generate(6, 91023, 0, 1, "ring")
+	var m10_saved_ring: Dictionary = player.equipment.get("ring", {})
+	var m10_saved_ring2: Dictionary = player.equipment.get("ring2", {})
+	player.equipment["ring"] = m10_ring_a
+	player.equipment["ring2"] = {}
+	check(String(main.gear_compare(m10_candidate).get("key", "")) == "ring2",
+		"with one finger worn, a ring compares against the free one")
+	player.equipment["ring2"] = m10_ring_b
+	check(String(main.gear_compare(m10_candidate).get("key", "")) == "ring",
+		"with both worn, a ring compares against the first")
+	player.equipment["ring"] = m10_saved_ring
+	player.equipment["ring2"] = m10_saved_ring2
+
 	main.queue_free()
 	await get_tree().process_frame
 

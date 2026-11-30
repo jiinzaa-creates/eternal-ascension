@@ -62,6 +62,7 @@ func _ready() -> void:
 	_ui_sheet_tests()
 	_grid_bag_tests()
 	_sockets_tests()
+	_ui_tooltip_tests()
 	_cultivation_tests()
 	_combat_tests()
 	_world_tests()
@@ -11052,3 +11053,31 @@ func _sockets_tests() -> void:
 		"the drawn rune is the rune that went in")
 	check(float(gear.stat_map(drawn["item"]).get("weapon_damage", 0.0)) == before,
 		"the host is itself again")
+
+
+func _ui_tooltip_tests() -> void:
+	print("[ui-tooltip] Milestone 10 one formatter, pinned")
+	var gen := ItemGen.new(DB, Rng)
+	var piece := Items.normalize_item({"id": "item.tip.1", "base": "base.sword.iron_jian",
+		"slot": "weapon", "name": "Tip Sword", "ilvl": 9, "quality": 3, "sockets": 2,
+		"mods": [{"id": "m1", "stat": "str", "value": 4.0, "tier": 2, "text": "+4 Strength", "enchant": true}],
+		"runes": [{"id": "base.rune.ember", "stat": "weapon_damage", "value": 2.0, "tier": 1, "text": "+2 weapon damage", "enchant": false}],
+		"implicits": [{"stat": "crit_chance", "value": 5.0}]})
+	var text := "\n".join(gen.describe_lines(piece))
+	check(text.contains("Quality +3"), "the tooltip shows quality")
+	check(text.contains("+4 Strength"), "the tooltip shows the piece's own mods")
+	check(text.contains("enchanted"), "the tooltip marks an enchantment")
+	check(text.contains("Sockets: 1 of 2 filled"), "the tooltip counts sockets")
+	check(text.contains("◆ +2 weapon damage"), "the tooltip names a seated rune")
+	check(gen.describe(piece) == text, "describe is the lines, joined")
+	var unread := Items.normalize_item({"id": "item.tip.2", "base": "base.sword.iron_jian",
+		"slot": "weapon", "name": "Tip Sword", "ilvl": 9, "sockets": 2, "unidentified": true,
+		"mods": [{"id": "m1", "stat": "str", "value": 4.0, "tier": 2, "text": "+4 Strength", "enchant": true}],
+		"runes": [{"id": "base.rune.ember", "stat": "weapon_damage", "value": 2.0, "tier": 1, "text": "+2 weapon damage", "enchant": false}]})
+	var blind := "\n".join(gen.describe_lines(unread))
+	check(blind.contains("Unidentified"), "an unread piece says so")
+	check(not blind.contains("+4 Strength") and not blind.contains("Sockets"),
+		"an unread piece's gifts sleep in its tooltip too")
+	var rune_item := Items.normalize_item({"id": "item.tip.3", "base": "base.rune.ember", "slot": "rune", "name": "Ember Rune"})
+	check("\n".join(gen.describe_lines(rune_item)).contains("Seats in a socket"),
+		"a rune's tooltip says where it goes")
