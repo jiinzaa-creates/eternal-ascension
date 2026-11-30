@@ -22,6 +22,7 @@ const DEFAULTS := {
 	"music": true,
 	"loot_filter": {},
 	"minimap_mode": 1,
+	"toast_density": 1,
 }
 
 ## Actions the controls page may rebind. The list is deliberately finite: these
@@ -273,6 +274,10 @@ func _sanitize_one(key: String, value: Variant) -> Variant:
 			if typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT:
 				return clampi(int(value), 0, 3)
 			return int(DEFAULTS["minimap_mode"])
+		"toast_density":
+			if typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT:
+				return clampi(int(value), 0, 1)
+			return int(DEFAULTS["toast_density"])
 		_:
 			if typeof(value) == TYPE_BOOL:
 				return bool(value)

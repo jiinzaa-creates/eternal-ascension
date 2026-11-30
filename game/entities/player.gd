@@ -2031,7 +2031,7 @@ func fail_breakthrough() -> Dictionary:
 	var result := cultivation.break_through_failure(r, Game.kills, Game.karma, method_state())
 	hp = maxf(1.0, hp - hp_max * float(result.get("hp_cost_ratio", 0.0)))
 	rebuild_stats()
-	Bus.toast.emit("The tribulation breaks you. Qi deviation. (%s)" % String(result.get("method_note", "")))
+	Bus.announce.emit("The tribulation breaks you. Qi deviation. (%s)" % String(result.get("method_note", "")), "warning")
 	Bus.toast.emit("You crawl out of the circle. Prepare before you invite heaven again.")
 	Bus.player_stats_changed.emit()
 	return result

@@ -63,16 +63,70 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_font = ThemeDB.fallback_font
 	Bus.toast.connect(_on_toast)
+	Bus.announce.connect(_on_announce)
 	# The help toggle finally has a listener: flipping it redraws the
 	# menu, whose foot carries the key help it governs.
 	Bus.help_toggled.connect(func(_visible: bool) -> void: queue_redraw())
 	queue_redraw()
 
 
+## How long a kind stays on screen (Milestone 18).
+static func toast_ttl(kind: String) -> float:
+	match kind:
+		"reward", "progression":
+			return 9.0
+		"warning":
+			return 10.0
+	return 6.0
+
+
+static func toast_color(kind: String) -> Color:
+	match kind:
+		"reward":
+			return UiTheme.GOLD
+		"progression":
+			return Color("#9fe0c0")
+		"warning":
+			return Color("#e08080")
+	return Color("#e6eef2")
+
+
 func _on_toast(text: String) -> void:
-	_toasts.append({"text": text, "ttl": 6.0})
-	if _toasts.size() > 6:
-		_toasts.pop_front()
+	_push_toast(text, "routine")
+
+
+func _on_announce(text: String, kind: String) -> void:
+	_push_toast(text, kind)
+
+
+## One list, kind rules (Milestone 18): a repeated text
+## refreshes instead of stacking; at the cap a typed toast
+## evicts the oldest routine entry, and a routine toast
+## arriving at a full typed list is dropped; the quiet
+## density keeps only the typed kinds.
+func _push_toast(text: String, kind: String) -> void:
+	if kind == "routine" and int(Options.get_value("toast_density")) == 0:
+		return
+	for entry in _toasts:
+		if String((entry as Dictionary).get("text", "")) == text:
+			entry["ttl"] = toast_ttl(kind)
+			entry["kind"] = kind
+			queue_redraw()
+			return
+	if _toasts.size() >= 6:
+		var evict := -1
+		if kind != "routine":
+			for i in _toasts.size():
+				if String((_toasts[i] as Dictionary).get("kind", "routine")) == "routine":
+					evict = i
+					break
+		if evict < 0:
+			if kind == "routine":
+				return
+			evict = 0
+		_toasts.remove_at(evict)
+	_toasts.append({"text": text, "kind": kind, "ttl": toast_ttl(kind)})
+	queue_redraw()
 
 
 func _sync_view_size() -> void:
@@ -2541,10 +2595,13 @@ func draw_toasts() -> void:
 	for toast in _toasts:
 		var alpha := clampf(float(toast["ttl"]), 0.0, 1.0)
 		var text := String(toast["text"])
+		var kind := String(toast.get("kind", "routine"))
 		var width := _text_width(text, 13)
 		UiFrame.plaque(self, Rect2(x - width * 0.5 - 10.0, y - 13.0, width + 20.0, 18.0),
 			Color(PANEL_BG, alpha * 0.9), Color(UiFrame.BRONZE_DIM, alpha))
-		_text(Vector2(x - width * 0.5, y), text, 13, Color(INK, alpha))
+		if kind != "routine":
+			draw_rect(Rect2(x - width * 0.5 - 10.0, y - 13.0, 3.0, 18.0), Color(toast_color(kind), alpha))
+		_text(Vector2(x - width * 0.5, y), text, 13, Color(toast_color(kind), alpha))
 		y -= 19.0
 
 

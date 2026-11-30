@@ -361,6 +361,7 @@ func _ready() -> void:
 	Options.apply_bindings()
 	_apply_options()
 	Bus.enemy_died.connect(_on_enemy_died)
+	Bus.item_picked.connect(_on_item_picked)
 	Bus.elite_died.connect(_on_elite_died)
 	Bus.first_kill.connect(_on_first_kill)
 	Bus.magic_died.connect(_on_magic_died)
@@ -537,8 +538,8 @@ func _spawn_town(spec: Dictionary) -> void:
 			"x": (spec["centre"] as Vector2).x,
 			"y": (spec["centre"] as Vector2).y,
 		}
-		Bus.toast.emit("Discovered %s — %s." % [
-			String(spec["name"]), String(spec["region_name"])])
+		Bus.announce.emit("Discovered %s — %s." % [
+			String(spec["name"]), String(spec["region_name"])], "progression")
 
 
 # ---------------------------------------------------------------- seats ----
@@ -631,8 +632,8 @@ func _spawn_seat(spec: Dictionary) -> void:
 			"x": (spec["centre"] as Vector2).x,
 			"y": (spec["centre"] as Vector2).y,
 		}
-		Bus.toast.emit("Discovered %s — %s." % [
-			String(sect.get("name", sect_id)), String(spec["region_name"])])
+		Bus.announce.emit("Discovered %s — %s." % [
+			String(sect.get("name", sect_id)), String(spec["region_name"])], "progression")
 
 
 func _sect_names(ids: Array) -> String:
@@ -8742,9 +8743,9 @@ func _on_tribulation_finished(result: Dictionary) -> void:
 	tribulation_arena = null
 	var outcome := String(result.get("outcome", ""))
 	if outcome == "survived":
-		Bus.toast.emit("The tribulation passes: %d/%d waves, %d hit%s." % [
+		Bus.announce.emit("The tribulation passes: %d/%d waves, %d hit%s." % [
 			int(result.get("waves_survived", 0)), int(result.get("waves_total", 0)),
-			int(result.get("hits", 0)), "" if int(result.get("hits", 0)) == 1 else "s"])
+			int(result.get("hits", 0)), "" if int(result.get("hits", 0)) == 1 else "s"], "progression")
 		# Facing heaven and walking away is itself a lesson.
 		player.gain_comprehension(20.0, "event")
 		player.attempt_breakthrough(float(result.get("composure", 0.0)))
@@ -10287,11 +10288,20 @@ func _on_effigy_defeated(id: String) -> void:
 	_check_achievements()
 
 
+## The dead signal hears at last (Milestone 18): a Spirit-grade
+## or unique find announces itself as a reward; common pickups
+## stay as quiet as they always were.
+func _on_item_picked(item: Dictionary) -> void:
+	if int(item.get("rarity", 0)) >= 2 or String(item.get("id", "")).begins_with("item.unique."):
+		Bus.announce.emit("Found: %s." % Items.label(item), "reward")
+
+
 func _on_boss_defeated(id: String, at: Vector2) -> void:
 	if Trials.is_effigy(id):
 		_on_effigy_defeated(id)
 		return
 	bosses_slain[id] = true
+	Bus.announce.emit("%s has fallen." % String((DB.by_id("boss", id) as Dictionary).get("name", "The boss")), "progression")
 	# The hall counts a fallen enemy of the sect as service, paid in contribution
 	# rather than stones: the player spends it at the quartermaster.
 	Game.sect_contribution = SectEconomy.award_contribution(Game.sect_contribution, SectEconomy.boss_award())

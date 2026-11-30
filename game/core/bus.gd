@@ -3,6 +3,10 @@ extends Node
 ## references to each other, which is what keeps 20+ subsystems decoupled.
 
 signal toast(text: String)
+## A toast with a kind (Milestone 18): "reward", "progression"
+## or "warning" — styled, longer-lived, and harder to displace
+## than the routine channel above.
+signal announce(text: String, kind: String)
 
 signal player_stats_changed
 signal cultivation_changed
