@@ -1601,7 +1601,7 @@ func draw_techniques(player: Player) -> void:
 		_text(rect.position + Vector2(24.0, 16.0), _fit(String(tech.get("name", "?")), 10, rect.size.x - 30.0), 10, INK)
 		var tier := player.mastery_tier(tech_id)
 		_text(rect.position + Vector2(7.0, 29.0), Mastery.label(tier), 9, MUTED)
-		var cost := float(tech.get("qi_cost", 0.0)) * Mastery.qi_mult(tier) * Realms.technique_mult(player.cultivation.realm)
+		var cost := player.cast_cost(tech_id)
 		var affordable := player.cultivation.qi >= cost
 		_text(rect.position + Vector2(7.0, 42.0), "Qi %d" % int(round(cost)), 10, Color("#7fd3e0") if affordable else Color("#c05858"))
 		var left := player.slot_cooldown_left(index)

@@ -33,6 +33,73 @@ var _drag: Dictionary = {}
 ## click places it. `_press_pos` tells a click from a drag on release.
 var _held_click := false
 var _press_pos := Vector2.ZERO
+## The evolve arm: a target key ("slot:<index>" or "roster:<id>") waiting
+## for its confirming second right-click, or "" when nothing is armed.
+## Evolution replaces the art and restarts its mastery at Adept — it is
+## the one irreversible act in this panel, so it alone asks twice.
+var _evolve_arm := ""
+## The keyboard cursor: a cell index (0–17 the slots, 18+ the roster),
+## or -1 while the mouse is driving. `_carry` is the art the cursor has
+## picked up, `_carry_from` its slot (-1 for a roster art, -2 for none).
+var _cursor := -1
+var _carry := ""
+var _carry_from := -2
+## The cell under the mouse, for the tooltip plaque.
+var _hover := -1
+
+
+## The arm's one step, pure: a second step on the same target fires and
+## clears the arm; a step anywhere else (re)arms that target.
+static func arm_step(arm: String, target: String) -> Dictionary:
+	if arm == target:
+		return {"arm": "", "fire": true}
+	return {"arm": target, "fire": false}
+
+
+## Step the arm toward `target`; evolve only when the step fires.
+func _arm_or_evolve(target: String, tech_id: String) -> void:
+	var step := arm_step(_evolve_arm, target)
+	_evolve_arm = String(step["arm"])
+	if bool(step["fire"]):
+		player.evolve_technique(tech_id)
+	queue_redraw()
+
+
+func _disarm() -> void:
+	_evolve_arm = ""
+
+
+## Cells are the panel's one address space: slots 0–17, then the roster.
+func _cell_count() -> int:
+	if player == null:
+		return SkillBar.BAR_COUNT * SkillBar.SLOTS_PER_BAR
+	return SkillBar.BAR_COUNT * SkillBar.SLOTS_PER_BAR + player.known_off_bar().size()
+
+
+func _cell_rect(cell: int) -> Rect2:
+	if cell < SkillBar.BAR_COUNT * SkillBar.SLOTS_PER_BAR:
+		return _slot_rect(SkillBar.bar_of(cell), SkillBar.slot_of(cell))
+	return _roster_rect(cell - SkillBar.BAR_COUNT * SkillBar.SLOTS_PER_BAR)
+
+
+func _cell_tech(cell: int) -> String:
+	if player == null or cell < 0:
+		return ""
+	if cell < SkillBar.BAR_COUNT * SkillBar.SLOTS_PER_BAR:
+		return player.bar_slot(cell)
+	var off_bar: Array = player.known_off_bar()
+	var index := cell - SkillBar.BAR_COUNT * SkillBar.SLOTS_PER_BAR
+	return String(off_bar[index]) if index < off_bar.size() else ""
+
+
+func _cell_at(pos: Vector2) -> int:
+	var slot := _slot_at(pos)
+	if slot >= 0:
+		return slot
+	var roster := _roster_at(pos)
+	if roster != "" and player != null:
+		return SkillBar.BAR_COUNT * SkillBar.SLOTS_PER_BAR + player.known_off_bar().find(roster)
+	return -1
 
 
 func _ready() -> void:
@@ -60,6 +127,11 @@ func open(target: Player) -> void:
 	_sync_view_size()
 	player = target
 	_drag = {}
+	_evolve_arm = ""
+	_cursor = -1
+	_carry = ""
+	_carry_from = -2
+	_hover = -1
 	visible = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	queue_redraw()
@@ -69,6 +141,9 @@ func close() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_drag = {}
+	_evolve_arm = ""
+	_carry = ""
+	_carry_from = -2
 	queue_redraw()
 
 
@@ -154,6 +229,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
+			_disarm()
 			if _held_click:
 				_place_held(event.position)
 			else:
@@ -176,6 +252,7 @@ func _gui_input(event: InputEvent) -> void:
 		if _held_click:
 			_drag = {}
 			_held_click = false
+			_disarm()
 			queue_redraw()
 			accept_event()
 			return
@@ -183,20 +260,20 @@ func _gui_input(event: InputEvent) -> void:
 		if slot >= 0:
 			var slotted := player.bar_slot(slot)
 			if slotted != "" and player.can_evolve(slotted):
-				player.evolve_technique(slotted)
-				queue_redraw()
+				_arm_or_evolve("slot:%d" % slot, slotted)
 				accept_event()
 				return
+			_disarm()
 			if player.clear_slot(slot):
 				queue_redraw()
 			accept_event()
 			return
 		var roster := _roster_at(event.position)
 		if roster != "" and player.can_evolve(roster):
-			player.evolve_technique(roster)
-			queue_redraw()
+			_arm_or_evolve("roster:" + roster, roster)
 			accept_event()
 			return
+		_disarm()
 	if event is InputEventMouseButton and event.pressed \
 			and (event.button_index == MOUSE_BUTTON_WHEEL_DOWN or event.button_index == MOUSE_BUTTON_WHEEL_UP):
 		# Scrolling a slot walks the unplaced arts into it, one per notch.
@@ -206,12 +283,101 @@ func _gui_input(event: InputEvent) -> void:
 			if not off_bar.is_empty():
 				var pick := String(off_bar[0]) if event.button_index == MOUSE_BUTTON_WHEEL_DOWN \
 					else String(off_bar[off_bar.size() - 1])
+				_disarm()
 				player.assign_slot(slot, pick)
 				queue_redraw()
 		accept_event()
 		return
-	if event is InputEventMouseMotion and not _drag.is_empty():
+	if event is InputEventMouseMotion:
+		if not _drag.is_empty():
+			queue_redraw()
+		else:
+			var cell := _cell_at(event.position)
+			if cell != _hover:
+				_hover = cell
+				queue_redraw()
+
+
+## The keyboard cursor (Directive Part 17: no menu interaction may
+## require a mouse). Arrows walk the one cell space — slots, then the
+## roster; ENTER picks an art up and puts it down again, exactly the
+## mouse's click-to-carry; DELETE clears the cursor's slot; R steps the
+## evolve arm on the cursor's art. Close stays with the host (B / E).
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not visible or player == null or not event.is_pressed() or event.is_echo():
+		return
+	var key_event := event as InputEventKey
+	if key_event == null:
+		return
+	var count := _cell_count()
+	if count <= 0:
+		return
+	var handled := true
+	match key_event.keycode:
+		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
+			_disarm()
+			if _cursor < 0:
+				_cursor = 0
+			var delta := 0
+			match key_event.keycode:
+				KEY_LEFT:
+					delta = -1
+				KEY_RIGHT:
+					delta = 1
+				KEY_UP:
+					delta = -SkillBar.SLOTS_PER_BAR
+				KEY_DOWN:
+					delta = SkillBar.SLOTS_PER_BAR
+			_cursor = clampi(_cursor + delta, 0, count - 1)
+		KEY_ENTER, KEY_KP_ENTER:
+			_cursor_accept()
+		KEY_DELETE, KEY_BACKSPACE:
+			_disarm()
+			if _cursor >= 0 and _cursor < SkillBar.BAR_COUNT * SkillBar.SLOTS_PER_BAR \
+					and _carry == "":
+				player.clear_slot(_cursor)
+		KEY_R:
+			if _cursor >= 0:
+				var tech_id := _cell_tech(_cursor)
+				if tech_id != "" and player.can_evolve(tech_id):
+					var target := "slot:%d" % _cursor if _cursor < SkillBar.BAR_COUNT * SkillBar.SLOTS_PER_BAR \
+						else "roster:" + tech_id
+					_arm_or_evolve(target, tech_id)
+		_:
+			handled = false
+	if handled:
+		accept_event()
+		get_viewport().set_input_as_handled()
 		queue_redraw()
+
+
+## ENTER on the cursor: with an art carried, put it down (a slot takes
+## it, the roster takes it off the bar); with empty hands, pick the
+## cell's art up — or select an empty slot, as a click does.
+func _cursor_accept() -> void:
+	_disarm()
+	if _cursor < 0:
+		return
+	var slots := SkillBar.BAR_COUNT * SkillBar.SLOTS_PER_BAR
+	if _carry != "":
+		if _cursor < slots:
+			if _carry_from >= 0 and _carry_from != _cursor:
+				player.move_slot(_carry_from, _cursor)
+			elif _carry_from < 0:
+				player.assign_slot(_cursor, _carry)
+			elif player.select_slot(_cursor):
+				player.set_active_bar(SkillBar.bar_of(_cursor))
+		elif _carry_from >= 0:
+			player.clear_slot(_carry_from)
+		_carry = ""
+		_carry_from = -2
+		return
+	var tech_id := _cell_tech(_cursor)
+	if tech_id != "":
+		_carry = tech_id
+		_carry_from = _cursor if _cursor < slots else -1
+	elif _cursor < slots and player.select_slot(_cursor):
+		player.set_active_bar(SkillBar.bar_of(_cursor))
 
 
 ## Put down an art that a click picked up: onto a slot, or nowhere (the
@@ -270,6 +436,50 @@ func _finish_drag(pos: Vector2) -> void:
 	queue_redraw()
 
 
+## The tooltip plaque for one art (Milestone 4): name, kind, school and
+## rank, then the numbers a cast would actually use — the cost and
+## cooldown from the player's own helpers, damage from the effective
+## art — then its affixes and where it evolves. Nothing here recomputes
+## a number the cast computes differently.
+func _draw_tooltip(cell: int, tech_id: String) -> void:
+	var tech: Dictionary = DB.technique(tech_id)
+	var lines: Array = []
+	lines.append("%s — %s · %s · rank %d" % [
+		String(tech.get("name", "?")),
+		TechniqueCombat.kind_label(TechniqueCombat.kind_of(tech)),
+		String(tech.get("school", "?")).capitalize(),
+		int(tech.get("rank", 1))])
+	lines.append("%s · Qi %d · cooldown %.1fs · damage %d" % [
+		player.mastery_label(tech_id),
+		int(round(player.cast_cost(tech_id))),
+		player.technique_cooldown(tech_id),
+		int(round(float(player.effective_technique(tech_id).get("base_damage", 0))))])
+	var affix_names: Array = player.technique_affix_names(tech_id)
+	if not affix_names.is_empty():
+		lines.append(" · ".join(affix_names))
+	var next_id := String(tech.get("evolves_to", ""))
+	if next_id != "":
+		lines.append("Evolves to %s%s" % [
+			String(DB.technique(next_id).get("name", next_id)),
+			" — ready" if player.can_evolve(tech_id) else ""])
+	var w := 0.0
+	for line in lines:
+		w = maxf(w, _text_width(String(line), 11))
+	w += 18.0
+	var h := float(lines.size()) * 15.0 + 10.0
+	var cell_rect := _cell_rect(cell)
+	var panel := _panel_rect()
+	var pos := Vector2(
+		clampf(cell_rect.position.x, panel.position.x + 6.0, panel.end.x - w - 6.0),
+		cell_rect.end.y + 6.0)
+	if pos.y + h > panel.end.y - 6.0:
+		pos.y = cell_rect.position.y - h - 6.0
+	UiFrame.plaque(self, Rect2(pos, Vector2(w, h)), Color("#0d1b21", 0.96), UiFrame.BRONZE_DIM)
+	for i in lines.size():
+		_text(pos + Vector2(9.0, 16.0 + float(i) * 15.0), String(lines[i]),
+			11, INK if i == 0 else MUTED)
+
+
 func _draw() -> void:
 	if player == null:
 		return
@@ -280,7 +490,11 @@ func _draw() -> void:
 	var x := panel.position.x + 24.0
 	var y := panel.position.y + 30.0
 	_text(Vector2(x, y), "SKILL BARS", 20, INK)
-	_text(Vector2(x + 150.0, y), "drag, or click an art then a slot · scroll a slot to swap its art · right-click clears", 12, MUTED)
+	_text(Vector2(x + 150.0, y), "drag, or click an art then a slot · scroll a slot to swap its art · right-click clears · arrows + ENTER arrange", 12, MUTED)
+	if _evolve_arm != "":
+		_text(Vector2(x, y + 22.0),
+			"EVOLUTION IS PERMANENT — the art is replaced and opens at Adept. Right-click it again to confirm; anything else cancels.",
+			11, UiTheme.WARNING)
 
 	for bar in SkillBar.BAR_COUNT:
 		var row := _slot_rect(bar, 0)
@@ -298,15 +512,21 @@ func _draw() -> void:
 			var index := SkillBar.index_of(bar, slot)
 			var tech_id := player.bar_slot(index)
 			var selected := tech_id != "" and tech_id == String(player.current_technique().get("id", ""))
+			var armed := _evolve_arm == "slot:%d" % index
 			draw_rect(rect, SLOT_ACTIVE if selected else (SLOT_BG if tech_id != "" else SLOT_EMPTY))
-			draw_rect(rect, Color("#7fd3e0") if selected else UiFrame.BRONZE_DIM, false, 2.0 if selected else 1.0)
+			if armed:
+				draw_rect(rect, UiTheme.WARNING, false, 2.0)
+			else:
+				draw_rect(rect, Color("#7fd3e0") if selected else UiFrame.BRONZE_DIM, false, 2.0 if selected else 1.0)
 			_text(rect.position + Vector2(8.0, 15.0), "%d" % (slot + 1), 10, MUTED)
 			if tech_id == "":
 				_text(rect.position + Vector2(26.0, 16.0), "empty", 11, Color("#42515a"))
 				continue
 			var tech: Dictionary = DB.technique(tech_id)
 			_text(rect.position + Vector2(26.0, 16.0), _fit(String(tech.get("name", "?")), 11, rect.size.x - 34.0), 11, INK)
-			if player.can_evolve(tech_id):
+			if armed:
+				_text(rect.position + Vector2(8.0, 32.0), "RIGHT-CLICK AGAIN TO EVOLVE", 9, UiTheme.WARNING)
+			elif player.can_evolve(tech_id):
 				_text(rect.position + Vector2(8.0, 32.0), "PERFECTED — RIGHT-CLICK EVOLVES", 9, ACCENT)
 			else:
 				_text(rect.position + Vector2(8.0, 32.0), player.mastery_label(tech_id), 9, MUTED)
@@ -328,12 +548,30 @@ func _draw() -> void:
 	for i in off_bar.size():
 		var rect := _roster_rect(i)
 		UiFrame.card(self, rect, Color("#101a1f", 0.9), Color("#243038"))
+		if _evolve_arm == "roster:" + String(off_bar[i]):
+			draw_rect(rect, UiTheme.WARNING, false, 1.5)
 		var tech: Dictionary = DB.technique(String(off_bar[i]))
 		_text(rect.position + Vector2(8.0, 15.0), _fit(String(tech.get("name", "?")), 10, rect.size.x - 14.0), 10, Color("#cfdae0"))
 
 	_text(Vector2(x, panel.end.y - 18.0),
-		"B / E close · click a roster art, then a slot, to place it · right-click clears a slot, or evolves a Perfected art",
+		"B / E close · arrows move · ENTER picks up / puts down · DELETE clears · R arms evolution · right-click clears a slot; a Perfected art asks twice",
 		11, Color("#6b7b84"))
+
+	# The keyboard cursor, and the art it carries.
+	if _cursor >= 0 and _cursor < _cell_count():
+		var crect := _cell_rect(_cursor)
+		draw_rect(crect.grow(2.0), ACCENT, false, 2.0)
+		if _carry != "":
+			_text(crect.position + Vector2(0.0, -6.0),
+				"carrying %s" % String(DB.technique(_carry).get("name", "?")), 10, ACCENT)
+
+	# The tooltip plaque: the full line for the art under the keyboard
+	# cursor or the mouse, priced by the cast's own helpers.
+	var tip_cell := _cursor if _cursor >= 0 else _hover
+	if _drag.is_empty() and tip_cell >= 0:
+		var tip_tech := _cell_tech(tip_cell)
+		if tip_tech != "":
+			_draw_tooltip(tip_cell, tip_tech)
 
 	if not _drag.is_empty():
 		var ghost := String(DB.technique(String(_drag.get("tech", ""))).get("name", "?"))

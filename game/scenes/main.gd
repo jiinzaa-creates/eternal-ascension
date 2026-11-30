@@ -6456,9 +6456,11 @@ func library_rows() -> Array:
 		var tech: Dictionary = DB.technique(id)
 		if tech.is_empty():
 			continue
-		var detail := "%s - rank %d - Qi %d - damage %d - %s" % [
+		var eff: Dictionary = player.effective_technique(id)
+		var detail := "%s - rank %d - Qi %d - cooldown %.1fs - damage %d - %s" % [
 			String(tech.get("school", "?")).capitalize(), int(tech.get("rank", 1)),
-			int(tech.get("qi_cost", 0)), int(tech.get("base_damage", 0)), player.mastery_label(id)]
+			int(round(player.cast_cost(id))), player.technique_cooldown(id),
+			int(round(float(eff.get("base_damage", 0)))), player.mastery_label(id)]
 		var next_id := String(tech.get("evolves_to", ""))
 		if next_id != "":
 			detail += " - evolves to %s%s" % [String(DB.technique(next_id).get("name", next_id)),

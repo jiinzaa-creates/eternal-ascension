@@ -858,11 +858,29 @@ func current_technique_kind() -> String:
 	return TechniqueCombat.kind_of(current_technique())
 
 
-## A technique's own cooldown after mastery, gear and realm weave. The gate and
-## the HUD both read this one function, so a slot can never show a timer the
-## body does not honour.
+## The art as a cast would throw it: the record with this art's own
+## affixes applied — the very dictionary the cast path builds, shared
+## so no display can price a different art than the body throws.
+func effective_technique(tech_id: String) -> Dictionary:
+	return Affixes.effective(DB.technique(tech_id), technique_affixes.get(tech_id, []))
+
+
+## What a cast of this art would actually cost: the effective cost
+## under mastery and realm weave — the cast's own formula, in one place.
+func cast_cost(tech_id: String) -> float:
+	var tech := effective_technique(tech_id)
+	if tech.is_empty():
+		return 0.0
+	return float(tech.get("qi_cost", 0.0)) * Mastery.qi_mult(mastery_tier(tech_id)) \
+		* Realms.technique_mult(cultivation.realm)
+
+
+## A technique's own cooldown after affixes, mastery, gear and realm weave.
+## The gate and the HUD both read this one function, so a slot can never
+## show a timer the body does not honour — and an art's cooldown affix
+## counts here, as the cast's effective art always said it should.
 func technique_cooldown(tech_id: String) -> float:
-	var tech := DB.technique(tech_id)
+	var tech := effective_technique(tech_id)
 	if tech.is_empty():
 		return 0.0
 	return float(tech.get("cooldown", 0.4)) * (1.0 - stats.cooldown_reduction()) \
@@ -1048,7 +1066,7 @@ func try_attack() -> void:
 	var tech_id := String(tech.get("id", ""))
 	# Affixes ride the cast: the effective art carries their adjustments to
 	# cost, cooldown, damage, healing and status alike.
-	tech = Affixes.effective(tech, technique_affixes.get(tech_id, []))
+	tech = effective_technique(tech_id)
 	if cooldown_left(tech_id) > 0.0:
 		return
 	var cost := float(tech.get("qi_cost", 0.0)) * Mastery.qi_mult(mastery_tier(tech_id)) \
