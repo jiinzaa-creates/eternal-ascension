@@ -2081,8 +2081,18 @@ func _run() -> void:
 	check(player.cultivation.method_id == previous_method, "the stele refuses without stones")
 	Game.spirit_stones = 500
 	main._use_interactable(method_stele)
+	check(main.method_open, "the stele opens its screen (Milestone 12: choice, not cycling)")
+	var stele_pick := ""
+	for srow_value in main.method_rows():
+		var srow: Dictionary = srow_value
+		var sid := String(srow.get("id", ""))
+		if sid != "" and sid != previous_method and String(srow.get("detail", "")).contains("stones to switch"):
+			stele_pick = sid
+			break
+	main._choose_method(stele_pick)
 	check(player.cultivation.method_id != previous_method, "a qualified method can be adopted")
 	check(Game.spirit_stones == 500 - Methods.SWITCH_COST, "switching methods costs its stones")
+	main._close_method_panel()
 
 	player.cultivation.method_id = "method.traditional"
 	player.cultivation.qi = 0.0
@@ -6921,6 +6931,36 @@ func _run() -> void:
 	player.cultivation.meridians = m12b_saved_meridians
 	player.cultivation.realm = m12b_saved_realm
 	player.rebuild_stats()
+
+	# --- UI Milestone 12 Part C: the method panels ----------------------------------
+	var m12c_saved_method := player.cultivation.method_id
+	var m12c_saved_secondary := player.cultivation.secondary_method_id
+	var m12c_saved_stones := Game.spirit_stones
+	player.cultivation.method_id = "method.traditional"
+	player.cultivation.secondary_method_id = ""
+	Game.spirit_stones = 100000
+	main._open_method_panel("pairing")
+	check(main.method_open and main.method_mode == "pairing", "the pairing stele opens its own screen")
+	var m12c_rows: Array = main.method_rows()
+	check(not m12c_rows.is_empty() and String((m12c_rows[0] as Dictionary).get("label", "")) == "Walk alone",
+		"walking alone stands first at the pairing stele")
+	var m12c_partner := ""
+	for prow_value in m12c_rows:
+		var prow: Dictionary = prow_value
+		if String(prow.get("id", "")) != "":
+			m12c_partner = String(prow.get("id", ""))
+			break
+	check(m12c_partner != "", "a compatible partner answers the traditional way")
+	main._choose_secondary(m12c_partner)
+	check(player.cultivation.secondary_method_id == m12c_partner, "the chosen pairing takes")
+	check(Game.spirit_stones == 100000 - Methods.SWITCH_COST, "and pairing costs what switching costs")
+	main._choose_secondary("")
+	check(player.cultivation.secondary_method_id == "" and Game.spirit_stones == 100000 - Methods.SWITCH_COST,
+		"unpairing is free")
+	main._close_method_panel()
+	player.cultivation.method_id = m12c_saved_method
+	player.cultivation.secondary_method_id = m12c_saved_secondary
+	Game.spirit_stones = m12c_saved_stones
 
 	main.queue_free()
 	await get_tree().process_frame
