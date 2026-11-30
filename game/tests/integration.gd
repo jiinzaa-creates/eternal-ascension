@@ -4888,10 +4888,14 @@ func _run() -> void:
 		m50_guard.stand_down()
 	main._talk(m50_guard)
 	var steal_again := false
+	var steal_spent_disabled := false
 	for ci in main.dialogue_choices().size():
 		if String((main.dialogue_choices()[ci] as Dictionary).get("id", "")) == "steal":
 			steal_again = true
-	check(not steal_again, "one purse a day is all a person carries")
+			steal_spent_disabled = not bool((main.dialogue_choices()[ci] as Dictionary).get("enabled", true))
+	# Milestone 17 changed the presentation law: the spent choice
+	# stays on the panel, disabled — it no longer vanishes.
+	check(steal_again and steal_spent_disabled, "one purse a day is all a person carries — the spent lift stays, disabled")
 	main._close_dialogue()
 	# The catch costs the guard's warmth by design; the warning check
 	# below is about the bond, so hand the world back as it was found.
@@ -7132,6 +7136,48 @@ func _run() -> void:
 	check(int(m16_win["last"]) - int(m16_win["first"]) + 1 <= m16_capacity + 1 and int(m16_win["first"]) > 0,
 		"the ledger window is bounded and follows the cursor to the yard's end")
 	Game.captives = m16_saved_captives
+
+	# --- UI Milestone 17: a conversation holds the body still -------------------------
+	# By suite end the town may be asleep or alarmed; take the
+	# first citizen who can actually hold a conversation.
+	var m17_npc: Npc = null
+	for m17_candidate in main.npcs:
+		var m17_c: Npc = m17_candidate
+		if not m17_c.is_awake() or m17_c.reacting() or m17_c.in_party:
+			continue
+		if m17_c.role == "Guard" or m17_c.npc_id == "instructor_rui" or m17_c.npc_id == "elder_bai":
+			continue
+		if Relationships.refuses(int((m17_c.bond_to_player() as Dictionary).get("score", 0))):
+			continue
+		m17_npc = m17_c
+		break
+	check(m17_npc != null, "a citizen is awake and calm for the talk")
+	player.set_physics_process(true)
+	player.set_process(true)
+	main._talk(m17_npc)
+	check(main.dialogue_open, "the talk opens")
+	check(not player.is_physics_processing() and not player.is_processing(),
+		"and the body holds still for it (defect 2)")
+	var m17_choices: Array = main.dialogue_choices()
+	check(m17_choices.size() == 4, "all four choices stay on the panel")
+	var m17_kind_row: Dictionary = m17_choices[1]
+	check(String(m17_kind_row.get("id", "")) == "kind", "the kind row is where the keys expect it")
+	main._dialogue_choose(1)
+	var m17_kind_after: Dictionary = main.dialogue_choices()[1]
+	check(not bool(m17_kind_after.get("enabled", true)) and String(m17_kind_after.get("reason", "")) != "",
+		"a spent kindness stays, disabled, with its reason")
+	var m17_text_before: String = main.dialogue_text
+	main._dialogue_choose(1)
+	check(main.dialogue_text == m17_text_before, "choosing a disabled row changes nothing")
+	main._open_record()
+	check(not main.dialogue_open, "another screen closes the talk (the modal family holds)")
+	check(not player.is_physics_processing(), "and the Record's own freeze takes over cleanly")
+	main._close_record()
+	main._talk(m17_npc)
+	main.dialogue_index = 3
+	main._dialogue_choose(main.dialogue_index)
+	check(not main.dialogue_open, "the cursor's ENTER path takes its leave")
+	check(player.is_physics_processing() and player.is_processing(), "and closing hands the body back")
 
 	main.queue_free()
 	await get_tree().process_frame
