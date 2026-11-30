@@ -1859,6 +1859,10 @@ func close_gear() -> void:
 func inventory_rows() -> Array:
 	if player == null:
 		return []
+	# Every reader of the satchel sees it laid out: placement is
+	# idempotent, so this only ever places what was just added or
+	# repairs what a legacy save left unplaced.
+	GridBag.layout(player.inventory)
 	return player.inventory
 
 
@@ -1866,7 +1870,7 @@ func cycle_inventory_sort() -> void:
 	if player == null:
 		return
 	var mode := player.sort_inventory(Inventory.next_sort(player.inventory_sort))
-	Bus.toast.emit("Satchel sorted by %s." % Inventory.sort_label(mode))
+	Bus.toast.emit("Satchel arranged by %s." % Inventory.sort_label(mode))
 
 
 # ---------------------------------------------------------------- storage ----
@@ -3896,16 +3900,16 @@ func _unhandled_input(event: InputEvent) -> void:
 				Bus.toast.emit("Filter rule added: %s." % LootFilter.describe_rule(rules_now[rules_now.size() - 1]))
 				return
 		if event.is_action_pressed("ui_down"):
-			gear_index = Inventory.move_cursor(gear_index, Inventory.COLS, rows.size())
+			gear_index = GridBag.neighbour(rows, gear_index, GridBag.COLS)
 			return
 		if event.is_action_pressed("ui_up"):
-			gear_index = Inventory.move_cursor(gear_index, -Inventory.COLS, rows.size())
+			gear_index = GridBag.neighbour(rows, gear_index, -GridBag.COLS)
 			return
 		if event.is_action_pressed("ui_right"):
-			gear_index = Inventory.move_cursor(gear_index, 1, rows.size())
+			gear_index = GridBag.neighbour(rows, gear_index, 1)
 			return
 		if event.is_action_pressed("ui_left"):
-			gear_index = Inventory.move_cursor(gear_index, -1, rows.size())
+			gear_index = GridBag.neighbour(rows, gear_index, -1)
 			return
 		if event.is_action_pressed("accept") and not rows.is_empty():
 			gear_index = clampi(gear_index, 0, rows.size() - 1)

@@ -1662,29 +1662,37 @@ func draw_gear(player: Player) -> void:
 	UiFrame.page(self, panel, Color("#0b1014", 0.97), Color("#7fd3e0", 0.45))
 	var origin := panel.position
 	_text(origin + Vector2(22.0, 32.0), "SATCHEL", 18, ACCENT)
-	_text(origin + Vector2(112.0, 32.0), "sort: %s (R)    I — close    arrows — choose    ENTER — wear    U — use" % Inventory.sort_label(player.inventory_sort), 11, MUTED)
+	_text(origin + Vector2(112.0, 32.0), "arrange: %s (R)    I — close    arrows — choose    ENTER — wear    U — use" % Inventory.sort_label(player.inventory_sort), 11, MUTED)
 
 	var rows: Array = host.inventory_rows()
 	var count := rows.size()
 	_text(origin + Vector2(22.0, 64.0), "CARRIED  (%d kinds, %d items)" % [count, Items.total_count(rows)], 11, MUTED)
 
-	# Grid: one page of six by five cells, the cursor on one of them.
+	# Grid: the satchel as it lies — each item spanning its own
+	# footprint on an 8x5 page (GridBag), the cursor on the selection.
 	var selected := clampi(int(host.gear_index), 0, maxi(0, count - 1))
-	var pages := Inventory.page_count(rows)
-	var page := Inventory.page_of(selected) if count > 0 else 0
-	var cell := Vector2(72.0, 34.0)
+	var pages := GridBag.page_count(rows)
+	var page := 0
+	if count > 0:
+		page = clampi(int(rows[selected].get("gp", 0)), 0, pages - 1)
+	var cell := Vector2(52.0, 36.0)
 	var grid_origin := origin + Vector2(22.0, 78.0)
-	for i in Inventory.PAGE_SIZE:
-		var index := page * Inventory.PAGE_SIZE + i
-		var rect := Rect2(grid_origin + Vector2(float(i % Inventory.COLS) * (cell.x + 4.0), float(i / Inventory.COLS) * (cell.y + 4.0)), cell)
-		UiFrame.card(self, rect, Color("#111a1f"), Color("#243039"))
-		if index >= count:
+	for gy in GridBag.ROWS:
+		for gx in GridBag.COLS:
+			var empty := Rect2(grid_origin + Vector2(float(gx) * (cell.x + 4.0), float(gy) * (cell.y + 4.0)), cell)
+			UiFrame.card(self, empty, Color("#0d1418"), Color("#1c262d"))
+	for i in count:
+		var item: Dictionary = rows[i]
+		if int(item.get("gp", -1)) != page:
 			continue
-		var item: Dictionary = rows[index]
-		if index == selected:
+		var size := GridBag.footprint(item)
+		var rect := Rect2(grid_origin + Vector2(float(int(item["gx"])) * (cell.x + 4.0), float(int(item["gy"])) * (cell.y + 4.0)),
+			Vector2(size.x * cell.x + float(size.x - 1) * 4.0, size.y * cell.y + float(size.y - 1) * 4.0))
+		UiFrame.card(self, rect, Color("#111a1f"), Color("#243039"))
+		if i == selected:
 			draw_rect(rect, Color("#7fd3e0", 0.85), false, 2.0)
-		_text(rect.position + Vector2(4.0, 14.0), _fit(Items.label(item), 9, cell.x - 8.0), 9, _item_color(item))
-		_text(rect.position + Vector2(4.0, 28.0), _fit(Inventory.slot_label(item) + (" · locked" if Items.is_locked(item) else ""), 9, cell.x - 8.0), 9, Color("#5c6b73"))
+		_text(rect.position + Vector2(4.0, 14.0), _fit(Items.label(item), 9, rect.size.x - 8.0), 9, _item_color(item))
+		_text(rect.position + Vector2(4.0, 28.0), _fit(Inventory.slot_label(item) + (" · locked" if Items.is_locked(item) else ""), 9, rect.size.x - 8.0), 9, Color("#5c6b73"))
 	_text(grid_origin + Vector2(0.0, 5.0 * (cell.y + 4.0) + 18.0), "Page %d/%d" % [page + 1, pages], 11, MUTED)
 
 	# Worn slots, kept beside the grid rather than in it: they are not carried.

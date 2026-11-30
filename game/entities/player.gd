@@ -2142,7 +2142,10 @@ func pick_up(item: Dictionary) -> void:
 ## about what index 4 is. Returns the mode actually applied.
 func sort_inventory(mode: String) -> String:
 	inventory_sort = mode if Inventory.is_sort_mode(mode) else "recent"
-	inventory = Inventory.sort_entries(inventory, inventory_sort)
+	# The grid is the layout now (GridBag): arranging repacks the
+	# cells in the chosen order instead of rewriting what index
+	# means underneath the player's cursor.
+	inventory = GridBag.tidy(inventory, inventory_sort)
 	Bus.player_stats_changed.emit()
 	return inventory_sort
 

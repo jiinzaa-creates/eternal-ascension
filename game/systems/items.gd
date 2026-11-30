@@ -42,7 +42,7 @@ const FIELDS: Array[String] = [
 	"category", "ilvl", "rarity", "rarity_name", "name", "quality", "implicit",
 	"implicits", "base_damage", "armor", "mods", "value", "unique", "named",
 	"unidentified", "lore", "set", "teaches_passive", "material", "potency", "count",
-	"enchant", "durability", "locked",
+	"enchant", "durability", "locked", "gx", "gy", "gp",
 ]
 
 
@@ -197,6 +197,11 @@ static func normalize_item(value: Variant) -> Dictionary:
 	out["unique"] = bool(data.get("unique", false))
 	out["named"] = bool(data.get("named", false))
 	out["locked"] = bool(data.get("locked", false))
+	# Grid placement (GridBag): -1 page means unplaced; the bag lays
+	# the item out on first read, so legacy records need no migration.
+	out["gx"] = int(data.get("gx", -1))
+	out["gy"] = int(data.get("gy", -1))
+	out["gp"] = int(data.get("gp", -1))
 	out["unidentified"] = bool(data.get("unidentified", false))
 	out["lore"] = String(data.get("lore", ""))
 	out["set"] = String(data.get("set", ""))
