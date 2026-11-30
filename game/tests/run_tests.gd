@@ -3518,8 +3518,8 @@ func _inventory_tests() -> void:
 	check(Inventory.move_cursor(0, 1, 0) == 0, "an empty grid has a safe cursor")
 
 	var store := Storage.new()
-	check(Storage.CAPACITY == 60, "the storehouse has sixty shelves")
-	check(store.slots_used() == 0 and not store.is_full(), "a new storehouse is empty")
+	check(Storage.COLS == 8 and Storage.ROWS == 4, "the stash is an 8 by 4 grid (ruling U2)")
+	check(store.slots_used() == 0 and store.cells_used() == 0, "a new stash is empty")
 	var carried: Array = Items.add_to_inventory([], ore)
 	carried = Items.add_to_inventory(carried, sword)
 	var deposited: Dictionary = store.deposit(carried, "item.inv.ore")
@@ -3538,20 +3538,20 @@ func _inventory_tests() -> void:
 	check(not bool(store.withdraw([], "item.inv.ore")["ok"]), "withdrawing an empty shelf is refused")
 
 	var shelf: Array = []
-	for i in Storage.CAPACITY:
+	for i in 32:
 		shelf = Items.add_to_inventory(shelf, _item_for("item.inv.shelf.%d" % i, "material", "Ore %d" % i, {"base": "ore.spirit"}))
-	check(shelf.size() == Storage.CAPACITY, "sixty distinct materials fill sixty shelves")
+	check(shelf.size() == 32, "thirty-two distinct materials are carried in")
 	var full_store := Storage.new()
 	full_store.items = shelf.duplicate(true)
-	check(full_store.is_full(), "sixty kinds fill the storehouse")
+	check(full_store.cells_used() == 32, "thirty-two one-cell stacks fill the stash grid")
 	var refused := full_store.deposit(Items.add_to_inventory([], sword), "item.inv.sword")
-	check(not bool(refused["ok"]), "a full storehouse refuses a new kind")
-	check(String(refused["reason"]).contains("full"), "the refusal says the storehouse is full")
+	check(not bool(refused["ok"]), "a full stash refuses what cannot fit")
+	check(String(refused["reason"]).contains("no room"), "the refusal names the room it lacks")
 	check(not full_store.has("item.inv.sword"), "a refused deposit stores nothing")
 	check((refused["inventory"] as Array).size() == 1, "a refused deposit keeps the satchel intact")
 	var ore_again := _item_for("item.inv.ore.again", "material", "Ore 0", {"base": "ore.spirit"})
 	var merged_full := full_store.deposit(Items.add_to_inventory([], ore_again), "item.inv.ore.again")
-	check(bool(merged_full["ok"]) and full_store.slots_used() == Storage.CAPACITY, "a full storehouse still accepts a stack that merges")
+	check(bool(merged_full["ok"]) and full_store.slots_used() == 32, "a full stash still accepts a stack that merges")
 
 	var saved_store := Storage.new()
 	saved_store.items = [ore, sword]
@@ -11001,3 +11001,14 @@ func _grid_bag_tests() -> void:
 	var first := GridBag.reading_order(tidied, 0)
 	check(tidied.size() == 2 and String(tidied[int(first[0])]["name"]) == "Ash",
 		"tidy lays the bag out in the sort's order")
+
+	# The stash's capped grid: forty one-cell stacks in, thirty-two
+	# placed, eight handed back as overflow — never dropped.
+	var over_store := Storage.new()
+	var pile: Array = []
+	for i in 40:
+		pile = Items.add_to_inventory(pile, _item_for("item.inv.pile.%d" % i, "material", "Pile %d" % i, {"base": "ore.spirit"}))
+	over_store.items = pile
+	var over := over_store.take_overflow()
+	check(over.size() == 8 and over_store.slots_used() == 32,
+		"adoption overflow is handed back whole, not dropped")

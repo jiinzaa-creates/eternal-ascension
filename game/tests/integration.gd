@@ -6557,16 +6557,21 @@ func _run() -> void:
 	check(player.technique_ids.has("tech.blood.crimson_moon"), "a manual's technique survives a reload")
 	Save.delete_slot(96)
 
-	# M42: the storehouse and the chosen order are part of the run.
+	# M42, as amended by ruling U2: the chosen order is part of the
+	# run, but the stash is not — it keeps its own ledger and
+	# restores from its own file, whatever the run save carries.
 	Save.delete_slot(98)
 	main.storage.items = Items.add_to_inventory(main.storage.items, Items.normalize_item({"id": "item.m42.keep", "slot": "material", "name": "Kept Ore", "base": "ore.spirit", "value": 4}))
+	main._stash_write()
 	player.sort_inventory("value")
 	main._save(98)
 	main.storage.items.clear()
 	main._load_game(98)
-	check(main.storage.has("item.m42.keep"), "the storehouse survives a save")
+	check(main.storage.has("item.m42.keep"), "the stash survives a save — from its own ledger")
 	check(player.inventory_sort == "value", "the satchel order survives a save")
 	Save.delete_slot(98)
+	main.storage.items.clear()
+	main._stash_write()
 
 	# --- UI Milestone 3: the HUD's new wiring, live ----------------------------
 	# A ward up and a status running: the cluster's shield arc, the status
@@ -6757,6 +6762,17 @@ func _run() -> void:
 	main.hud.queue_redraw()
 	await frames(2)
 	main.toggle_gear()
+
+	# --- UI Milestone 9 Part B: the stash keeps its own ledger -------------------
+	var m9_stash_item: Dictionary = m9_gen.generate(6, 91007, 0, 3, "material")
+	if not m9_stash_item.is_empty():
+		main.storage.items = Items.add_to_inventory(main.storage.items, m9_stash_item)
+		main._stash_write()
+		main.storage.items = []
+		check(main._stash_read() and main.storage.has(String(m9_stash_item.get("id", ""))),
+			"the stash file restores what no run save carried")
+		main.storage.items = []
+		main._stash_write()
 
 	main.queue_free()
 	await get_tree().process_frame
