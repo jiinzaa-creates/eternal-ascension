@@ -4166,6 +4166,79 @@ func _run() -> void:
 		"the settings row cycles the saved filter")
 	Game.loot_filter = pi_filter_before
 
+	# The new relic channels in the living world (Itemization
+	# Phase J, directive §10): venom without a coat, Qi for a
+	# landed swing, breath on a dodge, an ash double left behind,
+	# a deeper sitting, and a gate that opens easier.
+	var pj_rules := Uniques.new(DB)
+	var pj_coat_before: Dictionary = player.poison_coat.duplicate()
+	player.poison_coat = {}
+	var pj_gloves_before: Variant = player.equipment.get("gloves", {})
+	player.equipment["gloves"] = pj_rules.make("item.unique.cindergrip_gauntlets")
+	player.rebuild_stats()
+	var pj_payload := player.poison_payload()
+	check(String(pj_payload.get("id", "")) == "poison"
+		and approx(float(pj_payload.get("magnitude", 0.0)), 9.0),
+		"the Cindergrip's venom rides the edge with no coat at all")
+	var pj_bracelet_before: Variant = player.equipment.get("bracelet", {})
+	player.equipment["bracelet"] = pj_rules.make("item.unique.hungry_flame_bangle")
+	player.rebuild_stats()
+	var pj_mark := Dummy.new()
+	pj_mark.ilvl = 1
+	pj_mark.aggressive = false
+	main.add_child(pj_mark)
+	pj_mark.hp_max = 60000.0
+	pj_mark.hp = 60000.0
+	pj_mark.global_position = player.global_position + Vector2(36, 0)
+	player._facing = Vector2.RIGHT
+	player.cultivation.qi = 0.0
+	player._current_attack = DB.technique("tech.sword.azure_cleave")
+	player._strike()
+	check(Status.has(pj_mark.statuses, "poison"), "a landed swing leaves the relic's venom in the wound")
+	check(player.cultivation.qi >= 2.0, "the Hungry Flame pays its tithe for the landed swing")
+	pj_mark.queue_free()
+	player.equipment["bracelet"] = pj_bracelet_before if typeof(pj_bracelet_before) == TYPE_DICTIONARY else {}
+	var pj_ring_before: Variant = player.equipment.get("ring", {})
+	var pj_boots_before: Variant = player.equipment.get("boots", {})
+	player.equipment["ring"] = pj_rules.make("item.unique.second_breath_ring")
+	player.equipment["boots"] = pj_rules.make("item.unique.ashwalker_boots")
+	player.rebuild_stats()
+	player.cultivation.qi = 10.0
+	player._attack_state = "idle"
+	player._dodge_cooldown = 0.0
+	player._dodge_timer = 0.0
+	var pj_zones_before: int = get_tree().get_nodes_in_group("spell_zone").size()
+	player.try_dodge(Vector2.RIGHT)
+	check(approx(player.cultivation.qi, 15.0), "the Second Breath returns Qi on a dodge")
+	check(get_tree().get_nodes_in_group("spell_zone").size() == pj_zones_before + 1,
+		"the Ashwalker leaves its double where the dash began")
+	player.equipment["ring"] = pj_ring_before if typeof(pj_ring_before) == TYPE_DICTIONARY else {}
+	player.equipment["boots"] = pj_boots_before if typeof(pj_boots_before) == TYPE_DICTIONARY else {}
+	var pj_helmet_before: Variant = player.equipment.get("helmet", {})
+	player.rebuild_stats()
+	player.cultivation.qi = player.cultivation.qi_max(player.stats) * 0.5
+	var pj_bare_gain: float = player.meditate_tick(1.0)
+	player.equipment["helmet"] = pj_rules.make("item.unique.crown_of_cinders")
+	player.rebuild_stats()
+	player.cultivation.qi = player.cultivation.qi_max(player.stats) * 0.5
+	var pj_crown_gain: float = player.meditate_tick(1.0)
+	check(pj_crown_gain > pj_bare_gain * 1.3, "the Crown of Cinders deepens the sitting")
+	player.equipment["helmet"] = pj_helmet_before if typeof(pj_helmet_before) == TYPE_DICTIONARY else {}
+	var pj_belt_before: Variant = player.equipment.get("belt", {})
+	var pj_sublevel_before: int = player.cultivation.sublevel
+	player.cultivation.sublevel = 99
+	player.rebuild_stats()
+	var pj_estimate_bare: float = player.breakthrough_chance_estimate()
+	player.equipment["belt"] = pj_rules.make("item.unique.open_gate_cord")
+	player.rebuild_stats()
+	var pj_estimate_cord: float = player.breakthrough_chance_estimate()
+	check(pj_estimate_cord > pj_estimate_bare + 0.05, "the Open Gate shows in the breakthrough estimate")
+	player.cultivation.sublevel = pj_sublevel_before
+	player.equipment["belt"] = pj_belt_before if typeof(pj_belt_before) == TYPE_DICTIONARY else {}
+	player.equipment["gloves"] = pj_gloves_before if typeof(pj_gloves_before) == TYPE_DICTIONARY else {}
+	player.poison_coat = pj_coat_before
+	player.rebuild_stats()
+
 	var m43_chest := Interactable.new()
 	m43_chest.setup(Interactable.Kind.CHEST, "chest.m43.test", "Test chest")
 	main.world.add_child(m43_chest)

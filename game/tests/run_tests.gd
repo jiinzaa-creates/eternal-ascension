@@ -1636,9 +1636,9 @@ func _realm_tests() -> void:
 	for m in three_mods:
 		three_stats.append(String((m as Dictionary).get("stat", "")))
 	check(three_stats.has("cult_speed_pct"), "the third piece, worn on the second finger, completes the set")
-	check(DB.item_sets.size() == 3, "three sets are authored")
+	check(DB.item_sets.size() == 4, "four sets are authored")
 	check(relic_maker.for_source("boss.immortal_ruin").size() == 1, "the ruin warden has one relic")
-	check(relic_maker.for_source("boss.trial_realm").size() == 1, "the examiner has one relic")
+	check(relic_maker.for_source("boss.trial_realm").size() == 2, "the examiner holds two relics since Phase J")
 	var heaven_shard: Dictionary = relic_maker.make("item.unique.heaven_shard")
 	var heaven_robe: Dictionary = relic_maker.make("item.unique.firmament_robe")
 	var heaven_mirror: Dictionary = relic_maker.make("item.unique.cracked_mirror")
@@ -3397,6 +3397,41 @@ func _unique_tests() -> void:
 		if not Uniques.EFFECTS.has(String(effect.get("id", ""))):
 			effects_known = false
 	check(effects_known, "every authored effect is implemented")
+
+	# Depth (Itemization Phase J, directive §10): every worn slot
+	# holds a relic, the exclusive channels reach beyond the two
+	# on-kill sums, and a fourth court stands complete.
+	var pj_slots: Dictionary = {}
+	for entry in DB.uniques:
+		if String(entry.get("teaches_passive", "")) == "":
+			pj_slots[String(entry.get("slot", ""))] = true
+	var pj_covered := true
+	for slot in ["weapon", "armor", "helmet", "gloves", "boots", "belt",
+			"ring", "necklace", "bracelet", "talisman", "artifact"]:
+		if not pj_slots.has(slot):
+			pj_covered = false
+	check(pj_covered, "every worn slot holds at least one relic")
+	var pj_gauntlets := rules.make("item.unique.cindergrip_gauntlets")
+	var pj_boots := rules.make("item.unique.ashwalker_boots")
+	var pj_crown := rules.make("item.unique.crown_of_cinders")
+	check(not pj_gauntlets.is_empty() and String(pj_gauntlets.get("slot", "")) == "gloves"
+		and not pj_boots.is_empty() and not pj_crown.is_empty(),
+		"the Ember Court's pieces make whole")
+	check(approx(Uniques.worn_amount({"gloves": pj_gauntlets}, DB, "venom"), 9.0),
+		"worn_amount reads the venom channel")
+	check(approx(Uniques.worn_amount({"boots": pj_boots}, DB, "afterimage"), 18.0)
+		and approx(Uniques.worn_amount({"helmet": pj_crown}, DB, "meditation_flow"), 50.0),
+		"each new channel sums at its authored amount")
+	var pj_broken_gloves := pj_gauntlets.duplicate(true)
+	pj_broken_gloves["durability"] = 0.0
+	check(approx(Uniques.worn_amount({"gloves": pj_broken_gloves}, DB, "venom"), 0.0),
+		"a broken relic's channel runs dry")
+	check(Uniques.set_count({"helmet": pj_crown, "gloves": pj_gauntlets, "boots": pj_boots},
+		"set.ember_court") == 3, "the Ember Court counts its three")
+	var pj_two := Uniques.set_mods({"helmet": pj_crown, "gloves": pj_gauntlets}, DB)
+	var pj_three := Uniques.set_mods({"helmet": pj_crown, "gloves": pj_gauntlets, "boots": pj_boots}, DB)
+	check(pj_two.size() == 2 and pj_three.size() == 4,
+		"the court's bonuses stack by the tier worn")
 
 	check(rules.for_source("boss.tomb_warden").size() == 1, "the warden has one relic")
 	check(rules.for_source(Uniques.ALTAR_SOURCE).size() == 1, "the altar has one relic")
