@@ -13,22 +13,10 @@ var MUTED := Color("#8fa2ab")
 var ACCENT := Color("#9fe0c0")
 
 
-## The two palettes as pure data, so the contrast choice is testable without a
-## rendered frame.
+## The two palettes live in UiTheme now (Milestone 2: one token owner);
+## this stays as the HUD's historical entry point and delegates.
 static func palette(high_contrast: bool) -> Dictionary:
-	if high_contrast:
-		return {
-			"panel": Color("#000000", 0.93),
-			"ink": Color("#ffffff"),
-			"muted": Color("#dce6ec"),
-			"accent": Color("#ffe066"),
-		}
-	return {
-		"panel": Color("#0d1216", 0.74),
-		"ink": Color("#e6eef2"),
-		"muted": Color("#8fa2ab"),
-		"accent": Color("#9fe0c0"),
-	}
+	return UiTheme.palette(high_contrast)
 
 
 func apply_palette(high_contrast: bool) -> void:

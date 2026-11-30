@@ -3853,7 +3853,9 @@ func _unhandled_input(event: InputEvent) -> void:
 					return
 				rules_now.append(LootFilter.rule_from_item(picked,
 					"highlight" if code == KEY_H else "hide"))
-				Game.loot_filter["custom"] = rules_now
+				var updated_filter := Game.loot_filter.duplicate(true)
+				updated_filter["custom"] = rules_now
+				_set_loot_filter(updated_filter)
 				Bus.toast.emit("Filter rule added: %s." % LootFilter.describe_rule(rules_now[rules_now.size() - 1]))
 				return
 		if event.is_action_pressed("ui_down"):
@@ -6918,6 +6920,31 @@ func _apply_options() -> void:
 	if Music != null:
 		Music.set_enabled(Options.get_bool("music"))
 		Music.set_volume(Options.get_int("volume"))
+	_sync_loot_filter()
+
+
+## The loot filter is a preference, not progression (UI Directive
+## Part 21): it lives in options.cfg. Resolution (LootFilter.
+## resolve_filter): the stored preference wins; a save's filter is
+## adopted into the preference the first time it is seen, so old saves
+## keep the filter their player made.
+func _sync_loot_filter() -> void:
+	if Options == null:
+		return
+	var resolved := LootFilter.resolve_filter(Options.get_value("loot_filter"), Game.loot_filter)
+	Game.loot_filter = resolved["settings"]
+	if String(resolved["source"]) == "save":
+		Options.set_value("loot_filter", Game.loot_filter)
+		Options.save()
+
+
+## Every filter edit goes through here, so the live copy and the stored
+## preference can never disagree.
+func _set_loot_filter(settings: Dictionary) -> void:
+	Game.loot_filter = LootFilter.sanitize(settings)
+	if Options != null:
+		Options.set_value("loot_filter", Game.loot_filter)
+		Options.save()
 
 
 func _option_row(key: String, label: String, detail: String) -> Dictionary:
@@ -6960,7 +6987,7 @@ func settings_rows() -> Array:
 		out.append({
 			"kind": "loot_filter", "key": "loot_filter", "action": "loot_filter", "label": "Loot filter",
 			"value": LootFilter.preset_name(filter_preset),
-			"detail": "%s Custom rules: %d. The filter shapes how drops are drawn — never what drops. It is saved with the run." % [
+			"detail": "%s Custom rules: %d. The filter shapes how drops are drawn — never what drops. It is kept with your settings, not the run." % [
 				LootFilter.preset_desc(filter_preset), filter_rules.size()],
 			"hint": "←/→ chooses the filter. Custom rules are made from the satchel: H highlights pieces like the selected one, X hides them.",
 		})
@@ -7003,13 +7030,17 @@ func _settings_activate(index: int) -> void:
 		"volume":
 			Options.adjust_volume(10)
 		"loot_filter":
-			Game.loot_filter["preset"] = LootFilter.cycled_preset(
-				String(Game.loot_filter.get("preset", "filter.cultivator")), 1)
+			var updated := Game.loot_filter.duplicate(true)
+			updated["preset"] = LootFilter.cycled_preset(
+				String(updated.get("preset", "filter.cultivator")), 1)
+			_set_loot_filter(updated)
 			Bus.toast.emit("Loot filter: %s." % LootFilter.preset_name(String(Game.loot_filter["preset"])))
 			Bus.player_stats_changed.emit()
 			return
 		"loot_filter_clear":
-			Game.loot_filter["custom"] = []
+			var cleared := Game.loot_filter.duplicate(true)
+			cleared["custom"] = []
+			_set_loot_filter(cleared)
 			settings_index = maxi(0, settings_index - 1)
 			Bus.toast.emit("Every custom filter rule is cleared.")
 			Bus.player_stats_changed.emit()
@@ -10053,6 +10084,9 @@ func _load_game(slot: int) -> void:
 	_close_character()
 	_close_settings()
 	Game.from_dict(data.get("game", {}))
+	# The save's filter copy is a legacy carrier: the preference in
+	# options.cfg wins, or adopts it (see _sync_loot_filter).
+	_sync_loot_filter()
 	Clock.from_dict(data.get("clock", {}))
 	# Offers expire against the saved day, not the day the load happened to run.
 	Game.story_offers = Stories.expire_offers(Game.story_offers, Clock.day)

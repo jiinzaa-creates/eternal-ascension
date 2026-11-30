@@ -7,13 +7,13 @@ extends Control
 ## entered stay dimmed and uncharted. Travel itself lives in the Routes
 ## panel; this screen is the geography those routes cross.
 
-const PANEL := Color("#0b0f12", 0.93)
-const INK := Color("#e6eef2")
-const MUTED := Color("#8fa2ab")
-const ACCENT := Color("#9fe0c0")
+const PANEL := Color(UiTheme.PANEL_DEEP, 0.94)
+const INK := UiTheme.INK
+const MUTED := UiTheme.MUTED
+const ACCENT := UiTheme.ACCENT
 const SEA := Color("#0f1e26")
-const EDGE := Color("#2b343a")
-const REALM := Color("#d0b0ff")
+const EDGE := UiTheme.EDGE
+const REALM := UiTheme.RIFT
 
 const TERRAIN_COLORS := {
 	"plains": Color("#4f6b3a"),
@@ -24,7 +24,7 @@ const TERRAIN_COLORS := {
 	"coast": Color("#3a5b63"),
 }
 
-const GOLD := Color("#d8b25c")
+const GOLD := UiTheme.GOLD
 const TOWN_MARK := Color("#ffd98a")
 
 ## Region fill by the biome at the region's heart (Biome ids).

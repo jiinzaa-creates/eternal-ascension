@@ -6,11 +6,11 @@ extends Control
 ## the clock and the actual move. Selection is a row index so the keyboard and the
 ## gamepad share one path.
 
-const PANEL := Color("#0b0f12", 0.94)
-const INK := Color("#e6eef2")
-const MUTED := Color("#8fa2ab")
-const ACCENT := Color("#9fe0c0")
-const ROW_BG := Color("#141d23", 0.9)
+const PANEL := Color(UiTheme.PANEL_DEEP, 0.94)
+const INK := UiTheme.INK
+const MUTED := UiTheme.MUTED
+const ACCENT := UiTheme.ACCENT
+const ROW_BG := Color(UiTheme.RAISED, 0.9)
 
 var rows: Array = []
 var selected := 0

@@ -216,6 +216,31 @@ static func sanitize(raw: Variant) -> Dictionary:
 ## oldest entry that is neither a relic nor filter-highlighted;
 ## when every entry is precious, the oldest overall — the cap is a
 ## hard bound. -1 when there is nothing to fade.
+## True when a settings dict is the untouched default (the stock preset,
+## no custom rules) — the test that decides whether a stored copy has
+## anything to say.
+static func is_default(settings: Dictionary) -> bool:
+	var clean := sanitize(settings)
+	var base := default_settings()
+	return String(clean.get("preset", "")) == String(base.get("preset", "")) \
+		and (clean.get("custom", []) as Array).is_empty()
+
+
+## The filter is a preference, not progression (UI Directive Part 21): it
+## lives with the player's options, and a run save's stored copy is only
+## a legacy carrier. Resolution: a non-default options value wins; else
+## a non-default save value is adopted (the caller writes it back to the
+## options); else the default. Pure, so the precedence is testable.
+static func resolve_filter(options_value: Variant, save_value: Variant) -> Dictionary:
+	var from_options := sanitize(options_value)
+	if not is_default(from_options):
+		return {"settings": from_options, "source": "options"}
+	var from_save := sanitize(save_value)
+	if not is_default(from_save):
+		return {"settings": from_save, "source": "save"}
+	return {"settings": from_save, "source": "default"}
+
+
 static func pick_fade(entries: Array, settings: Dictionary) -> int:
 	var oldest := -1
 	for i in entries.size():

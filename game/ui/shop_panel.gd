@@ -6,11 +6,11 @@ extends Control
 ## the host decides prices, affordability and what a purchase does, and only hands
 ## the panel rows to display.
 
-const PANEL := Color("#0b0f12", 0.94)
-const INK := Color("#e6eef2")
-const MUTED := Color("#8fa2ab")
-const GOLD := Color("#d8c070")
-const ROW_BG := Color("#141d23", 0.9)
+const PANEL := Color(UiTheme.PANEL_DEEP, 0.94)
+const INK := UiTheme.INK
+const MUTED := UiTheme.MUTED
+const GOLD := UiTheme.GOLD
+const ROW_BG := Color(UiTheme.RAISED, 0.9)
 
 var mode := "buy"
 var title := ""

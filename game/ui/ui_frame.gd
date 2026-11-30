@@ -10,10 +10,12 @@ extends RefCounted
 ## than textures. Page panels keep their own accent colour as the main
 ## rule; the bronze corners are the brand mark that ties them together.
 
-const BRONZE := Color("#b08b3d")
-const BRONZE_DIM := Color("#6a5638")
-const JADE := Color("#3d8a68")
-const EDGE := Color("#2b343a")
+## The frame colours are UiTheme's tokens, re-exported under the names
+## this grammar has always used (Milestone 2: one owner, no drift).
+const BRONZE := UiTheme.BRONZE
+const BRONZE_DIM := UiTheme.BRONZE_DIM
+const JADE := UiTheme.JADE
+const EDGE := UiTheme.EDGE
 
 
 ## An ambient HUD panel: fill, bronze-dim rule, jade hairline, corners.
@@ -58,6 +60,32 @@ static func plaque(ci: CanvasItem, rect: Rect2, bg: Color, border: Color, width:
 static func frame(ci: CanvasItem, rect: Rect2, accent: Color) -> void:
 	ci.draw_rect(rect, accent, false, 1.0)
 	corners(ci, rect, BRONZE, 14.0, 2.5)
+
+
+## The shared page scaffold (Milestone 2): the dim, the page, the title
+## and the footer every full screen opens with, in one call, so a new
+## screen cannot invent its own chrome. Title sits at the family's
+## established inset; the footer rides the bottom edge in muted small.
+static func page_chrome(ci: CanvasItem, rect: Rect2, bg: Color, accent: Color, font: Font, title: String, footer: String, ink: Color, muted: Color) -> void:
+	ci.draw_rect(Rect2(Vector2.ZERO, ci.get_viewport_rect().size), Color(UiTheme.DIM, 0.88))
+	page(ci, rect, bg, accent)
+	if title != "":
+		text(ci, font, rect.position + Vector2(24.0, 36.0), title, UiTheme.FONT_TITLE, ink)
+	if footer != "":
+		text(ci, font, Vector2(rect.position.x + 24.0, rect.end.y - 14.0), footer, UiTheme.FONT_SMALL, muted)
+
+
+## The windowing math every long list needs (Milestone 2): given a row
+## count, a cursor and a visible capacity, the [first, last) slice that
+## keeps the cursor on screen, biased to show a little of what follows.
+## Pure arithmetic — the sect pages' hand-rolled windows and the
+## storehouse's cursor window are this function wearing local clothes.
+static func list_window(count: int, index: int, capacity: int) -> Dictionary:
+	if count <= 0 or capacity <= 0:
+		return {"first": 0, "last": 0}
+	var cap := mini(capacity, count)
+	var first := clampi(index - cap / 2, 0, count - cap)
+	return {"first": first, "last": first + cap}
 
 
 ## A section divider: a quiet rule with a bronze heart.

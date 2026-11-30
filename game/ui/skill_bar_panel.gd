@@ -11,15 +11,15 @@ extends Control
 ## right-click a slot to empty it. All the rules live in `SkillBar`; this file
 ## only turns mouse positions into slot indices.
 
-const PANEL := Color("#0b0f12", 0.95)
-const SLOT_BG := Color("#141d23", 0.94)
-const SLOT_ACTIVE := Color("#17272e", 0.96)
-const SLOT_EMPTY := Color("#0e1418", 0.9)
-const INK := Color("#e6eef2")
-const MUTED := Color("#8fa2ab")
-const ACCENT := Color("#9fe0c0")
-const COOL := Color("#070b0d", 0.66)
-const COOL_INK := Color("#ffd07f")
+const PANEL := Color(UiTheme.PANEL_DEEP, 0.94)
+const SLOT_BG := Color(UiTheme.RAISED, 0.94)
+const SLOT_ACTIVE := Color(UiTheme.RAISED_ACTIVE, 0.96)
+const SLOT_EMPTY := Color(UiTheme.GROUND_LOW, 0.9)
+const INK := UiTheme.INK
+const MUTED := UiTheme.MUTED
+const ACCENT := UiTheme.ACCENT
+const COOL := Color(UiTheme.VEIL, 0.66)
+const COOL_INK := UiTheme.FOCUS
 
 const SLOT_GAP := 8.0
 const SLOT_HEIGHT := 54.0

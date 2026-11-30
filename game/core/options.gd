@@ -20,6 +20,7 @@ const DEFAULTS := {
 	"volume": 100,
 	"captivity": true,
 	"music": true,
+	"loot_filter": {},
 }
 
 ## Actions the controls page may rebind. The list is deliberately finite: these
@@ -261,6 +262,10 @@ func _sanitize_one(key: String, value: Variant) -> Variant:
 			if typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT:
 				return clampi(int(value), 0, 100)
 			return int(DEFAULTS["volume"])
+		"loot_filter":
+			# The one structured value: the loot filter's own sanitizer
+			# owns its shape (preset id + bounded custom rules).
+			return LootFilter.sanitize(value)
 		_:
 			if typeof(value) == TYPE_BOOL:
 				return bool(value)
