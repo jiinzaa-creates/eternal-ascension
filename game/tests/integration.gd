@@ -6989,6 +6989,73 @@ func _run() -> void:
 	player.cultivation.qi = m13_saved_qi
 	player.rebuild_stats()
 
+	# --- UI Milestone 14 Part A: the journal's categories ---------------------------
+	# By this late hour the suite has walked every authored sect road
+	# to its end, so the block borrows one back: the quest ledger is
+	# snapshotted, a sect road is staged live, and the ledger is
+	# handed back untouched.
+	var m14_saved_states: Dictionary = main.quests.states.duplicate(true)
+	var m14_sect_quest := ""
+	for m14_def_value in main.quests.definitions():
+		var m14_def: Dictionary = m14_def_value
+		var m14_id := String(m14_def.get("id", ""))
+		if String(m14_def.get("sect", "")) != "":
+			m14_sect_quest = m14_id
+			break
+	check(m14_sect_quest != "", "a sect road exists for the journal")
+	main.quests.states.erase(m14_sect_quest)
+	main.quests.accept(m14_sect_quest, main._quest_context())
+	check(main.quests.is_accepted(m14_sect_quest), "the borrowed road is live again")
+	var m14_text := ""
+	for m14_row_value in main.journal_rows():
+		var m14_row: Dictionary = m14_row_value
+		m14_text += String(m14_row.get("label", "")) + " | " + String(m14_row.get("detail", "")) + "\n"
+	check(m14_text.contains("SECT ROADS"), "the journal groups the road by kind")
+	check(m14_text.contains(main.quests.title_of(m14_sect_quest)), "the sect road is listed")
+	check(m14_text.contains("reward:"), "and its reward is read aloud")
+	check(m14_text.contains(String(main.quests.definition(m14_sect_quest).get("summary", "x"))),
+		"and its summary stands beneath it")
+	Game.discover("site.test_hollow")
+	var m14_text2 := ""
+	for m14_row2_value in main.journal_rows():
+		var m14_row2: Dictionary = m14_row2_value
+		m14_text2 += String(m14_row2.get("label", "")) + "\n"
+	check(m14_text2.contains("DISCOVERIES"), "the journal keeps a discoveries section")
+	check(m14_text2.contains("Test Hollow"), "and a found place is named in it")
+	Game.discovered.erase("site.test_hollow")
+	main.quests.states = m14_saved_states
+
+	# Part B: the bestiary, the relic collection, the Passives cursor.
+	var m14_saved_species: Dictionary = Game.species_kills.duplicate(true)
+	Game.record_species_kill("foe.ridge_boar")
+	Game.record_species_kill("foe.ridge_boar")
+	Game.record_species_kill("foe.ridge_boar")
+	var m14_inv_size := player.inventory.size()
+	player.inventory = Items.add_to_inventory(player.inventory, Items.normalize_item({
+		"id": "item.unique.pilgrim_staff", "base": "base.staff.azure_rod",
+		"slot": "weapon", "name": "Ashen Pilgrim's Staff", "rarity": 3}))
+	var m14_text3 := ""
+	for m14_row3_value in main.journal_rows():
+		var m14_row3: Dictionary = m14_row3_value
+		m14_text3 += String(m14_row3.get("label", "")) + " | " + String(m14_row3.get("detail", "")) + "\n"
+	check(m14_text3.contains("BESTIARY"), "the journal keeps a bestiary")
+	check(m14_text3.contains("Ridge Boar"), "a fallen foe is named in it")
+	check(m14_text3.contains("3 kills"), "with its count")
+	check(m14_text3.contains("Restores 4 health for every kill"), "a held relic reads its gift")
+	check(m14_text3.contains("Ashen Pilgrim"), "and its set stands with a worn count")
+	while player.inventory.size() > m14_inv_size:
+		player.inventory.pop_back()
+	Game.species_kills = m14_saved_species
+	main._open_record()
+	main.record_tab = 4
+	main.record_passives_index = 0
+	var m14_down := InputEventAction.new()
+	m14_down.action = "ui_down"
+	m14_down.pressed = true
+	main._unhandled_input(m14_down)
+	check(main.record_passives_index == 1, "the passives cursor walks the page")
+	main._close_record()
+
 	main.queue_free()
 	await get_tree().process_frame
 
