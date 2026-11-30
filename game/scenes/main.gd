@@ -226,6 +226,8 @@ var _debug_counter := 0
 var _debug_rows_cache: Array = []
 var record_tab := 0
 var record_title_index := 0
+var record_art_index := 0
+var record_art_arm := ""
 var dialogue_open := false
 var dialogue_npc: Npc = null
 var dialogue_voice := "townsfolk"
@@ -3736,7 +3738,25 @@ func _unhandled_input(event: InputEvent) -> void:
 		for tab_i in RECORD_TAB_COUNT:
 			if event.is_action_pressed("skill_%d" % (tab_i + 1)):
 				record_tab = tab_i
+				record_art_arm = ""
 				return
+		if record_tab == 2:
+			if event.is_action_pressed("ui_down"):
+				record_art_index = mini(record_art_index + 1, maxi(0, library_rows().size() - 1))
+				record_art_arm = ""
+				return
+			if event.is_action_pressed("ui_up"):
+				record_art_index = maxi(0, record_art_index - 1)
+				record_art_arm = ""
+				return
+			if event.is_action_pressed("accept"):
+				_record_assign_selected()
+				return
+			if event is InputEventKey:
+				var key_event := event as InputEventKey
+				if key_event.pressed and not key_event.echo and key_event.keycode == KEY_E:
+					_record_evolve_selected()
+					return
 		if record_tab == 5:
 			if event.is_action_pressed("ui_down"):
 				record_title_index = mini(record_title_index + 1, maxi(0, Achievements.all().size() - 1))
@@ -6606,7 +6626,6 @@ func library_rows() -> Array:
 	var rows: Array = []
 	if player == null:
 		return rows
-	var slotted: Array = player.active_bar_slots()
 	var ids: Array = player.technique_ids.duplicate()
 	ids.sort_custom(func(a: String, b: String) -> bool:
 		var da: Dictionary = DB.technique(a)
@@ -6619,17 +6638,52 @@ func library_rows() -> Array:
 		if tech.is_empty():
 			continue
 		var eff: Dictionary = player.effective_technique(id)
-		var detail := "%s - rank %d - Qi %d - cooldown %.1fs - damage %d - %s" % [
-			String(tech.get("school", "?")).capitalize(), int(tech.get("rank", 1)),
+		var detail := "%s %s - rank %d - Qi %d - cooldown %.1fs - damage %d - %s" % [
+			String(tech.get("school", "?")).capitalize(), String(tech.get("kind", "")),
+			int(tech.get("rank", 1)),
 			int(round(player.cast_cost(id))), player.technique_cooldown(id),
 			int(round(float(eff.get("base_damage", 0)))), player.mastery_label(id)]
+		# Mastery progress toward the next tier — Mastery.progress
+		# had no UI caller until this screen (Milestone 11).
+		var tier := player.mastery_tier(id)
+		if tier < Mastery.MAX_TIER:
+			detail += " (%d%% to %s)" % [int(round(Mastery.progress(player.mastery_xp(id)) * 100.0)),
+				Mastery.label(tier + 1)]
+		var scaling: Variant = tech.get("scaling", {})
+		if typeof(scaling) == TYPE_DICTIONARY and not (scaling as Dictionary).is_empty():
+			var parts: Array[String] = []
+			var skeys: Array = (scaling as Dictionary).keys()
+			skeys.sort()
+			for skey in skeys:
+				parts.append("%s %d%%" % [String(Attributes.LABELS.get(String(skey), String(skey))),
+					int(round(float((scaling as Dictionary)[skey]) * 100.0))])
+			detail += " - scales " + ", ".join(parts)
+		var status: Variant = tech.get("status", {})
+		if typeof(status) == TYPE_DICTIONARY and String((status as Dictionary).get("id", "")) != "":
+			detail += " - inflicts %s" % Status.name_of(String((status as Dictionary)["id"]))
+		if int(tech.get("poise_damage", 0)) > 0:
+			detail += " - poise %d" % int(tech["poise_damage"])
+		var affix_names: Array = player.technique_affix_names(id)
+		if not affix_names.is_empty():
+			detail += " - " + " · ".join(affix_names)
 		var next_id := String(tech.get("evolves_to", ""))
 		if next_id != "":
-			detail += " - evolves to %s%s" % [String(DB.technique(next_id).get("name", next_id)),
+			var next_tech: Dictionary = DB.technique(next_id)
+			detail += " - evolves to %s (damage %d, Qi %d)%s" % [
+				String(next_tech.get("name", next_id)),
+				int(round(float(next_tech.get("base_damage", 0)))),
+				int(round(float(next_tech.get("qi_cost", 0)))),
 				" (ready)" if player.can_evolve(id) else ""]
-		if slotted.has(id):
-			detail += " - on the bar"
-		rows.append({"label": String(tech.get("name", id)), "detail": detail})
+		# The on-bar flag reads all three bars, not only the active
+		# one — an art on bar 2 is slotted even while bar 1 shows.
+		for b in SkillBar.BAR_COUNT:
+			var on_bar := false
+			for i in SkillBar.SLOTS_PER_BAR:
+				if player.bar_slot(SkillBar.index_of(b, i)) == id:
+					on_bar = true
+			if on_bar:
+				detail += " - on bar %d" % (b + 1)
+		rows.append({"label": String(tech.get("name", id)), "detail": detail, "id": id})
 	return rows
 
 
@@ -9706,6 +9760,58 @@ func _passive_gift_line(gift: Dictionary) -> String:
 
 ## Bearing is a choice, made on the Titles page: the old gift sleeps,
 ## the new one wakes, and the pipeline is rebuilt around the swap.
+## The Arts tab's actions (Milestone 11): ENTER puts the chosen
+## art on the active bar's first free slot — assign_slot's move
+## semantics, so an art slotted on another bar moves here. A
+## full bar and a passive art both refuse, out loud.
+func _record_assign_selected() -> void:
+	var rows := library_rows()
+	if rows.is_empty():
+		return
+	record_art_index = clampi(record_art_index, 0, rows.size() - 1)
+	var id := String((rows[record_art_index] as Dictionary).get("id", ""))
+	if id == "":
+		return
+	var tech: Dictionary = DB.technique(id)
+	if String(tech.get("kind", "")) == "passive":
+		Bus.toast.emit("%s is a passive art — it needs no slot; it is always on." % String(tech.get("name", id)))
+		return
+	for i in SkillBar.SLOTS_PER_BAR:
+		if player.bar_slot(SkillBar.index_of(player.active_bar, i)) == id:
+			Bus.toast.emit("%s already stands on bar %d." % [String(tech.get("name", id)), player.active_bar + 1])
+			return
+	for i in SkillBar.SLOTS_PER_BAR:
+		if player.bar_slot(SkillBar.index_of(player.active_bar, i)) == "":
+			player.assign_slot(SkillBar.index_of(player.active_bar, i), id)
+			Bus.toast.emit("%s takes slot %d on bar %d." % [String(tech.get("name", id)), i + 1, player.active_bar + 1])
+			return
+	Bus.toast.emit("Bar %d is full — B arranges the bars." % (player.active_bar + 1))
+
+
+## E on the Arts tab: the M4 arm idiom — the first press names
+## the evolution, the second performs it (can_evolve's law).
+func _record_evolve_selected() -> void:
+	var rows := library_rows()
+	if rows.is_empty():
+		return
+	record_art_index = clampi(record_art_index, 0, rows.size() - 1)
+	var id := String((rows[record_art_index] as Dictionary).get("id", ""))
+	if id == "":
+		return
+	if not player.can_evolve(id):
+		record_art_arm = ""
+		Bus.toast.emit("%s cannot evolve yet — mastery must be Perfected and a variation must wait beyond it." % String(DB.technique(id).get("name", id)))
+		return
+	if record_art_arm != id:
+		record_art_arm = id
+		Bus.toast.emit("E again — %s evolves into %s." % [
+			String(DB.technique(id).get("name", id)),
+			String(DB.technique(player.evolution_target(id)).get("name", "its variation"))])
+		return
+	record_art_arm = ""
+	player.evolve_technique(id)
+
+
 func _bear_title_at(index: int) -> void:
 	var deeds: Array = Achievements.all()
 	if player == null or index < 0 or index >= deeds.size():

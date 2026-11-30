@@ -1099,7 +1099,7 @@ func draw_record_screen(player: Player) -> void:
 		1:
 			subtitle = "The ladder entire - every gate, its years, and what it opens."
 		2:
-			subtitle = "%d arts known - B arranges them on the bar." % rows.size()
+			subtitle = "%d arts known — arrows choose, ENTER puts one on the bar, E evolves a ready art." % rows.size()
 		3:
 			subtitle = "Everything undertaken, and everything finished."
 		5:
@@ -1113,7 +1113,15 @@ func draw_record_screen(player: Player) -> void:
 			var held: int = host.passives_held_count()
 			subtitle = "%d of %d held - %d still unfound." % [held, total, maxi(0, total - held)]
 	var shown: Array = rows
-	if tab == 2 or tab == 4:
+	var art_first := 0
+	if tab == 2:
+		# The Arts tab windows around its cursor (Milestone 11) —
+		# every art is reachable now, none truncated away.
+		var win := UiFrame.list_window(rows.size(),
+			clampi(int(host.record_art_index), 0, maxi(0, rows.size() - 1)), 26)
+		art_first = int(win["first"])
+		shown = rows.slice(art_first, int(win["last"]) + 1)
+	elif tab == 4:
 		shown = rows.slice(0, 26)
 	elif tab == 3:
 		shown = rows.slice(0, 28)
@@ -1170,17 +1178,24 @@ func draw_record_screen(player: Player) -> void:
 		2:
 			if rows.is_empty():
 				_text(Vector2(x + 24.0, ly), "No arts yet. Sects, teachers, manuals, and watching masters all teach.", 11, MUTED)
-			for value in shown:
-				var row: Dictionary = value
-				_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, 190.0), 11, Color("#e8dcc0"))
-				_text(Vector2(x + 224.0, ly), _fit(String(row.get("detail", "")), 11, w - 248.0), 11, MUTED)
+			var art_cursor := clampi(int(host.record_art_index), 0, maxi(0, rows.size() - 1))
+			for vi in shown.size():
+				var row: Dictionary = shown[vi]
+				var is_cursor := art_first + vi == art_cursor
+				if is_cursor:
+					draw_rect(Rect2(x + 16.0, ly - 14.0, w - 32.0, 19.0), Color(1.0, 1.0, 1.0, 0.07))
+					draw_rect(Rect2(x + 16.0, ly - 14.0, 3.0, 19.0), Color("#8fd8e8"))
+				_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, 190.0), 11, Color("#ffe9b0") if is_cursor else Color("#e8dcc0"))
+				_text(Vector2(x + 224.0, ly), _fit(String(row.get("detail", "")), 11, w - 248.0), 11, Color("#c8d4da") if is_cursor else MUTED)
 				if tip.is_empty() and Rect2(x + 16.0, ly - 14.0, w - 32.0, 19.0).has_point(mouse) \
 						and (_fit(String(row.get("label", "")), 11, 190.0) != String(row.get("label", "")) \
 						or _fit(String(row.get("detail", "")), 11, w - 248.0) != String(row.get("detail", ""))):
 					tip = tooltip_lines(String(row.get("label", "")), String(row.get("detail", "")))
 				ly += 19.0
-			if rows.size() > shown.size():
-				_text(Vector2(x + 24.0, ly + 4.0), "... and %d more arts." % (rows.size() - shown.size()), 11, MUTED)
+			if not rows.is_empty():
+				_text(Vector2(x + 24.0, ly + 4.0), "arts %d-%d of %d — ENTER puts it on bar %d · E evolves a ready art%s" % [
+					art_first + 1, art_first + shown.size(), rows.size(), player.active_bar + 1,
+					" · E AGAIN — EVOLVE" if String(host.record_art_arm) != "" else ""], 11, MUTED)
 		3:
 			for value in shown:
 				var row: Dictionary = value
