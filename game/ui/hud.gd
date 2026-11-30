@@ -81,13 +81,16 @@ static func toast_ttl(kind: String) -> float:
 
 
 static func toast_color(kind: String) -> Color:
+	# Under the colourblind-safe option (Milestone 22) the
+	# progression/warning pair leaves red and green behind.
+	var safe := Options.get_bool("colorblind_safe")
 	match kind:
 		"reward":
 			return UiTheme.GOLD
 		"progression":
-			return Color("#9fe0c0")
+			return Color("#8ec9e8") if safe else Color("#9fe0c0")
 		"warning":
-			return Color("#e08080")
+			return Color("#f0a840") if safe else Color("#e08080")
 	return Color("#e6eef2")
 
 

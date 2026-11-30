@@ -10,6 +10,10 @@ extends RefCounted
 const RARITY_NAMES: Array[String] = ["Mortal", "Refined", "Spirit", "Treasure"]
 const RARITY_MULT: Array[float] = [1.0, 1.6, 2.6, 4.5]
 const RARITY_COLORS: Array[String] = ["#9aa0a6", "#7fc7a3", "#7aa7f0", "#e0b24d"]
+## The colourblind-safe ramp (Milestone 22): sky blue, orange and
+## reddish purple over the same grey — distinct under common
+## deficiencies, and ordered by luminance like the authored ramp.
+const RARITY_COLORS_SAFE: Array[String] = ["#9aa0a6", "#56b4e9", "#e69f00", "#cc79a7"]
 ## Generation version stamped on every item this generator makes. Items
 ## from before versioning carry 0. Bump when a generation change means
 ## old and new items must be told apart; the stamp consumes no rolls,
@@ -267,7 +271,8 @@ func _roll_tier(r: RandomNumberGenerator, affix: Dictionary, ilvl: int) -> int:
 ## The one rarity-to-colour conversion: clamped, so no caller can
 ## index the table out of range with an unclamped grade.
 static func rarity_color(rarity: int) -> Color:
-	return Color(RARITY_COLORS[clampi(rarity, 0, RARITY_COLORS.size() - 1)])
+	var ramp := RARITY_COLORS_SAFE if Options.get_bool("colorblind_safe") else RARITY_COLORS
+	return Color(ramp[clampi(rarity, 0, ramp.size() - 1)])
 
 
 func _pick_affixes(r: RandomNumberGenerator, slot: String, kind: String, count: int, ilvl: int,

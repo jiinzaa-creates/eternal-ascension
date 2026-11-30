@@ -7910,6 +7910,10 @@ func settings_rows() -> Array:
 		})
 		out.append(_option_row("show_tracker", "Quest tracker",
 			"The road lines at the screen's top-right: the world's current event and your active roads. Turning it off hides them; the journal keeps them all."))
+		out.append(_option_row("colorblind_safe", "Colourblind-safe palette",
+			"Rarity and notice colours switch to a ramp that stays distinct under common colour-vision deficiencies: sky blue, orange and reddish purple instead of green, blue and gold. Rarity names ride alongside the colours either way."))
+		out.append(_option_row("sprint_toggle", "Sprint as a toggle",
+			"On: one sprint press latches the sprint until the next press. Off: the sprint holds only while the key is held, as it always has."))
 		var density_labels := ["Quiet — typed only", "All"]
 		out.append({
 			"kind": "choice", "key": "toast_density", "action": "toast_density", "label": "Notifications",

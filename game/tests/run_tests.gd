@@ -8475,7 +8475,7 @@ func _endgame_entry(data: Dictionary, id: String) -> Dictionary:
 func _options_tests() -> void:
 	print("[options] persistent settings, bindings and accessibility switches")
 	var options := _options_model()
-	check(int(options.values.size()) == 15, "the options hold fifteen values")
+	check(int(options.values.size()) == 17, "the options hold seventeen values")
 	# Milestone 21: the settings pane stays inside its page.
 	for page_w in [768.0, 992.0, 1100.0]:
 		var pane := Hud.settings_pane(page_w)
@@ -8489,6 +8489,11 @@ func _options_tests() -> void:
 	check(probe_rect.size.x == 768.0 and probe_rect.position.x >= 0.0,
 		"the page rect fits an 800-wide view")
 	hud_probe.free()
+	# Milestone 22: the colourblind-safe ramp answers the option.
+	Options.set_value("colorblind_safe", true)
+	check(ItemGen.rarity_color(1) == Color("#56b4e9"), "the safe ramp recolours rarity")
+	Options.set_value("colorblind_safe", false)
+	check(ItemGen.rarity_color(1) == Color("#7fc7a3"), "and the authored ramp returns with the option off")
 	check(not options.get_bool("high_contrast"), "contrast starts at the authored palette")
 	check(options.get_bool("damage_numbers"), "damage numbers start on")
 	check(options.get_int("volume") == 100, "volume starts at the authored level")

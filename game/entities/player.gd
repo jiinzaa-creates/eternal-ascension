@@ -116,6 +116,28 @@ var _peak_notified := false
 var _attack_counter := 0
 var _evade_counter := 0
 var _sprinting := false
+## The sprint latch for the toggle option (Milestone 22).
+var _sprint_latched := false
+
+
+## The sprint law, kept in one small verb so it can be driven
+## directly: a hold by default; under the toggle option a press
+## latches the sprint until the next press.
+func _update_sprint(input_dir: Vector2) -> void:
+	_apply_sprint(input_dir, Input.is_action_just_pressed("sprint"),
+		Input.is_action_pressed("sprint"))
+
+
+func _apply_sprint(input_dir: Vector2, pressed_edge: bool, held: bool) -> void:
+	if Options.get_bool("sprint_toggle"):
+		if pressed_edge:
+			_sprint_latched = not _sprint_latched
+		_sprinting = _sprint_latched and input_dir != Vector2.ZERO \
+			and _attack_state == "idle" and not is_guarding()
+	else:
+		_sprint_latched = false
+		_sprinting = held and input_dir != Vector2.ZERO \
+			and _attack_state == "idle" and not is_guarding()
 ## Flight (Spirit Transformation+): momentary, never saved — a run always
 ## starts on the ground.
 var flying := false
@@ -714,8 +736,7 @@ func _physics_process(delta: float) -> void:
 	var speed := stats.move_speed() * Status.speed_multiplier(statuses)
 	if flying:
 		speed *= Realms.FLIGHT_SPEED_MULT
-	_sprinting = Input.is_action_pressed("sprint") and input_dir != Vector2.ZERO \
-		and _attack_state == "idle" and not is_guarding()
+	_update_sprint(input_dir)
 	speed = Motion.sprint_speed(speed, _sprinting)
 	if _attack_state != "idle":
 		speed *= 0.45

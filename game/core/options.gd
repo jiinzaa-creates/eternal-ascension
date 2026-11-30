@@ -27,6 +27,8 @@ const DEFAULTS := {
 	"resolution": 0,
 	"ui_scale": 2,
 	"music_volume": 100,
+	"colorblind_safe": false,
+	"sprint_toggle": false,
 	"show_tracker": true,
 }
 

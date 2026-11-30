@@ -6381,7 +6381,7 @@ func _run() -> void:
 	check(not player.is_physics_processing(), "the settings screen freezes the player")
 	check(main.settings_tab == 0, "the display page is shown first")
 	var m71_display: Array = main.settings_rows()
-	check(m71_display.size() == 14, "the display page holds fourteen settings")
+	check(m71_display.size() == 16, "the display page holds sixteen settings")
 	check(String((m71_display[0] as Dictionary).get("label", "")) == "High contrast",
 		"the first switch is high contrast")
 	check(String((m71_display[0] as Dictionary).get("value", "")) == "OFF", "contrast starts off")
@@ -7283,6 +7283,28 @@ func _run() -> void:
 	check(not Items.is_locked(main.inventory_rows()[0]), "and unlocks it again")
 	if main.gear_open:
 		main.toggle_gear()
+
+	# --- UI Milestone 22: accessibility ---------------------------------------------------
+	main._open_settings()
+	main.settings_tab = 0
+	var m22_keys: Array = []
+	for row in main.settings_rows():
+		m22_keys.append(String((row as Dictionary).get("key", "")))
+	check(m22_keys.has("colorblind_safe") and m22_keys.has("sprint_toggle"),
+		"the display page carries the accessibility toggles")
+	main._close_settings()
+	var m22_safe: bool = Options.get_bool("colorblind_safe")
+	Options.set_value("colorblind_safe", not m22_safe)
+	check(Options.get_bool("colorblind_safe") == (not m22_safe), "the palette option flips")
+	Options.set_value("colorblind_safe", m22_safe)
+	Options.set_value("sprint_toggle", true)
+	player._sprint_latched = false
+	player._apply_sprint(Vector2.RIGHT, true, true)
+	check(player._sprint_latched, "a sprint press latches the sprint under the toggle")
+	player._apply_sprint(Vector2.RIGHT, true, true)
+	check(not player._sprint_latched, "and the next press releases it")
+	Options.set_value("sprint_toggle", false)
+	player._sprint_latched = false
 
 	main.queue_free()
 	await get_tree().process_frame
