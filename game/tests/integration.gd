@@ -6774,6 +6774,25 @@ func _run() -> void:
 		main.storage.items = []
 		main._stash_write()
 
+	# --- UI Milestone 9 Part C: sockets and runes at the live forge ---------------
+	var m9_host: Dictionary = m9_gen.generate(9, 91011, 1, 3, "weapon")
+	var m9_rune: Dictionary = m9_gen.generate(1, 91012, 0, -1, "", "base.rune.ward")
+	check(not m9_host.is_empty() and not m9_rune.is_empty(), "a host and a rune can be found")
+	m9_host["sockets"] = 2
+	m9_host["runes"] = []
+	player.inventory = Items.add_to_inventory(player.inventory, m9_host)
+	player.inventory = Items.add_to_inventory(player.inventory, m9_rune)
+	var m9_satchel := player.inventory.size()
+	main._forge_socket(m9_host, m9_rune)
+	check(player.inventory.size() == m9_satchel - 1, "socketing consumes the rune")
+	var m9_worked: Dictionary = main._inventory_item(String(m9_host.get("id", "")))
+	check(not m9_worked.is_empty() and Sockets.runes_of(m9_worked).size() == 1,
+		"the host carries the rune")
+	main._forge_unsocket(m9_worked)
+	check(player.inventory.size() == m9_satchel, "unsocketing hands the rune back")
+	check(Sockets.runes_of(main._inventory_item(String(m9_host.get("id", "")))).is_empty(),
+		"the host is bare again")
+
 	main.queue_free()
 	await get_tree().process_frame
 

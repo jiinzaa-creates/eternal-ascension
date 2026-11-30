@@ -61,6 +61,7 @@ func _ready() -> void:
 	_ui_world_tests()
 	_ui_sheet_tests()
 	_grid_bag_tests()
+	_sockets_tests()
 	_cultivation_tests()
 	_combat_tests()
 	_world_tests()
@@ -11012,3 +11013,42 @@ func _grid_bag_tests() -> void:
 	var over := over_store.take_overflow()
 	check(over.size() == 8 and over_store.slots_used() == 32,
 		"adoption overflow is handed back whole, not dropped")
+
+
+func _sockets_tests() -> void:
+	print("[sockets] Milestone 9 Part C sockets and runes, pinned")
+	check(Sockets.max_sockets({"slot": "weapon", "ilvl": 1}) == 1, "a low sword bears one socket")
+	check(Sockets.max_sockets({"slot": "weapon", "ilvl": 9}) == 3, "a high sword bears three")
+	check(Sockets.max_sockets({"slot": "ring", "ilvl": 12}) == 1, "a ring bears one at any height")
+	check(Sockets.max_sockets({"slot": "material", "ilvl": 9}) == 0, "ore bears none")
+	# Legacy gear: the count derives from the seed, the same twice.
+	var legacy := {"id": "item.7.7", "seed": 7, "slot": "armor", "ilvl": 6, "sockets": -1, "runes": []}
+	var derived := Sockets.socket_count(legacy)
+	check(derived == Sockets.socket_count(legacy) and derived >= 0 and derived <= 2,
+		"legacy gear derives a stable socket count")
+	# A generated rune carries its power on its record.
+	var gen := ItemGen.new(DB, Rng)
+	var rune: Dictionary = gen.generate(1, 4242, 0, -1, "", "base.rune.ember")
+	check(String(rune.get("slot", "")) == "rune", "a rune generates as a rune")
+	check(String((rune.get("rune_mod", {}) as Dictionary).get("stat", "")) == "weapon_damage",
+		"the ember rune carries its mod")
+	# Socketing: the mod joins the host's stat map; unsocketing
+	# takes it back out and hands the rune back whole.
+	var host := Items.normalize_item({"id": "item.host.1", "seed": 3, "base": "base.sword.iron_jian",
+		"slot": "weapon", "name": "Host Sword", "ilvl": 9, "sockets": 2, "runes": [], "mods": []})
+	var gear := Equipment.new(DB)
+	var before := float(gear.stat_map(host).get("weapon_damage", 0.0))
+	var seated := Sockets.socket_into(host, rune)
+	check(bool(seated.get("ok", false)), "a rune seats in a free socket")
+	var worked: Dictionary = seated["item"]
+	check(Sockets.free_sockets(worked) == 1, "one socket remains")
+	check(float(gear.stat_map(worked).get("weapon_damage", 0.0)) == before + 2.0,
+		"the rune's power speaks through the stat map")
+	var refused := Sockets.socket_into(worked, host)
+	check(not bool(refused.get("ok", false)), "a sword is not a rune and will not seat")
+	var drawn := Sockets.unsocket_last(worked)
+	check(bool(drawn.get("ok", false)), "a socketed rune draws back out")
+	check(String((drawn["rune"] as Dictionary).get("base", "")) == "base.rune.ember",
+		"the drawn rune is the rune that went in")
+	check(float(gear.stat_map(drawn["item"]).get("weapon_damage", 0.0)) == before,
+		"the host is itself again")
