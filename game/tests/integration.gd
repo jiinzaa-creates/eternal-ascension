@@ -2377,6 +2377,9 @@ func _run() -> void:
 	player.cultivation.breakthrough_attempts = lucky_index
 	_tribulation_result = {}
 	main._face_tribulation()
+	check(main.breakthrough_open and main.tribulation_arena == null,
+		"G at the peak opens the gate first now (Milestone 13: confirmation)")
+	main._confirm_breakthrough()
 	check(main.tribulation_arena != null, "G at the peak starts a playable tribulation")
 	check(main.tribulation_arena.tribulation != null, "the arena owns a trial")
 	check(main.tribulation_arena.tribulation.type_id == "meridian", "realm one faces the meridian trial")
@@ -2402,6 +2405,7 @@ func _run() -> void:
 	player.hp = 1.0
 	_tribulation_result = {}
 	main._face_tribulation()
+	main._confirm_breakthrough()
 	check(main.tribulation_arena != null, "a second tribulation can be started")
 	var broken_arena: TribulationArena = main.tribulation_arena
 	trial_guard = 0
@@ -6961,6 +6965,29 @@ func _run() -> void:
 	player.cultivation.method_id = m12c_saved_method
 	player.cultivation.secondary_method_id = m12c_saved_secondary
 	Game.spirit_stones = m12c_saved_stones
+
+	# --- UI Milestone 13: the gate of heaven -----------------------------------------
+	var m13_saved_realm := player.cultivation.realm
+	var m13_saved_sublevel := player.cultivation.sublevel
+	var m13_saved_qi := player.cultivation.qi
+	player.cultivation.realm = 1
+	player.cultivation.sublevel = Cultivation.SUBLEVELS
+	player.rebuild_stats()
+	player.cultivation.qi = player.cultivation.qi_max(player.stats)
+	main._face_tribulation()
+	check(main.breakthrough_open, "the gate opens at the peak with a full pool")
+	var m13_text := ""
+	for m13_row_value in main.breakthrough_rows():
+		m13_text += String((m13_row_value as Dictionary).get("detail", "")) + "\n"
+	check(m13_text.contains(Realms.name_of(2)), "the gate names the target realm")
+	check(m13_text.contains("honest estimate"), "and labels its chance an estimate")
+	check(m13_text.contains("Qi deviation"), "and reads the failure aloud")
+	main._close_breakthrough()
+	check(main.tribulation_arena == null, "stepping back starts no storm")
+	player.cultivation.realm = m13_saved_realm
+	player.cultivation.sublevel = m13_saved_sublevel
+	player.cultivation.qi = m13_saved_qi
+	player.rebuild_stats()
 
 	main.queue_free()
 	await get_tree().process_frame
