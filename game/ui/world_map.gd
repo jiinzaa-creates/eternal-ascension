@@ -12,6 +12,9 @@ const INK := UiTheme.INK
 const MUTED := UiTheme.MUTED
 const ACCENT := UiTheme.ACCENT
 const SEA := Color("#0f1e26")
+## Uncharted country: one flat slate for every region the player has
+## not stood in — no biome colour, not even darkened.
+const FOG := Color("#232a30")
 const EDGE := UiTheme.EDGE
 const REALM := UiTheme.RIFT
 
@@ -97,6 +100,15 @@ func _text(pos: Vector2, text: String, font_size: int = 13, color: Color = INK) 
 	UiFrame.text(self, _font, pos, text, font_size, color)
 
 
+## Whether the map may show a region's true face — its biome colour,
+## its name, its capital mark: only once the player has stood in it.
+## An empty visited record reveals nothing; the capital earns no
+## exception. (Before Milestone 7, unvisited regions wore their true
+## colours darkened and the capital was always outlined.)
+static func region_revealed(index: int, visited: Array) -> bool:
+	return visited.has(index)
+
+
 func _draw() -> void:
 	if continent.is_empty():
 		return
@@ -127,8 +139,8 @@ func _draw() -> void:
 			var info: Dictionary = region_biomes.get(index, {})
 			var fill: Color = BIOME_COLORS.get(String(info.get("id", "")),
 				TERRAIN_COLORS.get(String(cell["terrain"]), Color("#3f5a45")))
-			if not visited_regions.is_empty() and not visited_regions.has(index):
-				fill = fill.darkened(0.5)
+			if not region_revealed(index, visited_regions):
+				fill = FOG
 			draw_rect(rect, fill)
 		else:
 			draw_rect(rect, SEA)
@@ -149,7 +161,7 @@ func _draw() -> void:
 	for region in continent.get("regions", []):
 		var rect := Continent.map_rect(region["coord"], area)
 		var index := int(region["index"])
-		if visited_regions.is_empty() or visited_regions.has(index):
+		if region_revealed(index, visited_regions):
 			var info: Dictionary = region_biomes.get(index, {})
 			_text(Vector2(rect.position.x + 8.0, rect.position.y + 20.0), String(region["name"]))
 			_text(Vector2(rect.position.x + 8.0, rect.position.y + 36.0),
@@ -163,7 +175,7 @@ func _draw() -> void:
 		draw_arc(p, 6.0, 0.0, TAU, 20, TOWN_MARK, 1.0)
 		_text(p + Vector2(9.0, 3.0), String(town["name"]), 9, TOWN_MARK)
 
-	if not capital.is_empty():
+	if not capital.is_empty() and region_revealed(capital_index, visited_regions):
 		var crect := Continent.map_rect(capital["coord"], area)
 		draw_rect(crect, GOLD, false, 1.5)
 		_text(Vector2(crect.position.x + 8.0, crect.end.y - 10.0), "Capital", 10, GOLD)

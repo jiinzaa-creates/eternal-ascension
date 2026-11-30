@@ -50,6 +50,8 @@ var _region_now := -1
 ## recently, and how long the frame keeps naming it after the blow.
 var _target: Dummy = null
 var _target_until_ms := 0
+## When the player was last struck — the other half of "in combat".
+var _struck_until_ms := 0
 var town_specs: Array = []
 var towns_active: Dictionary = {}
 var _sacrifice_offer_day := -1
@@ -3271,7 +3273,11 @@ func _travel_to(index: int) -> void:
 	var destinations := travel_destinations()
 	if index < 0 or index >= destinations.size():
 		return
-	if not Travel.can_travel(true, realm_instance != null, false):
+	if not Travel.can_travel(true, realm_instance != null, in_combat()):
+		if realm_instance != null:
+			Bus.toast.emit("The road does not reach into a hidden realm.")
+		elif in_combat():
+			Bus.toast.emit("You cannot travel in the middle of a fight.")
 		return
 	var destination: Dictionary = destinations[index]
 	var target: Vector2 = destination["position"]
@@ -9898,11 +9904,36 @@ func _region_name_of(index: int) -> String:
 ## A landed blow names its target: the frame follows the fight the
 ## player is actually in, for six seconds past the last blow.
 func _on_hit_landed(target: Node, _amount: float, _critical: bool, _tint: String) -> void:
+	if target == player:
+		_struck_until_ms = Time.get_ticks_msec() + 6000
+		return
 	var body := target as Dummy
 	if body == null or body.is_dead():
 		return
 	_target = body
 	_target_until_ms = Time.get_ticks_msec() + 6000
+
+
+## Whether the player is in a fight, read from facts the game already
+## keeps: a blow landed either way within six seconds, or a hostile
+## body close enough to engage. Travel asks this — its gate was wired
+## to a constant "safe" until Milestone 7.
+func in_combat() -> bool:
+	var now := Time.get_ticks_msec()
+	if now <= _struck_until_ms:
+		return true
+	if _target != null and is_instance_valid(_target) and not _target.is_dead() \
+			and now <= _target_until_ms:
+		return true
+	if player == null:
+		return false
+	for node in get_tree().get_nodes_in_group("enemy"):
+		var body := node as Dummy
+		if body == null or body.is_dead() or not body.aggressive:
+			continue
+		if body.global_position.distance_to(player.global_position) <= 220.0:
+			return true
+	return false
 
 
 ## The enemy the target frame names: the one the player struck most
