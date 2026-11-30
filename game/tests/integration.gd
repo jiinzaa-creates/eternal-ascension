@@ -6696,6 +6696,23 @@ func _run() -> void:
 	while int(Options.get_value("minimap_mode")) != m6_prior:
 		main.cycle_minimap()
 
+	# --- UI Milestone 7: the travel gate reads the fight, live -------------------
+	var m7_before := player.global_position
+	var m7_foe := Dummy.new()
+	m7_foe.ilvl = 1
+	m7_foe.aggressive = true
+	main.add_child(m7_foe)
+	m7_foe.global_position = player.global_position + Vector2(40, 0)
+	check(main.in_combat(), "a hostile at striking distance is combat")
+	main._travel_to(0)
+	check(player.global_position == m7_before, "travel refuses in the middle of a fight")
+	m7_foe.queue_free()
+	main._target = null
+	main._target_until_ms = 0
+	main._struck_until_ms = 0
+	await frames(2)
+	check(not main.in_combat(), "an empty road is not combat")
+
 	main.queue_free()
 	await get_tree().process_frame
 

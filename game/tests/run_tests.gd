@@ -58,6 +58,7 @@ func _ready() -> void:
 	_ui_bars_tests()
 	_ui_target_tests()
 	_ui_map_tests()
+	_ui_world_tests()
 	_cultivation_tests()
 	_combat_tests()
 	_world_tests()
@@ -10911,3 +10912,10 @@ func _ui_map_tests() -> void:
 	check(int(Options.get_value("minimap_mode")) == 3, "the minimap mode clamps to its faces")
 	Options.set_value("minimap_mode", prior)
 	check(int(Options.get_value("minimap_mode")) == int(prior), "the minimap mode round-trips")
+
+
+func _ui_world_tests() -> void:
+	print("[ui world] Milestone 7 fog verdicts, pinned")
+	check(WorldMap.region_revealed(2, [0, 2]), "a stood-in region shows its face")
+	check(not WorldMap.region_revealed(1, [0, 2]), "an unvisited region stays fog")
+	check(not WorldMap.region_revealed(0, []), "an empty record reveals nothing — no fresh-run leak")
