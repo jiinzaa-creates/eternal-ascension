@@ -7106,6 +7106,33 @@ func _run() -> void:
 	main.shop_qty = 1
 	main.shop_index = 0
 
+	# --- UI Milestone 16: the seat's door and the bounded yard -----------------------
+	var m16_has_seat_row := false
+	for m16_entry in main.menu_entries():
+		if String((m16_entry as Dictionary).get("id", "")) == "seat":
+			m16_has_seat_row = true
+	check(m16_has_seat_row, "the menu carries a Sect Seat row")
+	var m16_saved_sect_id := Game.player_sect_id
+	var m16_saved_current: String = main.current_sect_id
+	Game.player_sect_id = "sect.azure_cloud"
+	main.current_sect_id = ""
+	main._open_sect_seat_from_menu()
+	check(main.sect_open and main.sect_tab == main.SECT_TAB_SEAT and main.current_sect_id == "sect.azure_cloud",
+		"the seat door opens the window on the Seat tab for the player's own house")
+	main._close_sect_window()
+	Game.player_sect_id = m16_saved_sect_id
+	main.current_sect_id = m16_saved_current
+	var m16_saved_captives: Array = Game.captives.duplicate(true)
+	Game.captives = []
+	for i in 12:
+		Game.captives.append({"name": "Held %d" % i, "realm": 2, "bound_day": Clock.day, "loyalty": 40})
+	check(main.captive_rows().size() == 12, "the yard holds twelve for the window test")
+	var m16_capacity := maxi(1, int((470.0 - 124.0 - 66.0) / 46.0))
+	var m16_win := UiFrame.list_window(12, 11, m16_capacity)
+	check(int(m16_win["last"]) - int(m16_win["first"]) + 1 <= m16_capacity + 1 and int(m16_win["first"]) > 0,
+		"the ledger window is bounded and follows the cursor to the yard's end")
+	Game.captives = m16_saved_captives
+
 	main.queue_free()
 	await get_tree().process_frame
 
