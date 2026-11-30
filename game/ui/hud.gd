@@ -37,7 +37,7 @@ func _panel(rect: Rect2) -> void:
 ## the screen minus a margin — no page hangs off the edge at any window
 ## size, and every hit test works from this same rect.
 func _page_rect(want_w: float, want_h: float) -> Rect2:
-	var w := minf(want_w, maxf(320.0, size.x - 32.0))
+	var w := minf(want_w, maxf(280.0, size.x - 32.0))
 	var h := minf(want_h, maxf(240.0, size.y - 32.0))
 	return Rect2(Vector2((size.x - w) * 0.5, (size.y - h) * 0.5), Vector2(w, h))
 
@@ -1843,14 +1843,17 @@ func draw_settings(_player: Player) -> void:
 	if rows.is_empty():
 		_text(Vector2(x + 24.0, y + 120.0), "Nothing to configure.", 11, MUTED)
 		return
+	var pane := settings_pane(w)
+	var stacked := bool(pane["stacked"])
+	var visible_cap := 8 if stacked else 12
 	var cursor := clampi(int(host.settings_index), 0, rows.size() - 1)
-	var first := maxi(0, cursor - 11)
+	var first := maxi(0, cursor - (visible_cap - 1))
 	var row_y := y + 116.0
-	for i in range(first, mini(rows.size(), first + 12)):
+	for i in range(first, mini(rows.size(), first + visible_cap)):
 		var row: Dictionary = rows[i]
 		var selected := i == cursor
 		if selected:
-			draw_rect(Rect2(x + 18.0, row_y - 14.0, 520.0, 30.0), Color("#162026", 0.96))
+			draw_rect(Rect2(x + 18.0, row_y - 14.0, (w - 36.0) if stacked else 520.0, 30.0), Color("#162026", 0.96))
 		_text(Vector2(x + 30.0, row_y), _fit(String(row.get("label", "?")), 12, 350.0), 12,
 			ACCENT if selected else INK)
 		var value := String(row.get("value", ""))
@@ -1861,25 +1864,27 @@ func draw_settings(_player: Player) -> void:
 			value_colour = Color("#a86f6f")
 		elif value != "ON" and value != "OFF":
 			value_colour = Color("#d8c898")
-		_text(Vector2(x + 524.0 - _text_width(value, 11), row_y), value, 11, value_colour)
+		var value_right := (x + w - 24.0) if stacked else (x + 524.0)
+		_text(Vector2(value_right - _text_width(value, 11), row_y), value, 11, value_colour)
 		row_y += 30.0
 
 	var chosen: Dictionary = rows[cursor]
-	var px := x + 568.0
-	var pw := 408.0
-	var py := y + 104.0
-	UiFrame.card(self, Rect2(px, py, pw, 430.0), Color("#0a0f12", 0.94), Color("#2b343a"))
+	var px := x + float(pane["px"])
+	var pw := float(pane["pw"])
+	var py := (row_y + 14.0) if stacked else (y + 104.0)
+	var pane_h := maxf(120.0, y + h - 22.0 - py - 6.0) if stacked else 430.0
+	UiFrame.card(self, Rect2(px, py, pw, pane_h), Color("#0a0f12", 0.94), Color("#2b343a"))
 	_text(Vector2(px + 20.0, py + 30.0), _fit(String(chosen.get("label", "")), 16, pw - 40.0), 16, ACCENT)
 	var detail := _wrapped(String(chosen.get("detail", "")), 11, pw - 40.0)
 	var detail_y := py + 56.0
 	for line in detail:
-		if detail_y > py + 330.0:
+		if detail_y > py + pane_h - 100.0:
 			break
 		_text(Vector2(px + 20.0, detail_y), line, 11, Color("#a8b8c0"))
 		detail_y += 16.0
-	_text(Vector2(px + 20.0, py + 350.0), "Current: " + String(chosen.get("value", "")), 11,
+	_text(Vector2(px + 20.0, py + pane_h - 80.0), "Current: " + String(chosen.get("value", "")), 11,
 		Color("#d8c898"))
-	_text(Vector2(px + 20.0, py + 376.0), String(chosen.get("hint", "")), 10, Color("#7f9098"))
+	_text(Vector2(px + 20.0, py + pane_h - 54.0), String(chosen.get("hint", "")), 10, Color("#7f9098"))
 
 	_text(Vector2(x + 24.0, y + h - 22.0),
 		"TAB page   ·   ↑/↓ choose   ·   ←/→ adjust   ·   ENTER change   ·   mouse works too   ·   X / E / ESC — close",
@@ -3271,6 +3276,15 @@ func draw_cultivating(player: Player) -> void:
 
 
 ## The settings page's tab chips, shared by its draw and its hit tests.
+## The settings detail pane's place (Milestone 21): beside the
+## rows while the page is wide enough, stacked under them when
+## it is not — inside the page at every verified width.
+static func settings_pane(page_w: float) -> Dictionary:
+	if page_w >= 860.0:
+		return {"stacked": false, "px": 568.0, "pw": clampf(page_w - 592.0, 240.0, 408.0)}
+	return {"stacked": true, "px": 24.0, "pw": page_w - 48.0}
+
+
 func settings_tab_rect(i: int) -> Rect2:
 	var rect := _page_rect(1000.0, 600.0)
 	return Rect2(rect.position.x + 24.0 + float(i) * 150.0, rect.position.y + 68.0, 132.0, 24.0)

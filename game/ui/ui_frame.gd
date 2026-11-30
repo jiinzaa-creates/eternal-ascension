@@ -67,7 +67,10 @@ static func frame(ci: CanvasItem, rect: Rect2, accent: Color) -> void:
 ## screen cannot invent its own chrome. Title sits at the family's
 ## established inset; the footer rides the bottom edge in muted small.
 static func page_chrome(ci: CanvasItem, rect: Rect2, bg: Color, accent: Color, font: Font, title: String, footer: String, ink: Color, muted: Color) -> void:
-	ci.draw_rect(Rect2(Vector2.ZERO, ci.get_viewport_rect().size), Color(UiTheme.DIM, 0.88))
+	# The backdrop grows far past the page so it covers the screen at
+	# any UI scale (Milestone 21) — a viewport read under-covers below
+	# scale 1.0 and over-covers above it.
+	ci.draw_rect(rect.grow(4096.0), Color(UiTheme.DIM, 0.88))
 	page(ci, rect, bg, accent)
 	if title != "":
 		text(ci, font, rect.position + Vector2(24.0, 36.0), title, UiTheme.FONT_TITLE, ink)

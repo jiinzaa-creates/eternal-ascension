@@ -8476,6 +8476,19 @@ func _options_tests() -> void:
 	print("[options] persistent settings, bindings and accessibility switches")
 	var options := _options_model()
 	check(int(options.values.size()) == 15, "the options hold fifteen values")
+	# Milestone 21: the settings pane stays inside its page.
+	for page_w in [768.0, 992.0, 1100.0]:
+		var pane := Hud.settings_pane(page_w)
+		check(float(pane["px"]) + float(pane["pw"]) <= page_w - 24.0 + 0.01,
+			"the settings pane stays inside the page at %d wide" % int(page_w))
+	check(not bool(Hud.settings_pane(1100.0)["stacked"]) and bool(Hud.settings_pane(768.0)["stacked"]),
+		"the pane stands beside the rows when wide and stacks when narrow")
+	var hud_probe := Hud.new()
+	hud_probe.size = Vector2(800.0, 600.0)
+	var probe_rect := hud_probe._page_rect(1100.0, 664.0)
+	check(probe_rect.size.x == 768.0 and probe_rect.position.x >= 0.0,
+		"the page rect fits an 800-wide view")
+	hud_probe.free()
 	check(not options.get_bool("high_contrast"), "contrast starts at the authored palette")
 	check(options.get_bool("damage_numbers"), "damage numbers start on")
 	check(options.get_int("volume") == 100, "volume starts at the authored level")
