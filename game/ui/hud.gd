@@ -155,6 +155,7 @@ func _draw() -> void:
 	draw_target_frame()
 	draw_techniques(player)
 	draw_minimap(player)
+	draw_overlay_map(player)
 	draw_menu_button()
 	draw_gear(player)
 	draw_storage(player)
@@ -2403,30 +2404,86 @@ func _minimap_center() -> Vector2:
 	return Vector2(size.x - MM_RADIUS - 22.0, size.y - MM_RADIUS - 22.0)
 
 
-## The minimap, bottom-right: the streamed ground sampled tile by tile,
-## herbs and sites from the chunk payloads, the people of the world as
-## dots, and the chosen waypoint in gold. Everything on it is read live
-## from the same data the world itself is built from.
+## The minimap's modes (a setting, not run state): 0 hidden,
+## 1 standard, 2 far, 3 near — cycled by the minimap key or by
+## clicking the disc.
+static func minimap_range(mode: int) -> float:
+	match clampi(mode, 0, 3):
+		2:
+			return 1900.0
+		3:
+			return 475.0
+		_:
+			return MM_RANGE
+
+
+static func minimap_next_mode(mode: int) -> int:
+	return (clampi(mode, 0, 3) + 1) % 4
+
+
+static func minimap_mode_name(mode: int) -> String:
+	match clampi(mode, 0, 3):
+		0:
+			return "hidden"
+		2:
+			return "far"
+		3:
+			return "near"
+		_:
+			return "standard"
+
+
+## The minimap, bottom-right, at the mode's range — or not at all,
+## when the player has put it away.
 func draw_minimap(player: Player) -> void:
 	if host == null:
 		return
+	var mode := int(Options.get_value("minimap_mode"))
+	if mode == 0:
+		return
+	_draw_map_disc(_minimap_center(), MM_RADIUS, minimap_range(mode), player, 0.60, 1.0)
+
+
+## The transparent overlay map (Directive Part 6): the minimap's own
+## geography at room size over the live world — same loaded chunks,
+## same markers, the same honesty about what is known (unloaded
+## ground simply is not drawn), at a wider range and half strength.
+## The world does not pause for it.
+func draw_overlay_map(player: Player) -> void:
+	if host == null or not bool(host.get("overlay_open")):
+		return
+	var radius := minf(size.x, size.y) * 0.36
+	var centre := size * 0.5
+	_draw_map_disc(centre, radius, 2600.0, player, 0.45, 0.6)
+	_text_centred(centre + Vector2(0.0, radius + 22.0),
+		"%s puts the map away · the road does not wait" % Options.binding_label("map_overlay"),
+		11, MUTED)
+
+
+## One map disc, drawn for both the minimap and the overlay: the
+## streamed ground sampled tile by tile, herbs and sites from the
+## chunk payloads, the people of the world as dots, and the chosen
+## waypoint in gold. Everything on it is read live from the same data
+## the world itself is built from.
+func _draw_map_disc(centre: Vector2, radius: float, range_v: float, player: Player,
+		backdrop_alpha: float, ground_alpha: float) -> void:
 	var manager: Object = host.get("chunks")
 	if manager == null:
 		return
 	var chunks: Dictionary = manager.get("chunks")
-	var centre := _minimap_center()
-	draw_circle(centre, MM_RADIUS + 6.0, Color("#05070a", 0.60))
-	var step := 64.0
-	var px := step / MM_RANGE * MM_RADIUS + 0.6
-	for wy in range(-int(MM_RANGE), int(MM_RANGE) + 1, int(step)):
-		for wx in range(-int(MM_RANGE), int(MM_RANGE) + 1, int(step)):
+	draw_circle(centre, radius + 6.0, Color("#05070a", backdrop_alpha))
+	var step := 64.0 * range_v / MM_RANGE
+	var px := step / range_v * radius + 0.6
+	for wy in range(-int(range_v), int(range_v) + 1, int(step)):
+		for wx in range(-int(range_v), int(range_v) + 1, int(step)):
 			var off := Vector2(float(wx), float(wy))
-			if off.length() > MM_RANGE - step * 0.5:
+			if off.length() > range_v - step * 0.5:
 				continue
 			var colour := _mm_ground_colour(chunks, player.global_position + off)
 			if colour.a <= 0.0:
 				continue
-			var at := centre + off / MM_RANGE * MM_RADIUS
+			colour.a *= ground_alpha
+			var at := centre + off / range_v * radius
 			draw_rect(Rect2(at - Vector2(px, px) * 0.5, Vector2(px, px)), colour)
 	for coord in chunks.keys():
 		var chunk := chunks[coord] as Node2D
@@ -2435,12 +2492,12 @@ func draw_minimap(player: Player) -> void:
 		var origin := chunk.global_position
 		for herb in chunk.get("herbs"):
 			var at: Variant = _mm_point(centre, player.global_position,
-				origin + Vector2((herb as Dictionary).get("pos", Vector2.ZERO)))
+				origin + Vector2((herb as Dictionary).get("pos", Vector2.ZERO)), range_v, radius)
 			if at != null:
 				draw_circle(at, 1.6, Color("#7fd8a0"))
 		for poi in chunk.get("pois"):
 			var at: Variant = _mm_point(centre, player.global_position,
-				origin + Vector2((poi as Dictionary).get("pos", Vector2.ZERO)))
+				origin + Vector2((poi as Dictionary).get("pos", Vector2.ZERO)), range_v, radius)
 			if at != null:
 				_mm_diamond(at, 3.0, UiFrame.BRONZE)
 	var npcs: Array = host.get("npcs")
@@ -2448,7 +2505,7 @@ func draw_minimap(player: Player) -> void:
 		var body := npc as Node2D
 		if body == null or not is_instance_valid(body):
 			continue
-		var at: Variant = _mm_point(centre, player.global_position, body.global_position)
+		var at: Variant = _mm_point(centre, player.global_position, body.global_position, range_v, radius)
 		if at != null:
 			draw_circle(at, 2.6, Color("#9fe0c0"))
 			draw_arc(at, 2.6, 0.0, TAU, 12, Color("#0c1410", 0.8), 1.0)
@@ -2456,15 +2513,15 @@ func draw_minimap(player: Player) -> void:
 		var node := body as Node2D
 		if node == null or not is_instance_valid(node):
 			continue
-		var at: Variant = _mm_point(centre, player.global_position, node.global_position)
+		var at: Variant = _mm_point(centre, player.global_position, node.global_position, range_v, radius)
 		if at != null:
 			draw_circle(at, 2.6, Color("#e0584c"))
 	var target: Vector2 = host.waypoint_position
 	if target != Vector2.ZERO:
 		var rel := target - player.global_position
-		if rel.length() > MM_RANGE:
-			rel = rel.normalized() * (MM_RANGE - 26.0)
-		_mm_diamond(centre + rel / MM_RANGE * MM_RADIUS, 3.6, Color("#ffd97f"))
+		if rel.length() > range_v:
+			rel = rel.normalized() * (range_v - 26.0)
+		_mm_diamond(centre + rel / range_v * radius, 3.6, Color("#ffd97f"))
 	var facing: Vector2 = player.facing_direction()
 	if facing == Vector2.ZERO:
 		facing = Vector2.DOWN
@@ -2473,17 +2530,18 @@ func draw_minimap(player: Player) -> void:
 	var tri := PackedVector2Array([
 		centre + dir * 7.0, centre - dir * 5.0 + side * 4.0, centre - dir * 5.0 - side * 4.0])
 	draw_colored_polygon(tri, Color("#ffe9b0"))
-	draw_arc(centre, MM_RADIUS + 2.0, 0.0, TAU, 72, UiFrame.BRONZE_DIM, 2.0)
-	draw_arc(centre, MM_RADIUS + 5.0, -2.6, -1.2, 16, UiFrame.BRONZE, 1.5)
-	_text_centred(centre + Vector2(0.0, -MM_RADIUS - 9.0), "N", 9, MUTED)
+	draw_arc(centre, radius + 2.0, 0.0, TAU, 72, UiFrame.BRONZE_DIM, 2.0)
+	draw_arc(centre, radius + 5.0, -2.6, -1.2, 16, UiFrame.BRONZE, 1.5)
+	_text_centred(centre + Vector2(0.0, -radius - 9.0), "N", 9, MUTED)
 
 
-## A world position on the minimap, or null when it lies beyond the rim.
-func _mm_point(centre: Vector2, origin: Vector2, world_pos: Vector2) -> Variant:
+## A world position on a map disc, or null when it lies beyond the rim.
+func _mm_point(centre: Vector2, origin: Vector2, world_pos: Vector2,
+		range_v: float = MM_RANGE, radius: float = MM_RADIUS) -> Variant:
 	var rel := world_pos - origin
-	if rel.length() > MM_RANGE:
+	if rel.length() > range_v:
 		return null
-	return centre + rel / MM_RANGE * MM_RADIUS
+	return centre + rel / range_v * radius
 
 
 func _mm_diamond(at: Vector2, r: float, colour: Color) -> void:
@@ -3002,6 +3060,11 @@ func _gui_input(event: InputEvent) -> void:
 				accept_event()
 			return
 	if _any_page_open():
+		return
+	if int(Options.get_value("minimap_mode")) != 0 \
+			and pos.distance_to(_minimap_center()) <= MM_RADIUS + 6.0:
+		host.cycle_minimap()
+		accept_event()
 		return
 	if menu_button_rect().has_point(pos):
 		host._open_menu()

@@ -56,6 +56,8 @@ const KEY_BINDINGS := {
 	"toggle_help": [KEY_SLASH],
 	"mute_audio": [KEY_QUOTELEFT],
 	"map": [KEY_M],
+	"map_overlay": [KEY_TAB],
+	"minimap": [KEY_F2],
 	"shop_mode": [KEY_TAB],
 	"open_travel": [KEY_T],
 	"travel_waypoint": [KEY_V],

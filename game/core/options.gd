@@ -21,6 +21,7 @@ const DEFAULTS := {
 	"captivity": true,
 	"music": true,
 	"loot_filter": {},
+	"minimap_mode": 1,
 }
 
 ## Actions the controls page may rebind. The list is deliberately finite: these
@@ -28,7 +29,7 @@ const DEFAULTS := {
 const REBINDABLE: Array[String] = [
 	"move_up", "move_down", "move_left", "move_right",
 	"sprint", "dodge", "block", "meditate", "interact",
-	"open_character", "open_inventory", "map",
+	"open_character", "open_inventory", "map", "map_overlay", "minimap",
 	"open_narrative", "open_endgame", "open_record", "quick_save", "quick_load",
 	"skill_1", "skill_2", "skill_3", "skill_4", "skill_5", "skill_6",
 ]
@@ -38,6 +39,7 @@ const LABELS := {
 	"move_right": "Move right", "sprint": "Sprint", "dodge": "Dodge", "block": "Guard",
 	"meditate": "Meditate", "interact": "Interact", "open_character": "Character sheet",
 	"open_inventory": "Satchel", "open_settings": "Settings", "map": "Continent map",
+	"map_overlay": "Overlay map", "minimap": "Minimap zoom",
 	"open_narrative": "Narrative archive", "open_endgame": "The blank page", "open_record": "Cultivator's Record",
 	"quick_save": "Quick save", "quick_load": "Quick load", "court": "Court",
 	"party_command": "Party command",
@@ -266,6 +268,10 @@ func _sanitize_one(key: String, value: Variant) -> Variant:
 			# The one structured value: the loot filter's own sanitizer
 			# owns its shape (preset id + bounded custom rules).
 			return LootFilter.sanitize(value)
+		"minimap_mode":
+			if typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT:
+				return clampi(int(value), 0, 3)
+			return int(DEFAULTS["minimap_mode"])
 		_:
 			if typeof(value) == TYPE_BOOL:
 				return bool(value)

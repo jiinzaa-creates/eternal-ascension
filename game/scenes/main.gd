@@ -83,6 +83,9 @@ var travel_index := 0
 ## never be mistaken for an attack.
 var skill_bar_panel: SkillBarPanel
 var bars_open := false
+## The transparent overlay map: not a modal — the world keeps moving
+## under it, and opening any true screen puts it away.
+var overlay_open := false
 ## Gear overlay: worn slots, satchel candidates and a stat-by-stat comparison.
 ## It freezes play, so choosing a ring is never mistaken for a swing.
 var gear_open := false
@@ -1477,6 +1480,7 @@ func _on_window_resized() -> void:
 ## window restores the player's processes, the bars panel closes.
 ## Dialogue and the pause menu are not windows and keep their rules.
 func _close_modals(except: String = "") -> void:
+	overlay_open = false
 	if except != "shop" and shop_open:
 		_close_shop()
 	if except != "storage" and storage_open:
@@ -3393,6 +3397,28 @@ func _close_bars() -> void:
 		player.set_process(true)
 
 
+## The transparent overlay map: a look at the country without leaving
+## the road. It is deliberately not a modal — the run is not frozen
+## for it — and _close_modals puts it away when a true screen opens.
+func toggle_overlay() -> void:
+	if player == null or phase != "play":
+		return
+	overlay_open = not overlay_open
+	if hud != null:
+		hud.queue_redraw()
+
+
+## The minimap's faces, cycled: standard, far, near, hidden. The
+## choice is a setting, not run state — it outlives the run.
+func cycle_minimap() -> void:
+	var mode := Hud.minimap_next_mode(int(Options.get_value("minimap_mode")))
+	Options.set_value("minimap_mode", mode)
+	Options.save()
+	Bus.toast.emit("Minimap: %s." % Hud.minimap_mode_name(mode))
+	if hud != null:
+		hud.queue_redraw()
+
+
 func toggle_map() -> void:
 	if world_map == null or player == null or phase == "creation":
 		return
@@ -3949,6 +3975,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_save(1)
 	elif event.is_action_pressed("map"):
 		toggle_map()
+	elif event.is_action_pressed("map_overlay"):
+		toggle_overlay()
+	elif event.is_action_pressed("minimap"):
+		cycle_minimap()
 	elif event.is_action_pressed("quick_load"):
 		_load_game(1)
 	elif event.is_action_pressed("toggle_help"):
