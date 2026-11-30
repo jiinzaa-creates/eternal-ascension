@@ -52,6 +52,7 @@ func _ready() -> void:
 	_professions_tests()
 	_loot_tests()
 	_itemization_property_tests()
+	_review_fix_tests()
 	_cultivation_tests()
 	_combat_tests()
 	_world_tests()
@@ -10671,3 +10672,50 @@ func _professions_tests() -> void:
 		"a certain failure still fails at full odds")
 	var protected: Dictionary = Crafting.new(DB).craft(certain, 1, 50000, 0, 1.0, 0.0)
 	check(bool(protected.get("ok", false)), "a zero chance cannot spoil the work")
+
+func _review_fix_tests() -> void:
+	print("[review fixes] the full-codebase review pass, pinned")
+	# The new-run leak: a fresh run inherits nothing of the old
+	# one's map or its tamed beast.
+	Game.visited_regions = [3, 7]
+	Game.tamed_beast = {"species_id": "beast.moonfang"}
+	Game.new_run()
+	check(Game.visited_regions.is_empty(), "a new run forgets the old run's regions")
+	check(Game.tamed_beast.is_empty(), "a new run leaves the old run's beast behind")
+	# Duplicate ids are recorded at index time, where they happen —
+	# a check over the finished index could never see one.
+	var fresh_db = load("res://core/db.gd").new()
+	fresh_db._index("review", [{"id": "dup"}, {"id": "dup"}, {"id": "solo"}])
+	check(fresh_db._duplicate_ids.size() == 1, "a duplicated id is recorded once, at index time")
+	check(String(fresh_db.by_id("review", "solo").get("id", "")) == "solo", "the index still serves clean ids")
+	# The forge pool law is generation's law: the ilvl window and
+	# the per-slot weights alike.
+	var high_gate: Dictionary = {}
+	for affix in DB.prefixes + DB.suffixes:
+		if int((affix as Dictionary).get("ilvl", 1)) >= 3 and high_gate.is_empty():
+			high_gate = affix
+	check(not high_gate.is_empty() and Crafting._pool_law(high_gate, "weapon", 0) == 0,
+		"the forge refuses an affix gated above the piece's window")
+	check(not high_gate.is_empty() and Crafting._pool_law(high_gate, "weapon", 99) == ItemGen.affix_weight(high_gate, "weapon"),
+		"the forge weighs an eligible affix exactly as generation does")
+	# One failure roll for every working: its bounds hold.
+	check(not Crafting.roll_fails(Rng.stream("review", 1), 0.0, 1.0), "a zero chance never fails")
+	check(Crafting.roll_fails(Rng.stream("review", 1), 1.0, 1.0), "a full chance always fails")
+	# The breakthrough estimate carries the composure term when
+	# the caller knows it, term for term with the attempt.
+	var stats := StatBlock.new(Attributes.new())
+	stats.rebuild({}, [], 1, 1.0)
+	var cultivation := Cultivation.new()
+	cultivation.root_tier = 3
+	check(cultivation.estimated_chance(stats, 0, 0, {}, 0.5) > cultivation.estimated_chance(stats, 0, 0, {}),
+		"composure raises the estimated chance by its term")
+	# Rarity colour is clamped at both ends.
+	check(ItemGen.rarity_color(99) == Color(ItemGen.RARITY_COLORS[ItemGen.RARITY_COLORS.size() - 1]),
+		"an over-grade rarity reads as the top grade's colour")
+	check(ItemGen.rarity_color(-2) == Color(ItemGen.RARITY_COLORS[0]),
+		"an under-grade rarity reads as the base grade's colour")
+	# One loot-material vocabulary.
+	check(Loot.DROP_MATERIALS == ["herb", "ore", "marrow"], "the drop-material vocabulary is the three standing kinds")
+	# The branch member gate reads its number from the data.
+	check(PlayerSect.branch_min_members() == 4, "the branch member gate is the data's declared four")
+
