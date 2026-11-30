@@ -7179,6 +7179,33 @@ func _run() -> void:
 	check(not main.dialogue_open, "the cursor's ENTER path takes its leave")
 	check(player.is_physics_processing() and player.is_processing(), "and closing hands the body back")
 
+	# --- UI Milestone 18: toasts learn their kinds --------------------------------------
+	var m18_hud: Hud = main.hud
+	m18_hud._toasts.clear()
+	m18_hud._push_toast("A quiet word.", "routine")
+	m18_hud._push_toast("A quiet word.", "routine")
+	check(m18_hud._toasts.size() == 1, "a repeated toast refreshes instead of stacking")
+	for i in 5:
+		m18_hud._push_toast("Routine %d." % i, "routine")
+	check(m18_hud._toasts.size() == 6, "the list caps at six")
+	m18_hud._push_toast("A boss has fallen.", "progression")
+	check(m18_hud._toasts.size() == 6 and String((m18_hud._toasts[5] as Dictionary).get("kind", "")) == "progression",
+		"a typed toast evicts the oldest routine at the cap")
+	var m18_density: Variant = Options.get_value("toast_density")
+	Options.set_value("toast_density", 0)
+	m18_hud._toasts.clear()
+	m18_hud._push_toast("Routine under quiet.", "routine")
+	m18_hud._push_toast("Typed under quiet.", "reward")
+	check(m18_hud._toasts.size() == 1, "the quiet density keeps only the typed kinds")
+	Options.set_value("toast_density", m18_density)
+	m18_hud._toasts.clear()
+	main._on_item_picked({"id": "item.test_common", "name": "Common", "rarity": 0, "slot": "material"})
+	check(m18_hud._toasts.is_empty(), "a common pickup stays quiet")
+	main._on_item_picked({"id": "item.unique.test", "name": "Relic", "rarity": 3, "slot": "weapon"})
+	check(m18_hud._toasts.size() == 1 and String((m18_hud._toasts[0] as Dictionary).get("kind", "")) == "reward",
+		"a unique find announces itself as a reward")
+	m18_hud._toasts.clear()
+
 	main.queue_free()
 	await get_tree().process_frame
 
