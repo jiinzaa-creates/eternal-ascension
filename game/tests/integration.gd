@@ -6856,6 +6856,30 @@ func _run() -> void:
 	player.technique_ids = m11_saved_ids
 	player.technique_xp = m11_saved_xp
 
+	# --- UI Milestone 12 Part A: the cultivation interface -------------------------
+	main.toggle_cultivation()
+	check(main.cultivation_open, "C's new law: the cultivation interface opens")
+	var m12_rows: Array = main.cultivation_screen_rows()
+	var m12_has_meridian := false
+	var m12_has_root := false
+	for row_value in m12_rows:
+		var row: Dictionary = row_value
+		if String(row.get("detail", "")).contains("Lung Meridian"):
+			m12_has_meridian = true
+		if String(row.get("label", "")) == "Root":
+			m12_has_root = true
+	check(m12_has_meridian, "the screen names every meridian — the Lung stands in the list")
+	check(m12_has_root, "the screen shows the root itself, not only its tier")
+	main.toggle_cultivation()
+	check(not main.cultivation_open, "and it closes")
+	var m12_saved_realm := player.cultivation.realm
+	player.cultivation.realm = 3
+	player.rebuild_stats()
+	check(player._lifespan_years() == player.stats.lifespan_years() and player._lifespan_years() > 0,
+		"one lifespan path: the Record's number is the StatBlock's number")
+	player.cultivation.realm = m12_saved_realm
+	player.rebuild_stats()
+
 	main.queue_free()
 	await get_tree().process_frame
 

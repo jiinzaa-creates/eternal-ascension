@@ -8500,7 +8500,7 @@ func _options_tests() -> void:
 	check(options.adjust_volume(-500) == 0, "volume stops at silence")
 
 	# Bindings: defaults come from Settings, conflicts displace, unbind clears.
-	check(Options.REBINDABLE.size() == 25, "the controls page owns twenty-five keys")
+	check(Options.REBINDABLE.size() == 26, "the controls page owns twenty-six keys")
 	check(options.binding_of("open_record") == KEY_F5, "the cultivator's record starts on F5")
 	check(not Options.REBINDABLE.has("open_library") and not Options.REBINDABLE.has("open_realms"), "the record's tabs share one key, not five")
 
