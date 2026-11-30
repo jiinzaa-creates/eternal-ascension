@@ -76,7 +76,9 @@ var _shop_mode := "buy"
 ## stones a rebuild or a load would strand are refunded first.
 var auction_lots: Array = []
 var auction_day := -1
-var _sell_base := 0
+var shop_index := 0
+var shop_qty := 1
+var shop_arm := ""
 ## Navigation: known destinations, the travel overlay and the current waypoint.
 var travel_panel: TravelPanel
 var travel_open := false
@@ -1586,21 +1588,32 @@ func _close_shop() -> void:
 		player.set_process(true)
 
 
-func _show_shop(mode: String) -> void:
-	if shop_panel == null or player == null:
-		return
-	_shop_mode = mode
+## The stall's full rows for a mode (Milestone 15): the whole
+## stock, the whole satchel — no last-six window, no hidden tail.
+## Sell rows carry their absolute satchel index; the selection's
+## stackable buy row reads its chosen quantity.
+func shop_rows() -> Array:
 	var rows: Array = []
-	if mode == "buy":
-		for item in _active_merchant().stock:
+	if player == null:
+		return rows
+	if _shop_mode == "buy":
+		var stock: Array = _active_merchant().stock
+		for i in stock.size():
+			var item: Dictionary = stock[i]
+			var count := int(item.get("count", 1))
+			var name := String(item.get("name", "?"))
+			var price := _shop_price(item)
+			if i == shop_index and count > 1:
+				name += " ×%d of %d (←/→)" % [clampi(shop_qty, 1, count), count]
+				price *= clampi(shop_qty, 1, count)
+			elif count > 1:
+				name += " ×%d" % count
 			rows.append({
-				"name": String(item.get("name", "?")),
-				"price": _shop_price(item),
+				"name": name,
+				"price": price,
 				"color": "#" + ItemGen.rarity_color(int(item.get("rarity", 0))).to_html(false),
 			})
-		_sell_base = 0
-	elif mode == "auction":
-		_sell_base = 0
+	elif _shop_mode == "auction":
 		for lot in auction_lots:
 			var lot_item: Dictionary = (lot as Dictionary).get("item", {})
 			var leader := String((lot as Dictionary).get("leader", ""))
@@ -1615,15 +1628,31 @@ func _show_shop(mode: String) -> void:
 				"color": "#" + ItemGen.rarity_color(int(lot_item.get("rarity", 0))).to_html(false),
 			})
 	else:
-		_sell_base = maxi(0, player.inventory.size() - 6)
-		for i in range(_sell_base, player.inventory.size()):
+		for i in player.inventory.size():
 			var item: Dictionary = player.inventory[i]
 			rows.append({
 				"name": Items.label(item),
 				"price": _sell_value(item),
 				"color": "#" + ItemGen.rarity_color(int(item.get("rarity", 0))).to_html(false),
+				"inv_index": i,
 			})
-	shop_panel.setup(mode, _shop_title(), rows, Game.spirit_stones)
+	return rows
+
+
+func _show_shop(mode: String) -> void:
+	if shop_panel == null or player == null:
+		return
+	_shop_mode = mode
+	var count := 0
+	match mode:
+		"buy":
+			count = _active_merchant().stock.size()
+		"auction":
+			count = auction_lots.size()
+		_:
+			count = player.inventory.size()
+	shop_index = clampi(shop_index, 0, maxi(0, count - 1))
+	shop_panel.setup(mode, _shop_title(), shop_rows(), Game.spirit_stones, shop_index)
 
 
 func _active_merchant() -> Merchant:
@@ -1684,20 +1713,36 @@ func _buy_index(index: int) -> void:
 	if index < 0 or index >= _active_merchant().stock.size():
 		return
 	var item: Dictionary = _active_merchant().stock[index]
-	var price := _shop_price(item)
+	# Quantity (Milestone 15): a stackable lot can be bought in
+	# part — the price is the unit curve times the count taken,
+	# and a partial take leaves the rest on the stall.
+	var count := int(item.get("count", 1))
+	var qty := clampi(shop_qty, 1, count)
+	var price := _shop_price(item) * qty
 	if not Economy.can_afford(Game.spirit_stones, price):
 		Bus.toast.emit("Not enough spirit stones: %d needed." % price)
 		return
 	Game.spirit_stones -= price
-	_active_merchant().take(index)
+	if qty >= count:
+		_active_merchant().take(index)
+		player.pick_up(item)
+	else:
+		var bought: Dictionary = item.duplicate(true)
+		bought["count"] = qty
+		var remaining: Dictionary = item.duplicate(true)
+		remaining["count"] = count - qty
+		_active_merchant().stock[index] = remaining
+		player.pick_up(bought)
 	_record_world_event("trade", 1)
 	_report_quests("trade", "market", 1)
-	player.pick_up(item)
-	Bus.toast.emit("Bought %s for %d spirit stones." % [String(item.get("name", "item")), price])
+	Bus.toast.emit("Bought %s%s for %d spirit stones." % [
+		String(item.get("name", "item")), " ×%d" % qty if qty > 1 else "", price])
+	shop_qty = 1
 	_show_shop("buy")
 
 
 func _sell_index(index: int) -> void:
+	shop_arm = ""
 	if index < 0 or index >= player.inventory.size():
 		return
 	var item: Dictionary = player.inventory[index]
@@ -1717,6 +1762,98 @@ func _sell_index(index: int) -> void:
 	Game.spirit_stones += price
 	Bus.player_stats_changed.emit()
 	Bus.toast.emit("Sold %s for %d spirit stones." % [Items.label(item), price])
+	_show_shop("sell")
+
+
+## What the forge can see (Milestone 15): material totals from
+## the satchel — the only purse crafting spends from — and from
+## the stash, labelled as in store so the header never promises
+## what the spend law won't do.
+func forge_material_totals() -> Dictionary:
+	var satchel := Crafting.material_counts(player.inventory if player != null else [])
+	var stash := Crafting.material_counts(storage.items)
+	var satchel_total := 0
+	for key in satchel:
+		satchel_total += int(satchel[key])
+	var stash_total := 0
+	for key in stash:
+		stash_total += int(stash[key])
+	return {"satchel_kinds": satchel.size(), "satchel_total": satchel_total, "stash_total": stash_total}
+
+
+## ENTER at the stall (Milestone 15): the selection acts — buy,
+## bid, or sell through the valuable-sale arm.
+func _shop_act_selected() -> void:
+	var rows := shop_rows()
+	if shop_index < 0 or shop_index >= rows.size():
+		return
+	match _shop_mode:
+		"buy":
+			_buy_index(shop_index)
+		"auction":
+			_auction_bid(shop_index)
+		_:
+			_sell_selected(int(rows[shop_index].get("inv_index", -1)))
+
+
+## A prized sale takes two presses (Milestone 15): the first
+## names the piece and its price, the second lets it go. Any
+## other sale stays one press, exactly as before.
+func _sell_selected(inv_index: int) -> void:
+	if inv_index < 0 or inv_index >= player.inventory.size():
+		return
+	var item: Dictionary = player.inventory[inv_index]
+	var price := _sell_value(item)
+	var arm_key := "%d:%s" % [inv_index, String(item.get("id", ""))]
+	if (int(item.get("rarity", 0)) >= 2 or price >= 200) and shop_arm != arm_key:
+		shop_arm = arm_key
+		Bus.toast.emit("A prized piece. Press ENTER again to sell %s for %d stones." % [Items.label(item), price])
+		return
+	shop_arm = ""
+	_sell_index(inv_index)
+
+
+## The satchel's junk: common, unlocked, and not on the body.
+func _junk_sales() -> Dictionary:
+	var worn_ids: Dictionary = {}
+	for key in player.equipment:
+		var worn: Dictionary = player.equipment[key]
+		if not worn.is_empty():
+			worn_ids[String(worn.get("id", ""))] = true
+	var indices: Array = []
+	var total := 0
+	for i in player.inventory.size():
+		var item: Dictionary = player.inventory[i]
+		if int(item.get("rarity", 0)) != 0 or Items.is_locked(item):
+			continue
+		if worn_ids.has(String(item.get("id", ""))):
+			continue
+		indices.append(i)
+		total += _sell_value(item)
+	return {"indices": indices, "total": total}
+
+
+## Sell every piece of junk at once (Milestone 15) — itself a
+## prized-scale act, so it arms like one.
+func _sell_all_junk() -> void:
+	var junk := _junk_sales()
+	var indices: Array = junk["indices"]
+	if indices.is_empty():
+		Bus.toast.emit("No junk to sell — nothing common and loose in the satchel.")
+		return
+	if shop_arm != "junk":
+		shop_arm = "junk"
+		Bus.toast.emit("Sell %d junk pieces for %d stones? Press %s again." % [
+			indices.size(), int(junk["total"]), Options.binding_label("use_item")])
+		return
+	shop_arm = ""
+	indices.reverse()
+	for i in indices:
+		var item: Dictionary = player.inventory[i]
+		Game.spirit_stones += _sell_value(item)
+		player.inventory.remove_at(i)
+	Bus.player_stats_changed.emit()
+	Bus.toast.emit("Sold %d junk pieces for %d spirit stones." % [indices.size(), int(junk["total"])])
 	_show_shop("sell")
 
 
@@ -4189,6 +4326,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_shop()
 			return
 		if event.is_action_pressed("shop_mode"):
+			shop_index = 0
+			shop_qty = 1
+			shop_arm = ""
 			if _shop_mode == "buy":
 				_show_shop("sell")
 			elif _shop_mode == "sell" and _auction_available():
@@ -4197,14 +4337,54 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				_show_shop("buy")
 			return
+		# The selection (Milestone 15): arrows walk the whole
+		# stock or satchel; ENTER trades; number keys act on the
+		# visible rows as they always have.
+		var shop_row_count := shop_rows().size()
+		if event.is_action_pressed("ui_down"):
+			shop_index = mini(shop_index + 1, maxi(0, shop_row_count - 1))
+			shop_qty = 1
+			shop_arm = ""
+			_show_shop(_shop_mode)
+			return
+		if event.is_action_pressed("ui_up"):
+			shop_index = maxi(0, shop_index - 1)
+			shop_qty = 1
+			shop_arm = ""
+			_show_shop(_shop_mode)
+			return
+		if _shop_mode == "buy" and shop_index < _active_merchant().stock.size():
+			var stock_count := int((_active_merchant().stock[shop_index] as Dictionary).get("count", 1))
+			if stock_count > 1 and event.is_action_pressed("ui_right"):
+				shop_qty = mini(shop_qty + 1, stock_count)
+				_show_shop(_shop_mode)
+				return
+			if stock_count > 1 and event.is_action_pressed("ui_left"):
+				shop_qty = maxi(1, shop_qty - 1)
+				_show_shop(_shop_mode)
+				return
+		if event.is_action_pressed("accept"):
+			_shop_act_selected()
+			return
+		if _shop_mode == "sell" and event.is_action_pressed("use_item"):
+			_sell_all_junk()
+			return
 		for i in 6:
 			if event.is_action_pressed("skill_%d" % (i + 1)):
-				if _shop_mode == "buy":
-					_buy_index(i)
-				elif _shop_mode == "auction":
-					_auction_bid(i)
-				else:
-					_sell_index(_sell_base + i)
+				var view := get_viewport_rect().size
+				var first := int(UiFrame.list_window(shop_row_count,
+					clampi(shop_index, 0, maxi(0, shop_row_count - 1)),
+					ShopPanel.visible_capacity(view))["first"])
+				var target := first + i
+				if target < shop_row_count:
+					shop_index = target
+					shop_qty = 1
+					if _shop_mode == "buy":
+						_buy_index(target)
+					elif _shop_mode == "auction":
+						_auction_bid(target)
+					else:
+						_sell_index(int(shop_rows()[target].get("inv_index", -1)))
 				return
 		return
 

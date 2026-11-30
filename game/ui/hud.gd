@@ -1988,7 +1988,12 @@ func draw_forge(player: Player) -> void:
 	for i in modes.size():
 		tabs += ("[%s] " % modes[i]) if i == mode else (" %s  " % modes[i])
 	_text(origin + Vector2(160.0, 32.0), tabs + "   TAB switches", 11, MUTED)
-	_text(origin + Vector2(22.0, 52.0), "↑/↓ choose    ENTER work    E — close", 11, Color("#6b7b84"))
+	var totals: Dictionary = host.forge_material_totals()
+	var context_line := "↑/↓ choose    ENTER work    E — close    ·    %d stones    ·    materials: %d kinds, %d held in the satchel (the forge spends from the satchel)" % [
+		Game.spirit_stones, int(totals.get("satchel_kinds", 0)), int(totals.get("satchel_total", 0))]
+	if int(totals.get("stash_total", 0)) > 0:
+		context_line += "    ·    %d more in the stash, in store" % int(totals.get("stash_total", 0))
+	_text(origin + Vector2(22.0, 52.0), context_line, 11, Color("#6b7b84"))
 	_text(origin + Vector2(430.0, 52.0), Professions.progress_text(Game.professions, "profession.smith", DB), 11, Color("#d8c070"))
 
 	var rows: Array = host.forge_rows()
