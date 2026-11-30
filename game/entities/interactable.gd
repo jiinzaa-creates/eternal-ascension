@@ -375,6 +375,3 @@ func _draw() -> void:
 			]), Color("#c8f0e0", 0.8))
 			draw_circle(Vector2(4, -6), 9.0, Color("#bff0d8", 0.18 + pulse * 0.12))
 
-
-func display_label_short() -> String:
-	return label

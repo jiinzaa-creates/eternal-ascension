@@ -48,10 +48,6 @@ static func type_id_for(item: Dictionary) -> String:
 	return DEFAULT_TYPE
 
 
-static func type_for_item(item: Dictionary) -> Dictionary:
-	return find(type_id_for(item))
-
-
 static func moves(type_id: String) -> Array:
 	return find(type_id).get("moves", [])
 

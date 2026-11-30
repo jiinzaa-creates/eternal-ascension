@@ -56,7 +56,6 @@ func _page_rect(want_w: float, want_h: float) -> Rect2:
 var host: Node
 var _font: Font
 var _toasts: Array = []
-var _help_visible := true
 ## The HUD draws live values, but sixty redraws a second buys nothing a player
 ## can see. Thirty is the authored cap; tests read `redraw_requests` to prove it.
 const REDRAW_HZ := 30.0
@@ -75,7 +74,6 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_font = ThemeDB.fallback_font
 	Bus.toast.connect(_on_toast)
-	Bus.help_toggled.connect(func(visible: bool) -> void: _help_visible = visible)
 	queue_redraw()
 
 
@@ -115,7 +113,7 @@ func _process(delta: float) -> void:
 
 
 func _text(pos: Vector2, text: String, font_size: int = 14, color: Color = INK) -> void:
-	draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+	UiFrame.text(self, _font, pos, text, font_size, color)
 
 
 func _text_width(text: String, font_size: int) -> float:
@@ -139,15 +137,7 @@ func _item_color(item: Dictionary) -> Color:
 		return Color("#f0d080")
 	if Items.is_broken(item):
 		return Color("#d06060")
-	var rarity := clampi(int(item.get("rarity", 0)), 0, ItemGen.RARITY_COLORS.size() - 1)
-	return Color(ItemGen.RARITY_COLORS[rarity])
-
-
-func _bar(pos: Vector2, bar_size: Vector2, ratio: float, color: Color, label: String) -> void:
-	draw_rect(Rect2(pos, bar_size), Color("#000000", 0.55))
-	draw_rect(Rect2(pos, Vector2(bar_size.x * clampf(ratio, 0.0, 1.0), bar_size.y)), color)
-	draw_rect(Rect2(pos, bar_size), UiFrame.BRONZE_DIM, false, 1.0)
-	_text(pos + Vector2(bar_size.x + 8.0, bar_size.y - 1.0), label, 12, MUTED)
+	return ItemGen.rarity_color(int(item.get("rarity", 0)))
 
 
 func _draw() -> void:
@@ -276,237 +266,6 @@ func _orb(center: Vector2, radius: float, ratio: float, liquid: Color) -> void:
 		var a := PI * 0.25 + float(k) * PI * 0.5
 		var dir := Vector2(cos(a), sin(a))
 		draw_line(center + dir * (radius + 2.0), center + dir * (radius + 6.0), UiFrame.BRONZE_DIM, 1.5)
-
-func draw_statuses(player: Player) -> void:
-	var labels := Status.labels(player.statuses)
-	if labels.is_empty():
-		return
-	var x := 24.0
-	var y := size.y - 132.0
-	_text(Vector2(x, y), "Status:", 11, MUTED)
-	var cursor := x + _text_width("Status: ", 11)
-	var index := 0
-	for entry in player.statuses:
-		if typeof(entry) != TYPE_DICTIONARY:
-			continue
-		var status_id := String((entry as Dictionary).get("id", ""))
-		if not Status.is_valid(status_id):
-			continue
-		var label := String(labels[index]) if index < labels.size() else Status.name_of(status_id)
-		_text(Vector2(cursor, y), label, 11, Status.color(status_id))
-		cursor += _text_width(label, 11) + 14.0
-		index += 1
-
-
-func draw_world_panel(player: Player) -> void:
-	var w := size.x
-	var x := w - 316.0
-	var y := 28.0
-	_panel(Rect2(x - 12.0, y - 22.0, 316.0, 212.0))
-	_text(Vector2(x, y), "%s   %s" % [Clock.label(), Weather.label()], 13, MUTED)
-	y += 18.0
-	var tiding: String = host.world_event_line()
-	if tiding == "":
-		_text(Vector2(x, y), "Tiding: a quiet day", 11, MUTED)
-	else:
-		_text(Vector2(x, y), _fit("Tiding: " + tiding, 11, 292.0), 11, Color(host.world_event_color()))
-	y += 18.0
-	var happening: String = host.occurrence_line()
-	if happening != "":
-		_text(Vector2(x, y), _fit(happening, 11, 292.0), 11, Color("#e0c8a0"))
-		y += 18.0
-	_text(Vector2(x, y), _fit("%s   %s   Kills %d   Karma %d" % [
-		player.display_name, host.current_biome_name(), Game.kills, Game.karma], 11, 292.0), 11, MUTED)
-	y += 18.0
-	if Realms.can_spirit_scan(player.cultivation.realm):
-		var sensed := _sensed_foe_line(player)
-		if sensed != "":
-			_text(Vector2(x, y), _fit(sensed, 11, 292.0), 11, Color("#9fd8e0"))
-			y += 18.0
-	UiFrame.divider(self, x, x + 292.0, y - 9.0)
-	_text(Vector2(x, y), "Spirit stones: %d" % Game.spirit_stones, 13, Color("#d8c070"))
-	y += 18.0
-	var weapon: Dictionary = player.equipment.get("weapon", {})
-	var category := player.weapon_type_name()
-	if weapon.is_empty():
-		_text(Vector2(x, y), "Weapon: unarmed · %s" % category, 12, MUTED)
-	else:
-		var condition := Items.durability_ratio(weapon)
-		var weapon_label := "%s · %s" % [String(weapon.get("name", "?")), category]
-		if condition <= 0.0:
-			weapon_label += " · BROKEN"
-		elif condition < 0.999:
-			weapon_label += " · %d%%" % roundi(condition * 100.0)
-		var weapon_color := Color(ItemGen.RARITY_COLORS[int(weapon.get("rarity", 0))])
-		if condition <= 0.0:
-			weapon_color = Color("#d06060")
-		_text(Vector2(x, y), weapon_label, 12, weapon_color)
-	y += 18.0
-	var armor_condition := player.gear_condition("armor")
-	var armor_note := ""
-	if armor_condition <= 0.0:
-		armor_note = "   ARMOUR BROKEN"
-	elif armor_condition < 0.999:
-		armor_note = "   armour %d%%" % roundi(armor_condition * 100.0)
-	_text(Vector2(x, y), "Weapon dmg %d   Armor %d%s" % [int(player.weapon_damage()), int(player.armor()), armor_note], 12, Color("#d06060") if armor_condition <= 0.0 else MUTED)
-	y += 18.0
-	UiFrame.divider(self, x, x + 292.0, y - 9.0)
-	var next_move := player.next_move_name()
-	if next_move != "":
-		_text(Vector2(x, y), "Next strike: %s  (%d/%d)" % [
-			next_move, player.next_combo_step() + 1, Weapons.moves(player.weapon_type_id()).size()
-		], 11, MUTED)
-	y += 18.0
-	# Guard reads straight from the stance the damage path uses, so the HUD can
-	# never promise a ward the body is not holding.
-	var stance := player.guard_state()
-	var stance_color := MUTED
-	if stance == "parry":
-		stance_color = Color("#ffe08a")
-	elif stance == "broken":
-		stance_color = Color("#e07070")
-	elif stance == "block":
-		stance_color = Color("#9fd0ff")
-	_text(Vector2(x, y), "Guard: %s   (hold CTRL / MMB)" % Defense.label(stance), 11, stance_color)
-	y += 18.0
-	# Live body arts read from the same entries the stat pipeline is fed, so the
-	# HUD cannot show a buff that is not in the numbers.
-	var buffs: Array = player.active_buff_labels()
-	if buffs.is_empty():
-		_text(Vector2(x, y), "Body art: none", 11, MUTED)
-	else:
-		_text(Vector2(x, y), "Body art: " + ", ".join(buffs), 11, Color("#e0c070"))
-
-
-## Compass to the chosen waypoint, with the distance to it.
-## Spirit scan (Nascent Soul+): the nearest living foe within sense
-## range, read plainly — name and the state of its body.
-func _sensed_foe_line(player: Player) -> String:
-	var best: Dummy = null
-	var best_distance := 900.0
-	for node in get_tree().get_nodes_in_group("enemy"):
-		var body := node as Dummy
-		if body == null or body.state == "dead":
-			continue
-		var distance := player.global_position.distance_to(body.global_position)
-		if distance < best_distance:
-			best_distance = distance
-			best = body
-	if best == null:
-		return ""
-	var label := "Sense: %s · HP %d%%" % [best.display_name, roundi(100.0 * best.hp / maxf(1.0, best.hp_max))]
-	if best.is_boss:
-		label += " · BOSS"
-	return label
-
-
-func draw_waypoint(player: Player) -> void:
-	var target: Vector2 = host.waypoint_position
-	if target == Vector2.ZERO or String(host.phase) == "realm":
-		return
-	var distance := target.distance_to(player.global_position)
-	var angle := Travel.bearing(player.global_position, target)
-	var w := 230.0
-	var x := size.x * 0.5 - w * 0.5
-	var y := 14.0
-	_panel(Rect2(x, y, w, 30.0))
-	draw_set_transform(Vector2(x + 20.0, y + 15.0), angle, Vector2.ONE)
-	draw_colored_polygon(PackedVector2Array([Vector2(8, 0), Vector2(-5, 5), Vector2(-5, -5)]), ACCENT)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	_text(Vector2(x + 38.0, y + 19.0), "%s · %s" % [String(host.waypoint_name), Travel.distance_label(distance)], 12, INK)
-
-
-func draw_quest(_player: Player) -> void:
-	var lines: Array = []
-	var quests: QuestLog = host.quests as QuestLog
-	if quests != null and quests.is_valid():
-		lines = quests.tracker_lines(2)
-	var stories: SectStorylines = host.storylines as SectStorylines
-	if stories != null:
-		lines.append_array(stories.tracker_lines(1))
-	if lines.is_empty():
-		return
-	var w := size.x
-	var y := 210.0
-	var width := 316.0
-	_panel(Rect2(w - 316.0 - 12.0, y - 22.0, width, 22.0 + float(lines.size()) * 18.0))
-	for i in lines.size():
-		var line := String(lines[i])
-		var color := INK
-		if line.begins_with("QUEST — "):
-			color = Color("#d8c070")
-		elif line.begins_with("STORY — "):
-			color = Color("#a8d8c0")
-		_text(Vector2(w - 316.0, y + float(i) * 18.0), _fit(line, 12, 292.0), 12, color)
-
-
-## The travelling party, under the quest line: each member's name, trade, realm,
-## bond and health. Every number comes from the body itself, so the panel cannot
-## disagree with the fight happening behind it.
-## The right-hand stack starts below the quest tracker, which grows with a
-## second live quest. One fixed offset would let the two panels overlap.
-func _side_panel_y() -> float:
-	var extra := 0.0
-	if host.quests != null:
-		extra += maxf(0.0, float(host.quests.tracker_lines(2).size() - 2) * 18.0)
-	if host.storylines != null:
-		extra += float(host.storylines.tracker_lines(1).size()) * 18.0
-	return 296.0 + extra
-
-
-func draw_party(player: Player) -> void:
-	var members: Array = host.party_members()
-	if members.is_empty():
-		return
-	var x := size.x - 316.0
-	var y := _side_panel_y()
-	var height := 34.0 + float(members.size()) * 34.0
-	_panel(Rect2(x - 12.0, y - 22.0, 316.0, height))
-	_text(Vector2(x, y), "PARTY  %s" % Party.slots_label(members.size(), player.stats.party_slots()), 12, ACCENT)
-	y += 20.0
-	for value in members:
-		var npc := value as Npc
-		if npc == null:
-			continue
-		_text(Vector2(x, y), _fit("%s · %s" % [npc.display_name, npc.role], 11, 206.0), 11, INK)
-		var ratio := clampf(npc.hp / maxf(1.0, npc.hp_max), 0.0, 1.0)
-		_bar(Vector2(x + 214.0, y - 9.0), Vector2(64.0, 8.0), ratio, Color("#79d0a0"), "")
-		y += 17.0
-		_text(Vector2(x, y), "%s · %s · %d/%d HP" % [
-			String(DB.realm(npc.realm).get("name", "Realm %d" % npc.realm)),
-			npc.bond_label(), roundi(npc.hp), roundi(npc.hp_max)], 10, MUTED)
-		y += 17.0
-
-
-## The holding yard at a glance, under the party: who is kept, how loyal they
-## are and what the yard yields. Empty and unremarkable until the player takes
-## someone, and never louder than the fight it sits beside.
-func draw_captives(player: Player) -> void:
-	var rows: Array = host.captive_rows()
-	if rows.is_empty() and Game.notoriety <= 0:
-		return
-	var members: Array = host.party_members()
-	var x := size.x - 316.0
-	var y := _side_panel_y()
-	if not members.is_empty():
-		y += 34.0 + float(members.size()) * 34.0
-	var shown := mini(rows.size(), 3)
-	var height := 58.0 + float(shown) * 18.0 + (16.0 if rows.size() > shown else 0.0)
-	_panel(Rect2(x - 12.0, y - 22.0, 316.0, height))
-	_text(Vector2(x, y), "CAPTIVES  %d/%d · %s" % [rows.size(), Captivity.max_held(),
-		Captivity.policy_name(Game.captive_policy)], 12, ACCENT)
-	var legal_colour := Color("#d06060") if Captivity.wanted(Game.notoriety) else MUTED
-	_text(Vector2(x + 198.0, y), "%s %d" % [Captivity.legal_label(Game.notoriety), Game.notoriety], 11, legal_colour)
-	y += 20.0
-	for i in shown:
-		var entry: Dictionary = rows[i]
-		var line := "%s · %s (%d) · %d stones" % [String(entry["name"]), String(entry["band"]),
-			int(entry["loyalty"]), int(entry["labor"])]
-		_text(Vector2(x, y), _fit(line, 11, 290.0), 11, Color(String(entry["colour"])))
-		y += 18.0
-	if rows.size() > shown:
-		_text(Vector2(x, y), "+%d more · L ledger" % (rows.size() - shown), 10, MUTED)
-
 
 ## The ledger: one row per person held, with the terms, the escape chance and
 ## what the watch would pay. Play is frozen while it is open, because deciding a
@@ -917,7 +676,7 @@ func draw_sect_ledger(player: Player) -> void:
 ## The sect seat: the gate board as a page of choices — swear, renounce,
 ## learn the house's art, attune to its method, or buy standing with gifts.
 func draw_sect_seat(player: Player) -> void:
-	if not bool(host.sect_seat_open):
+	if not bool(host.sect_seat_tab_open):
 		return
 	var view := get_viewport_rect().size
 	draw_rect(Rect2(Vector2.ZERO, view), Color("#06080a", 0.86))
@@ -1843,22 +1602,6 @@ func draw_techniques(player: Player) -> void:
 	_text(Vector2(x, y + 62.0), _fit(line, 10, slot_size.x * 6.0), 10, ACCENT)
 
 
-func draw_inventory(player: Player) -> void:
-	var w := size.x
-	var y := 290.0
-	_panel(Rect2(w - 316.0 - 12.0, y - 22.0, 316.0, 170.0))
-	_text(Vector2(w - 316.0, y), "Satchel  (%d items, %d kinds)" % [Items.total_count(player.inventory), player.inventory.size()], 13, INK)
-	_text(Vector2(w - 96.0, y), Inventory.sort_label(player.inventory_sort), 11, MUTED)
-	y += 20.0
-	# The satchel's own order, so the strip and the grid never disagree.
-	var shown: Array = player.inventory.slice(0, 6)
-	for item in shown:
-		_text(Vector2(w - 316.0, y), Items.label(item), 12, _item_color(item))
-		y += 17.0
-	if player.inventory.is_empty():
-		_text(Vector2(w - 316.0, y), "Empty. Kill something.", 12, MUTED)
-
-
 ## The satchel screen: a 6x5 grid of everything carried, the worn slots beside
 ## it, and — for a piece of gear — exactly what the stat pipeline would gain or
 ## lose. It never equips by itself; ENTER goes through Player.equip(), the same
@@ -1946,10 +1689,7 @@ func draw_gear(player: Player) -> void:
 			_text(Vector2(cx, cy), "No effect you know how to draw out.", 11, MUTED)
 			return
 		var amount := Alchemy.effect_amount(effect, chosen)
-		var effect_id := String(effect.get("id", ""))
-		var line := ("Purges %.0f contamination" % amount) if effect_id == "cleanse" \
-			else ("Restores %.0f %s" % [amount, String(Alchemy.EFFECT_LABELS.get(effect_id, effect_id))])
-		_text(Vector2(cx, cy), line, 12, ACCENT)
+		_text(Vector2(cx, cy), Alchemy.effect_line(effect, amount), 12, ACCENT)
 		cy += 20.0
 		_text(Vector2(cx, cy), "Potency x%.2f.  U drinks it." % Alchemy.potency_of(chosen), 11, Color("#8fd8a0"))
 		return
@@ -2389,127 +2129,6 @@ func draw_alchemy(player: Player) -> void:
 	_text(Vector2(cx, cy), "Pills are drunk from the satchel (I, then U).", 11, Color("#7f9098"))
 
 
-## The person in front of the body: the whole database entry, not a name plate.
-## It follows proximity instead of a key, so walking away closes it and no part
-## of the run has to pause for a glance.
-func draw_npc_dossier(_player: Player) -> void:
-	if host == null:
-		return
-	var npc := host.nearest_npc() as Npc
-	if npc == null:
-		return
-	var x := 24.0
-	var y := 334.0
-	var width := 432.0
-	UiFrame.page(self, Rect2(x - 12.0, y - 22.0, width, 302.0), PANEL_BG, Color("#5f7f8c", 0.45))
-	_text(Vector2(x, y), _fit("%s — %s" % [npc.display_name, npc.role], 15, 408.0), 15, ACCENT)
-	y += 20.0
-	var sect_part := ""
-	if String(npc.sect_id) != "":
-		sect_part = " · " + String(npc.sect_id)
-	var realm_name := String(DB.realm(npc.realm).get("name", "Realm %d" % npc.realm))
-	_text(Vector2(x, y), _fit("Realm %d — %s%s · nerve %s" % [
-		npc.realm, realm_name, sect_part, npc.nerve_label()], 11, 408.0), 11, MUTED)
-	y += 17.0
-	# Where the person stands on the ladder and how close the next rung is. This
-	# is derived from the seed and the day, not saved.
-	var cultivation := npc.progress_line()
-	if cultivation != "":
-		_text(Vector2(x, y), _fit(cultivation, 11, 408.0), 11, Color("#a8d8c0"))
-		y += 17.0
-	var heart := npc.town_bond_line()
-	if heart != "":
-		_text(Vector2(x, y), _fit(heart, 11, 408.0), 11, Color("#e8a8b8"))
-		y += 17.0
-	# An alarm replaces the routine line: what the body is doing about the threat
-	# matters more than what the hour had planned for it.
-	var routine := npc.activity_line()
-	var routine_color := Color("#9fb0b8")
-	if npc.reacting():
-		routine = npc.reaction_line()
-		routine_color = Color("#ffb08f")
-	elif npc.travelling():
-		routine += " · walking"
-	_text(Vector2(x, y), _fit(routine, 11, 408.0), 11, routine_color)
-	y += 17.0
-	_text(Vector2(x, y), npc.attrs.summary(), 11, INK)
-	y += 17.0
-	var root: Dictionary = DB.by_id("root", npc.root_id)
-	var purity := Roots.purity_label(float(root.get("purity", 0.5)))
-	_text(Vector2(x, y), _fit("Root: %s (tier %d, %s)   Body: %s" % [
-		npc.root_name(), npc.root_tier, purity, npc.physique_name()], 11, 408.0), 11, Color("#c8b8e8"))
-	y += 17.0
-	var walk_line := ""
-	if npc.physique_stage > 0:
-		walk_line += "Awakening: %s.  " % Physiques.stage_name(npc.physique_id, npc.physique_stage)
-	if npc.method_id != "":
-		walk_line += "Method: %s." % String(Methods.find(npc.method_id).get("name", npc.method_id))
-	if walk_line != "":
-		_text(Vector2(x, y), _fit(walk_line, 11, 408.0), 11, Color("#a8b8e8"))
-		y += 17.0
-	var arts: Array[String] = npc.technique_names()
-	_text(Vector2(x, y), _fit("Arts: " + (", ".join(arts) if not arts.is_empty() else "none"), 11, 408.0), 11, Color("#8fd8e8"))
-	y += 17.0
-	var worn: Array[String] = []
-	for slot in ["weapon", "armor", "ring", "necklace", "talisman", "artifact"]:
-		var piece: Variant = npc.gear.get(slot, {})
-		if typeof(piece) == TYPE_DICTIONARY and not (piece as Dictionary).is_empty():
-			worn.append(String((piece as Dictionary).get("name", String(slot))))
-	_text(Vector2(x, y), _fit("Gear: " + (", ".join(worn) if not worn.is_empty() else "nothing"), 11, 408.0), 11, Color("#d0b888"))
-	y += 17.0
-	var ambition: Array[String] = npc.goal_labels()
-	_text(Vector2(x, y), _fit("Goals: " + (", ".join(ambition) if not ambition.is_empty() else "none"), 11, 408.0), 11, Color("#d8c070"))
-	y += 17.0
-	var lately := npc.decision_line()
-	if lately != "":
-		_text(Vector2(x, y), _fit("Lately: " + lately, 11, 408.0), 11, Color("#a8c8b8"))
-		y += 17.0
-	var heart_record := Romance.record_for(Game.romance, npc.npc_id)
-	var heart_stage := String(heart_record.get("stage", ""))
-	if heart_stage != "":
-		var heart_line := "Heart: %s · since day %d" % [Romance.stage_label(heart_stage), int(heart_record.get("since", 0))]
-		var children: Array = heart_record.get("children", [])
-		if not children.is_empty():
-			var names: Array[String] = []
-			for child in children:
-				var born := int((child as Dictionary).get("born_day", Clock.day))
-				names.append("%s (%d)" % [String((child as Dictionary).get("name", "?")), int(Aging.age_for(born, Clock.day, 0))])
-			heart_line += " · children: " + ", ".join(names)
-		_text(Vector2(x, y), _fit(heart_line, 11, 408.0), 11, Color("#e8a8b8"))
-		y += 17.0
-	var memory: Dictionary = NpcDb.memory_entry(Game.npc_memory, npc.npc_id)
-	var bond: Dictionary = npc.bond_to_player()
-	var relation := "A stranger (%+d). E — talk." % int(bond.get("score", 0))
-	if bool(memory.get("met", false)):
-		relation = "Met %d× · day %d · %s · regard %+d (%s)" % [
-			int(memory.get("talks", 0)), int(memory.get("last_day", 0)),
-			Relationships.describe(int(bond.get("score", 0))),
-			npc.standing(), npc.standing_label()]
-	_text(Vector2(x, y), _fit(relation, 11, 408.0), 11, MUTED)
-	y += 16.0
-	# Which house this body answers to, and how that house currently reads the
-	# player: a guard's welcome is not only personal.
-	var faction := npc.faction_line()
-	if faction != "":
-		_text(Vector2(x, y), _fit(faction, 11, 408.0), 11, Color("#c8b8e8"))
-		y += 16.0
-	# The seat in the hall, which is a different question from the house's regard.
-	var station := npc.rank_line()
-	if station != "":
-		_text(Vector2(x, y), _fit(station, 11, 408.0), 11, Color("#d8c898"))
-		y += 16.0
-	# Authored ties take the footnote when a person has any: they are facts about
-	# two people, not numbers the run can warm up or grind down.
-	var footnote := "The sheet regenerates from the seed; memory is saved."
-	var footnote_color := Color("#5f7079")
-	if host != null:
-		var ties := String(host.npc_tie_line(npc))
-		if ties != "":
-			footnote = ties
-			footnote_color = Color("#c8b8e8")
-	_text(Vector2(x, y), _fit(footnote, 10, 408.0), 10, footnote_color)
-
-
 ## The storehouse: the satchel on the left, the shelves on the right. The cursor
 ## sits on one side and ENTER moves that stack across whole.
 func draw_storage(player: Player) -> void:
@@ -2620,25 +2239,6 @@ func draw_toasts() -> void:
 			Color(PANEL_BG, alpha * 0.9), Color(UiFrame.BRONZE_DIM, alpha))
 		_text(Vector2(x - width * 0.5, y), text, 13, Color(INK, alpha))
 		y -= 19.0
-
-
-func draw_help() -> void:
-	var lines := "WASD move · SHIFT sprint · LMB technique · RMB weapon strike · CTRL guard · SPACE dodge · F meditate · G tribulation · E interact · P party · H bind · L captives · J chronicle · K standings · Y sects · N ranks · O ledger · 7 council · 0 sect · . stories · , archive · Z blank page · C sheet · X settings · F10 worldwright's ledger · 1-6 slot · Q cycle · [ ] bar · B bars · I satchel (U drinks a pill) · M map · 8 save · 9 load · ` mute · ? hide"
-	var trade := "At a merchant: 1-6 buy/sell · TAB switch · E close · T travel · M map"
-	var pad := "Gamepad: left stick move · right stick aim · X attack · LS click guard · A dodge · B interact · Y meditate · RB sprint · LB shop · DPAD travel/waypoint"
-	# The skill bar owns the bottom 120 px. Help lives above it, wrapped to the
-	# window, instead of being drawn through the bar and each other.
-	var rows: Array[String] = []
-	for text in [lines, pad, trade]:
-		for row in _wrapped(String(text), 10, size.x - 48.0):
-			rows.append(String(row))
-	var row_height := 14.0
-	var top := size.y - 152.0 - row_height * float(rows.size())
-	UiFrame.panel(self, Rect2(12.0, top - 12.0, size.x - 24.0, row_height * float(rows.size()) + 18.0),
-		Color("#070b0d", 0.55))
-	for i in rows.size():
-		var colour := Color("#7b8b94") if i < rows.size() - 2 else Color("#6b7b84")
-		_text(Vector2(24.0, top + row_height * float(i) + 10.0), rows[i], 10, colour)
 
 
 func draw_creation(player: Player) -> void:
@@ -3026,7 +2626,7 @@ const LIST_PAGES := {
 	"council": {"open": "council_open", "index": "council_index", "rows": "council_rows",
 		"activate": "_council_activate", "size": Vector2(860.0, 520.0), "top": 112.0,
 		"step": 68.0, "off": -14.0, "height": 60.0, "width": -36.0},
-	"sect_seat": {"open": "sect_seat_open", "index": "sect_seat_index", "rows": "sect_seat_rows",
+	"sect_seat": {"open": "sect_seat_tab_open", "index": "sect_seat_index", "rows": "sect_seat_rows",
 		"activate": "_sect_seat_activate", "size": Vector2(860.0, 540.0), "top": 112.0,
 		"step": 50.0, "off": -14.0, "height": 44.0, "width": -36.0},
 	"player_sect": {"open": "player_sect_open", "index": "player_sect_index", "rows": "player_sect_rows",
@@ -3092,9 +2692,10 @@ func _any_page_open() -> bool:
 		return false
 	for flag in ["character_open", "settings_open", "gear_open", "shop_open", "travel_open",
 			"bars_open", "storage_open", "forge_open", "alchemy_open", "factions_open",
-			"sects_open", "hierarchy_open", "sect_ledger_open", "council_open", "sect_seat_open",
+			"sects_open", "hierarchy_open", "sect_ledger_open", "council_open", "sect_seat_tab_open",
 			"player_sect_open", "storylines_open", "narrative_open", "endgame_open",
-			"captives_open", "chronicle_open"]:
+			"captives_open", "chronicle_open", "companions_open", "record_open",
+			"debug_open", "dialogue_open"]:
 		if bool(host.get(flag)):
 			return true
 	var wm: Object = host.get("world_map")

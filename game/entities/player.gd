@@ -1237,7 +1237,6 @@ func _resolve_melee(attack: Dictionary, strike: Dictionary) -> void:
 					Vector2.ZERO, 0.0, 0.9, {}))
 		if dealt <= 0.0:
 			continue
-		Bus.damage_dealt.emit(dealt, enemy)
 		Bus.hit_landed.emit(enemy, dealt, critical, Status.id_of(status_payload))
 		Game.hitstop.punch(dealt, critical, heavy)
 		if lifesteal > 0.0 and not leeched:
@@ -2018,7 +2017,9 @@ func take_tribulation_damage(amount: float, _from: Vector2 = Vector2.ZERO) -> bo
 
 
 ## The chance the HUD shows at the peak. Zero below the peak, where no attempt
-## is possible; otherwise the same formula the attempt will roll.
+## is possible; otherwise the attempt's own formula, minus the composure
+## term — composure is earned inside the tribulation, so no honest
+## estimate can include it before the storm.
 func breakthrough_chance_estimate() -> float:
 	if not cultivation.is_peak() or cultivation.realm >= Realms.count():
 		return 0.0

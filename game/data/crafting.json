@@ -3,8 +3,7 @@
     {
       "id": "station.forge",
       "name": "Azure Forge",
-      "location": "forge",
-      "verb": "forge"
+      "location": "forge"
     }
   ],
   "recipes": [

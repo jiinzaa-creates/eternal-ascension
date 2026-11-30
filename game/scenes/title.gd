@@ -187,4 +187,4 @@ func _draw() -> void:
 
 
 func _text(at: Vector2, text: String, font_size: int, colour: Color) -> void:
-	draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, colour)
+	UiFrame.text(self, _font, at, text, font_size, colour)

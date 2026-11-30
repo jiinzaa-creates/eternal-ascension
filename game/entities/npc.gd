@@ -78,6 +78,10 @@ var party_stats: StatBlock = null
 var _party_cooldown := 0.0
 var _party_swing := 0.0
 var _party_flash := 0.0
+## Afflictions a companion carries, in the same shape the player and
+## every foe carry them — a blow's payload lands here too.
+var statuses: Array = []
+var _wander_counter := 0
 var _party_facing := Vector2.DOWN
 var _party_target: Node2D = null
 ## Every blow gets its own evade roll, so a body cannot be permanently unhittable
@@ -331,8 +335,12 @@ func _physics_process(delta: float) -> void:
 	else:
 		_idle_timer -= delta
 		if _idle_timer <= 0.0:
-			_idle_timer = randf_range(1.5, 4.0)
-			_wander = Vector2(randf_range(-18.0, 18.0), randf_range(-18.0, 18.0))
+			# Keyed like every other roll in the game, never the
+			# engine-global dice: the same id wanders the same way.
+			_wander_counter += 1
+			var wander_rng := Rng.stream("npc_wander", hash(npc_id), _wander_counter)
+			_idle_timer = wander_rng.randf_range(1.5, 4.0)
+			_wander = Vector2(wander_rng.randf_range(-18.0, 18.0), wander_rng.randf_range(-18.0, 18.0))
 		velocity = _wander
 	move_and_slide()
 
@@ -531,6 +539,7 @@ func _party_process(delta: float) -> void:
 	_party_cooldown = maxf(0.0, _party_cooldown - delta)
 	_party_swing = maxf(0.0, _party_swing - delta)
 	_party_flash = maxf(0.0, _party_flash - delta)
+	_tick_statuses(delta)
 	_party_target = _nearest_foe()
 	var speed := maxf(24.0, party_stats.move_speed() * 0.92)
 	var rooted := Game.party_stance == "hold"
@@ -595,7 +604,6 @@ func _party_strike(target: Node2D) -> void:
 		party_penetration(), {}))
 	if dealt <= 0.0:
 		return
-	Bus.damage_dealt.emit(dealt, target)
 	Bus.hit_landed.emit(target, dealt, false, "")
 	Game.hitstop.punch(dealt, false, dealt >= 20.0)
 
@@ -604,7 +612,7 @@ func _party_strike(target: Node2D) -> void:
 ## member can be hit: a resident going about their day is not a target.
 func take_hit(amount: float, _from: Vector2 = Vector2.ZERO, can_evade: bool = true,
 		_poise_damage: float = 0.0, _knock_force: float = 0.0, _attacker: Node = null,
-		_status_payload: Dictionary = {}) -> float:
+		status_payload: Dictionary = {}) -> float:
 	if not in_party or hp <= 0.0:
 		return 0.0
 	if party_stats == null:
@@ -617,10 +625,35 @@ func take_hit(amount: float, _from: Vector2 = Vector2.ZERO, can_evade: bool = tr
 	var final := Damage.mitigate_armor(maxf(0.0, amount), party_stats.armor())
 	hp = maxf(0.0, hp - final)
 	_party_flash = 0.14
+	if not status_payload.is_empty():
+		statuses = Status.apply(statuses, status_payload)
 	queue_redraw()
 	if hp <= 0.0:
 		_fall_out()
 	return final
+
+
+## The same door the player's heal walks through, so a party heal
+## no longer pokes a companion's hp from outside.
+func heal(amount: float) -> void:
+	hp = minf(hp_max, hp + amount)
+
+
+func _tick_statuses(delta: float) -> void:
+	if statuses.is_empty():
+		return
+	var result := Status.advance(statuses, delta)
+	statuses = result["active"]
+	for hit in result["hits"]:
+		if hp <= 0.0:
+			break
+		var amount := float(hit["amount"])
+		if amount <= 0.0:
+			continue
+		hp = maxf(0.0, hp - amount)
+		Bus.status_ticked.emit(self, String(hit["id"]), amount)
+	if hp <= 0.0:
+		_fall_out()
 
 
 ## Going down is a consequence, not a death: the companion leaves the roster,

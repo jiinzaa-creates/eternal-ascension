@@ -267,21 +267,21 @@ func tribulation_with(kills: int = 0, karma: int = 0, method_state: Dictionary =
 	return clampf(scale * (1.0 - PREP_TRIBULATION * float(preparation)), 0.0, 3.0)
 
 
-## The profile the next attempt will use. Exposed for the HUD and for tests.
-func method_breakthrough_profile(method_state: Dictionary = {}) -> Dictionary:
-	return _affixed_profile(method_state)
-
-
 ## What the next failure would cost, as a multiplier on the base fallout.
 func failure_harm(method_state: Dictionary = {}) -> float:
 	var profile := _affixed_profile(method_state)
 	return float(profile.get("harm", 1.0)) * (1.0 - PREP_HARM * float(preparation))
 
 
-## The chance the HUD shows and the attempt rolls, from one formula.
-func estimated_chance(stats: StatBlock, kills: int = 0, karma: int = 0, method_state: Dictionary = {}) -> float:
+## The chance the HUD shows and the attempt rolls, from one formula —
+## one bonus assembly, shared with attempt_breakthrough term for term.
+## Composure is the single term an estimate cannot know: it is earned
+## inside the tribulation itself, so the HUD's figure is the attempt's
+## chance minus whatever composure the storm will grant.
+func estimated_chance(stats: StatBlock, kills: int = 0, karma: int = 0, method_state: Dictionary = {}, composure: float = 0.0) -> float:
 	var profile := _affixed_profile(method_state)
 	var bonus := PREP_CHANCE * float(preparation) + float(profile.get("chance", 0.0)) \
+		+ clampf(composure, 0.0, 1.0) \
 		+ (0.10 if bool(method_state.get("sacrifice_boon", false)) else 0.0) \
 		+ float(method_state.get("relic_aid", 0.0))
 	return breakthrough_chance(stats, tribulation_with(kills, karma, method_state), bonus, 0.0)

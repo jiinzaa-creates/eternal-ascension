@@ -154,6 +154,3 @@ static func best_of(current_id: String, candidate_id: String) -> String:
 		return candidate_id
 	return current_id
 
-
-static func inherited_for(current_id: String, key: int) -> String:
-	return best_of(current_id, roll(key))

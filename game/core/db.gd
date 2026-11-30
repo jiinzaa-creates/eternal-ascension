@@ -90,6 +90,7 @@ var inheritances_data: Dictionary = {}
 var world_events_data: Dictionary = {}
 
 var _by_id: Dictionary = {}
+var _duplicate_ids: Array = []
 
 
 func _ready() -> void:
@@ -129,8 +130,9 @@ func load_all() -> void:
 	spirit_beasts = _read("spirit_beasts.json").get("beasts", [])
 	bosses = _read("bosses.json").get("bosses", [])
 	monster_affixes = _read("monster_affixes.json").get("affixes", [])
-	uniques = _read("uniques.json").get("uniques", [])
-	item_sets = _read("uniques.json").get("sets", [])
+	var uniques_data := _read("uniques.json")
+	uniques = uniques_data.get("uniques", [])
+	item_sets = uniques_data.get("sets", [])
 	divine_materials = _read("divine_materials.json").get("materials", [])
 	loot_tables = _read("loot_tables.json").get("tables", [])
 	origins = _read("origins.json").get("origins", [])
@@ -239,7 +241,13 @@ func _index(kind: String, entries: Array) -> void:
 		var id := String(entry.get("id", ""))
 		if id == "":
 			continue
-		_by_id[kind + ":" + id] = entry
+		var full := kind + ":" + id
+		if _by_id.has(full):
+			# Recorded, not silently overwritten: validate() reads
+			# this list, so a duplicated id in the data fails loudly
+			# instead of shadowing the first entry forever.
+			_duplicate_ids.append(full)
+		_by_id[full] = entry
 
 
 func by_id(kind: String, id: String) -> Dictionary:
@@ -308,7 +316,7 @@ func tribulation(id: String) -> Dictionary:
 
 
 func dao(id: String) -> Dictionary:
-	return _by_id.get("dao:" + id, {})
+	return by_id("dao", id)
 
 
 func enlightenment(id: String) -> Dictionary:
@@ -899,7 +907,7 @@ func validate() -> Array:
 			problems.append("enchant %s has no tiers" % enchant_id)
 	# Every equipment slot must be able to roll both halves, or a treasure item
 	# would come up short of the affix count its rarity promises.
-	for slot in ["weapon", "armor", "helmet", "gloves", "boots", "belt", "ring", "necklace", "bracelet", "talisman", "artifact"]:
+	for slot in Items.EQUIP_SLOTS:
 		for kind in ["prefix", "suffix"]:
 			var usable := false
 			for a in (prefixes if kind == "prefix" else suffixes):
@@ -1225,7 +1233,7 @@ func validate() -> Array:
 	for entry in achievements:
 		var deed: Dictionary = entry
 		var deed_id := String(deed.get("id", "?"))
-		if not ["kills", "realm", "discoveries", "regions", "stones", "crafts", "contribution", "deaths", "appraisals", "notoriety", "days", "tamed", "trials"].has(String(deed.get("metric", ""))):
+		if not Achievements.METRICS.has(String(deed.get("metric", ""))):
 			problems.append("achievement %s keys an unknown metric %s" % [deed_id, String(deed.get("metric", ""))])
 		if int(deed.get("threshold", 0)) < 1:
 			problems.append("achievement %s has no threshold" % deed_id)
@@ -1241,16 +1249,12 @@ func validate() -> Array:
 		elif String(gift.get("source", "")) != "Title":
 			problems.append("achievement %s passive %s is not Title-sourced" % [deed_id, String(deed.get("passive", ""))])
 
-	# Duplicate IDs across the whole registry would corrupt save references.
-	var seen: Dictionary = {}
-	for kind in ["realm", "root", "method", "technique", "base", "prefix", "suffix", "passive", "quest", "weapon_type", "achievement"]:
-		for key in _by_id.keys():
-			if String(key).begins_with(kind + ":"):
-				var id := String(key).split(":", false, 1)[1]
-				var full: String = String(kind) + ":" + id
-				if seen.has(full):
-					problems.append("duplicate id " + full)
-				seen[full] = true
+	# Duplicate IDs across the whole registry would corrupt save
+	# references. _index records them as it goes — a check over the
+	# finished index could never see one, the second write having
+	# already shadowed the first.
+	for full in _duplicate_ids:
+		problems.append("duplicate id " + String(full))
 
 	return problems
 
@@ -1544,7 +1548,7 @@ func _validate_loot(problems: Array) -> void:
 		elif not (material_drop as Dictionary).is_empty():
 			var kind := String((material_drop as Dictionary).get("kind", ""))
 			var chance := float((material_drop as Dictionary).get("chance", 0.0))
-			if not ["herb", "ore", "marrow"].has(kind):
+			if not Loot.DROP_MATERIALS.has(kind):
 				problems.append("loot table %s drops an unknown material %s" % [id, kind])
 			if chance <= 0.0 or chance > 1.0:
 				problems.append("loot table %s has an out-of-range material chance" % id)
@@ -1649,7 +1653,7 @@ func _validate_affix(affix: Dictionary, seen: Dictionary, problems: Array) -> vo
 		problems.append("affix %s has a negative weight" % affix_id)
 	var slot_weights: Dictionary = affix.get("slot_weights", {})
 	for slot_key in slot_weights.keys():
-		if not ["weapon", "armor", "helmet", "gloves", "boots", "belt", "ring", "necklace", "bracelet", "talisman", "artifact"].has(String(slot_key)):
+		if not Items.EQUIP_SLOTS.has(String(slot_key)):
 			problems.append("affix %s weights an unknown slot %s" % [affix_id, String(slot_key)])
 		if int(slot_weights[slot_key]) < 0:
 			problems.append("affix %s has a negative slot weight" % affix_id)

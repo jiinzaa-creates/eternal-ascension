@@ -111,8 +111,16 @@ static func effect_amount(effect: Dictionary, item: Dictionary) -> float:
 
 static func effect_text(recipe: Dictionary) -> String:
 	var effect: Dictionary = recipe.get("effect", {})
+	return effect_line(effect, float(effect.get("amount", 0.0)))
+
+
+## The one wording for what an effect does, at a stated amount —
+## the recipe book, the satchel's detail and any future surface
+## read the same sentence. (The use-toast in main is outcome
+## narration — "purged", "gained … years in all" — a different
+## job, and stays its own.)
+static func effect_line(effect: Dictionary, amount: float) -> String:
 	var id := String(effect.get("id", ""))
-	var amount := float(effect.get("amount", 0.0))
 	var label := String(EFFECT_LABELS.get(id, id))
 	if id == "cleanse":
 		return "Purges %.0f contamination" % amount
@@ -141,7 +149,7 @@ func brew(recipe: Dictionary, ilvl: int, key: int, counter: int, quality_mult: f
 		out["reason"] = "unknown potion"
 		return out
 	var r: RandomNumberGenerator = Rng.stream("brew." + String(recipe.get("id", "")), key, counter)
-	if r.randf() < clampf(float(recipe.get("failure_chance", 0.0)) * clampf(failure_mult, 0.0, 1.0), 0.0, 1.0):
+	if Crafting.roll_fails(r, float(recipe.get("failure_chance", 0.0)), failure_mult):
 		out["failed"] = true
 		out["reason"] = "the brew spoils"
 		# A spoiled brew sometimes bites back: the furnace event.

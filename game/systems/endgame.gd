@@ -47,16 +47,8 @@ func threshold() -> Dictionary:
 	return value if typeof(value) == TYPE_DICTIONARY else {}
 
 
-func threshold_text() -> String:
-	return String(threshold().get("text", ""))
-
-
 func threshold_summary() -> String:
 	return String(threshold().get("summary", ""))
-
-
-func threshold_title() -> String:
-	return String(threshold().get("title", "The Blank Page"))
 
 
 func endings() -> Array:
@@ -136,10 +128,6 @@ func progress_text(narrative: MainNarrative) -> String:
 func proof(entry: Dictionary) -> Dictionary:
 	var value: Variant = entry.get("proof", {})
 	return value if typeof(value) == TYPE_DICTIONARY else {}
-
-
-func proof_kind(entry: Dictionary) -> String:
-	return String(proof(entry).get("kind", ""))
 
 
 ## What the page asks for, in the page's words.

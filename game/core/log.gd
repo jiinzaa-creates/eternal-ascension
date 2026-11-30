@@ -58,10 +58,6 @@ func _record(level: int, category: String, message: String) -> void:
 			print(line)
 
 
-func set_console_level(level: int) -> void:
-	console_level = clampi(level, Level.DEBUG, Level.ERROR)
-
-
 ## Number of recorded entries at a level (or above it when `at_least` is true).
 func count(level: int = -1, at_least: bool = false) -> int:
 	if level < 0:

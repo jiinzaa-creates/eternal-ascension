@@ -40,8 +40,7 @@ func _draw() -> void:
 			continue
 		var highlighted := verdict == LootFilter.HIGHLIGHT
 		var pos := Vector2(float(entry.get("x", 0.0)), float(entry.get("y", 0.0)))
-		var rarity := clampi(int(item.get("rarity", 0)), 0, ItemGen.RARITY_COLORS.size() - 1)
-		var color := Color(ItemGen.RARITY_COLORS[rarity])
+		var color := ItemGen.rarity_color(int(item.get("rarity", 0)))
 		var bob := sin(_pulse * 3.0 + pos.x * 0.05) * 2.0
 		# The beam tier — relics and Treasure under a highlight —
 		# throws a pillar of its own rarity light (§20).

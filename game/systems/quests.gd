@@ -173,24 +173,6 @@ func current_kind(id: String = PRIMARY_ID) -> String:
 	return String((objectives[0] as Dictionary).get("kind", "")) if not objectives.is_empty() else ""
 
 
-func current_target(id: String = PRIMARY_ID) -> String:
-	var step := step_of(id)
-	var target := String(step.get("target", ""))
-	if target != "":
-		return target
-	var objectives := objectives_of(step)
-	return String((objectives[0] as Dictionary).get("target", "")) if not objectives.is_empty() else ""
-
-
-## The count of the step's first objective. A branch's other objectives carry
-## their own counts; this is only the legacy single-objective reading.
-func required_count(id: String = PRIMARY_ID) -> int:
-	var objectives := objectives_of(step_of(id))
-	if objectives.is_empty():
-		return 1
-	return objective_count(objectives[0])
-
-
 func state_of(id: String) -> Dictionary:
 	return _state(id).duplicate(true)
 

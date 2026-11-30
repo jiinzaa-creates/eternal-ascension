@@ -254,6 +254,12 @@ func _roll_tier(r: RandomNumberGenerator, affix: Dictionary, ilvl: int) -> int:
 ## by a prefix is closed to suffixes, and an affix whose own `excludes`
 ## names a taken group is refused — stolen life and mended life never
 ## share a piece.
+## The one rarity-to-colour conversion: clamped, so no caller can
+## index the table out of range with an unclamped grade.
+static func rarity_color(rarity: int) -> Color:
+	return Color(RARITY_COLORS[clampi(rarity, 0, RARITY_COLORS.size() - 1)])
+
+
 func _pick_affixes(r: RandomNumberGenerator, slot: String, kind: String, count: int, ilvl: int,
 		taken: Dictionary, blocked: Dictionary) -> Array:
 	if count <= 0:

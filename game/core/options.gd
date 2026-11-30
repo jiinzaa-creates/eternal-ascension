@@ -185,18 +185,29 @@ func to_dict() -> Dictionary:
 	}
 
 
+## Fills the bindings from a plain dictionary of action -> keycode,
+## falling back to each action's default. The one copy of this loop:
+## the dict path and the ConfigFile path both land here.
+func _load_bindings(source: Dictionary) -> void:
+	for action in REBINDABLE:
+		var keycode := int(source.get(action, default_key(action)))
+		bindings[action] = keycode if keycode >= 0 else default_key(action)
+
+
 func from_dict(data: Dictionary) -> void:
 	reset_defaults()
 	if data.is_empty():
 		return
+	# The version is read, not enforced: every value below passes
+	# through the sanitizers, so an older — or newer — dict loads
+	# as safely as a current one.
+	var _version := int(data.get("version", VERSION))
 	var values_value: Variant = data.get("values", {})
 	if typeof(values_value) == TYPE_DICTIONARY:
 		values = _sanitize_values(values_value)
 	var bindings_value: Variant = data.get("bindings", {})
 	if typeof(bindings_value) == TYPE_DICTIONARY:
-		for action in REBINDABLE:
-			var keycode := int((bindings_value as Dictionary).get(action, default_key(action)))
-			bindings[action] = keycode if keycode >= 0 else default_key(action)
+		_load_bindings(bindings_value)
 	apply_bindings()
 
 
@@ -211,9 +222,10 @@ func load_from(path_value: String) -> void:
 	for key in DEFAULTS.keys():
 		raw[key] = config.get_value("options", key, DEFAULTS[key])
 	values = _sanitize_values(raw)
+	var raw_bindings: Dictionary = {}
 	for action in REBINDABLE:
-		var keycode := int(config.get_value("bindings", action, default_key(action)))
-		bindings[action] = keycode if keycode >= 0 else default_key(action)
+		raw_bindings[action] = config.get_value("bindings", action, default_key(action))
+	_load_bindings(raw_bindings)
 	apply_bindings()
 
 

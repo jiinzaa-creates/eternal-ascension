@@ -163,7 +163,7 @@ func craft(recipe: Dictionary, ilvl: int, key: int, counter: int, quality_mult: 
 		out["reason"] = "unknown recipe"
 		return out
 	var r: RandomNumberGenerator = Rng.stream("craft." + String(recipe.get("id", "")), key, counter)
-	if r.randf() < clampf(float(recipe.get("failure_chance", 0.0)) * clampf(failure_mult, 0.0, 1.0), 0.0, 1.0):
+	if roll_fails(r, float(recipe.get("failure_chance", 0.0)), failure_mult):
 		out["failed"] = true
 		out["reason"] = "the work fails"
 		return out
@@ -199,7 +199,7 @@ func refine(item: Dictionary, key: int, counter: int, quality_mult: float = 1.0,
 		out["reason"] = "refining is not offered"
 		return out
 	var r: RandomNumberGenerator = Rng.stream("craft.refine", key, counter)
-	if not divine and r.randf() < clampf(float(rules.get("failure_chance", 0.0)) * clampf(failure_mult, 0.0, 1.0), 0.0, 1.0):
+	if not divine and roll_fails(r, float(rules.get("failure_chance", 0.0)), failure_mult):
 		out["failed"] = true
 		out["reason"] = "the work fails; the piece survives unchanged"
 		return out
@@ -266,7 +266,7 @@ func upgrade(item: Dictionary, key: int, counter: int, failure_mult: float = 1.0
 		return out
 	var cost := upgrade_cost(item)
 	var r: RandomNumberGenerator = Rng.stream("craft.upgrade", key, counter)
-	if r.randf() < clampf(float(cost["failure_chance"]) * clampf(failure_mult, 0.0, 1.0), 0.0, 1.0):
+	if roll_fails(r, float(cost["failure_chance"]), failure_mult):
 		var strained: Dictionary = item.duplicate(true)
 		var maximum := Items.max_durability(String(item.get("slot", "")))
 		strained["durability"] = maxf(0.0, Items.durability_of(item) - maximum * 0.25)
@@ -337,8 +337,7 @@ func enchant(item: Dictionary, enchant_id: String, key: int, counter: int, failu
 		out["reason"] = "enchanting is not offered here"
 		return out
 	var r := Rng.stream("craft.enchant", key, counter)
-	var chance := clampf(float(rules.get("failure_chance", 0.0)) * clampf(failure_mult, 0.0, 1.0), 0.0, 1.0)
-	if r.randf() < chance:
+	if roll_fails(r, float(rules.get("failure_chance", 0.0)), failure_mult):
 		out["failed"] = true
 		out["reason"] = "the working fails; the piece keeps what it had"
 		return out
@@ -410,8 +409,7 @@ func fuse(chassis: Dictionary, donor: Dictionary, key: int, counter: int, failur
 		out["reason"] = "fusion is not offered here"
 		return out
 	var r := Rng.stream("craft.fuse", key, counter)
-	var chance := clampf(float(rules.get("failure_chance", 0.0)) * clampf(failure_mult, 0.0, 1.0), 0.0, 1.0)
-	if r.randf() < chance:
+	if roll_fails(r, float(rules.get("failure_chance", 0.0)), failure_mult):
 		out["failed"] = true
 		out["reason"] = "the fusion collapses; the donor is lost"
 		return out
@@ -454,6 +452,44 @@ func fuse(chassis: Dictionary, donor: Dictionary, key: int, counter: int, failur
 	out["item"] = worked
 	out["transferred"] = transferred
 	return out
+
+
+## The one failure roll every working in the game makes — the
+## forge's verbs and the cauldron alike: the row's declared chance,
+## scaled by the maker's failure multiplier, both clamped, drawn
+## once from the caller's stream.
+static func roll_fails(r: RandomNumberGenerator, failure_chance: float, failure_mult: float) -> bool:
+	return r.randf() < clampf(failure_chance * clampf(failure_mult, 0.0, 1.0), 0.0, 1.0)
+
+
+## The pool law every affix roll in the game obeys — generation's own
+## (ItemGen._pick_affixes): an affix gated more than two levels above
+## the piece never takes, and the slot's own weight rules decide the
+## odds, a slot weight of zero removing the affix for that slot
+## entirely. Returns the affix's weight for the piece, or 0 when the
+## law refuses it.
+static func _pool_law(affix: Dictionary, slot: String, ilvl: int) -> int:
+	if int(affix.get("ilvl", 1)) > ilvl + 2:
+		return 0
+	return ItemGen.affix_weight(affix, slot)
+
+
+## One weighted draw from a pool the law already filtered, on the
+## caller's stream: the forge's own pick, kept beside its pool law so
+## the two forge paths can never drift apart again.
+static func _pick_from_pool(pool: Array, weights: Array, r: RandomNumberGenerator) -> Dictionary:
+	var total := 0
+	for w in weights:
+		total += int(w)
+	var roll := r.randf() * float(total)
+	var picked: Dictionary = pool[0]
+	var acc := 0.0
+	for i in pool.size():
+		acc += float(int(weights[i]))
+		if roll <= acc:
+			picked = pool[i]
+			break
+	return picked
 
 
 ## Reforges ONE rolled affix on a piece (Directive 12.2's item manipulation,
@@ -510,6 +546,7 @@ func reforge_affix(item: Dictionary, affix_id: String, key: int, counter: int, f
 		for group_value in (held_affix.get("excludes", []) as Array):
 			held_blocked[String(group_value)] = true
 	var pool: Array = []
+	var pool_weights: Array = []
 	for affix_value in db.affixes_for(String(item.get("slot", "")), kind):
 		var affix: Dictionary = affix_value
 		if held.has(String(affix.get("id", ""))):
@@ -523,9 +560,11 @@ func reforge_affix(item: Dictionary, affix_id: String, key: int, counter: int, f
 				break
 		if refused:
 			continue
-		if int(affix.get("weight", 10)) <= 0:
+		var law_weight := _pool_law(affix, String(item.get("slot", "")), int(item.get("ilvl", 1)))
+		if law_weight <= 0:
 			continue
 		pool.append(affix)
+		pool_weights.append(law_weight)
 	if pool.is_empty():
 		out["reason"] = "no other affix of its kind will take"
 		return out
@@ -534,23 +573,11 @@ func reforge_affix(item: Dictionary, affix_id: String, key: int, counter: int, f
 		out["reason"] = "reforging is not offered here"
 		return out
 	var r := Rng.stream("craft.reforge", key, counter)
-	var chance := clampf(float(rules.get("failure_chance", 0.0)) * clampf(failure_mult, 0.0, 1.0), 0.0, 1.0)
-	if r.randf() < chance:
+	if roll_fails(r, float(rules.get("failure_chance", 0.0)), failure_mult):
 		out["failed"] = true
 		out["reason"] = "the reforging fails; the affix stands"
 		return out
-	var total_weight := 0
-	for affix in pool:
-		total_weight += int((affix as Dictionary).get("weight", 10))
-	var roll := r.randf() * float(total_weight)
-	var picked: Dictionary = pool[0]
-	var acc := 0.0
-	for affix_value in pool:
-		var affix: Dictionary = affix_value
-		acc += float(int(affix.get("weight", 10)))
-		if roll <= acc:
-			picked = affix
-			break
+	var picked: Dictionary = _pick_from_pool(pool, pool_weights, r)
 	var tier_index := ItemGen.tier_for(picked, int(item.get("ilvl", 1)))
 	var tier := ItemGen.tier_data(picked, tier_index)
 	var value := ItemGen.value_roll(picked, tier, r)
@@ -632,6 +659,7 @@ func _roll_new_affix(item: Dictionary, capacity: int, r: RandomNumberGenerator) 
 	for kind_value in kinds:
 		var kind: String = kind_value
 		var pool: Array = []
+		var pool_weights: Array = []
 		for affix_value in db.affixes_for(String(item.get("slot", "")), kind):
 			var affix: Dictionary = affix_value
 			if held.has(String(affix.get("id", ""))):
@@ -645,23 +673,14 @@ func _roll_new_affix(item: Dictionary, capacity: int, r: RandomNumberGenerator) 
 					break
 			if refused:
 				continue
-			if int(affix.get("weight", 10)) <= 0:
+			var law_weight := _pool_law(affix, String(item.get("slot", "")), int(item.get("ilvl", 1)))
+			if law_weight <= 0:
 				continue
 			pool.append(affix)
+			pool_weights.append(law_weight)
 		if pool.is_empty():
 			continue
-		var total_weight := 0
-		for affix in pool:
-			total_weight += int((affix as Dictionary).get("weight", 10))
-		var roll := r.randf() * float(total_weight)
-		var picked: Dictionary = pool[0]
-		var acc := 0.0
-		for affix_value in pool:
-			var affix: Dictionary = affix_value
-			acc += float(int(affix.get("weight", 10)))
-			if roll <= acc:
-				picked = affix
-				break
+		var picked: Dictionary = _pick_from_pool(pool, pool_weights, r)
 		var tier_index := ItemGen.tier_for(picked, int(item.get("ilvl", 1)))
 		var tier := ItemGen.tier_data(picked, tier_index)
 		var value := ItemGen.value_roll(picked, tier, r)
@@ -696,7 +715,7 @@ func promote(item: Dictionary, key: int, counter: int, failure_mult: float = 1.0
 		out["reason"] = "promotion is not offered here"
 		return out
 	var r: RandomNumberGenerator = Rng.stream("craft.promote", key, counter)
-	if r.randf() < clampf(float(rules.get("failure_chance", 0.0)) * clampf(failure_mult, 0.0, 1.0), 0.0, 1.0):
+	if roll_fails(r, float(rules.get("failure_chance", 0.0)), failure_mult):
 		out["failed"] = true
 		out["reason"] = "the promotion fails; the piece survives unchanged"
 		return out
@@ -737,7 +756,7 @@ func imbue(item: Dictionary, key: int, counter: int, failure_mult: float = 1.0) 
 		out["reason"] = "imbuing is not offered here"
 		return out
 	var r: RandomNumberGenerator = Rng.stream("craft.imbue", key, counter)
-	if r.randf() < clampf(float(rules.get("failure_chance", 0.0)) * clampf(failure_mult, 0.0, 1.0), 0.0, 1.0):
+	if roll_fails(r, float(rules.get("failure_chance", 0.0)), failure_mult):
 		out["failed"] = true
 		out["reason"] = "the imbuing fails; the piece survives unchanged"
 		return out
@@ -774,7 +793,7 @@ func attune(item: Dictionary, key: int, counter: int, failure_mult: float = 1.0)
 		out["reason"] = "attuning is not offered here"
 		return out
 	var r: RandomNumberGenerator = Rng.stream("craft.attune", key, counter)
-	if r.randf() < clampf(float(rules.get("failure_chance", 0.0)) * clampf(failure_mult, 0.0, 1.0), 0.0, 1.0):
+	if roll_fails(r, float(rules.get("failure_chance", 0.0)), failure_mult):
 		out["failed"] = true
 		out["reason"] = "the attuning fails; the piece survives unchanged"
 		return out
@@ -839,7 +858,7 @@ func elevate(item: Dictionary, affix_id: String, key: int, counter: int, failure
 		out["reason"] = "elevating is not offered here"
 		return out
 	var r: RandomNumberGenerator = Rng.stream("craft.elevate", key, counter)
-	if r.randf() < clampf(float(rules.get("failure_chance", 0.0)) * clampf(failure_mult, 0.0, 1.0), 0.0, 1.0):
+	if roll_fails(r, float(rules.get("failure_chance", 0.0)), failure_mult):
 		out["failed"] = true
 		out["reason"] = "the elevation fails; the affix stands"
 		return out

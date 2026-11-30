@@ -51,11 +51,6 @@ func zoom_out() -> void:
 	set_zoom_index(zoom_index - 1)
 
 
-func reset_view() -> void:
-	set_zoom_index(DEFAULT_ZOOM_INDEX)
-	reset_smoothing()
-
-
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		match event.button_index:

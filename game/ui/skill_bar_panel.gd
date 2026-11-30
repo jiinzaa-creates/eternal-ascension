@@ -72,12 +72,8 @@ func close() -> void:
 	queue_redraw()
 
 
-func is_dragging() -> bool:
-	return not _drag.is_empty()
-
-
 func _text(pos: Vector2, text: String, font_size: int = 13, color: Color = INK) -> void:
-	draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+	UiFrame.text(self, _font, pos, text, font_size, color)
 
 
 func _text_width(text: String, font_size: int) -> float:

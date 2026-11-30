@@ -33,11 +33,11 @@ const PRESETS: Array = [
 	},
 	{
 		"id": "filter.cultivator", "name": "Cultivator",
-		"desc": "Mundane gear is hidden. Spirit grade and above — and every relic — are highlighted.",
+		"desc": "Mortal gear is hidden. Spirit grade and above — and every relic — are highlighted.",
 	},
 	{
 		"id": "filter.strict", "name": "Strict",
-		"desc": "Only what matters: mundane gear and mundane consumables hidden, Treasure and relics highlighted.",
+		"desc": "Only what matters: Mortal gear and mundane consumables hidden, Treasure and relics highlighted.",
 	},
 ]
 

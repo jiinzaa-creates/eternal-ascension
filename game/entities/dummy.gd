@@ -28,7 +28,6 @@ var strike_poise := 10.0
 var knockback := 150.0
 var ilvl := 1
 var speed := 60.0
-var attack_range := 48.0
 var damage := 7.0
 ## Physical armour. Without it, penetration would have nothing to pierce.
 var armor_value := 0.0
@@ -173,7 +172,6 @@ func _affix_armor() -> float:
 		total += float((entry as Dictionary).get("armor_flat", 0.0)) \
 			+ float((entry as Dictionary).get("armor_per_ilvl", 0.0)) * float(ilvl)
 	return total
-	attack_range = EnemyAI.reach(profile)
 
 
 ## Applies a biome enemy definition. Called after `_ready`, because `_ready`
@@ -644,7 +642,10 @@ func _release_attack(target: Node2D) -> void:
 	_cooldown = EnemyAI.cooldown_time(profile) * _phase_mult("cooldown_mult")
 	_strikes += 1
 	var status_payload := _strike_status()
-	var outgoing := damage * _phase_mult("damage_mult")
+	# The same floor every player-side delivery gets from
+	# Damage.resolve: no blow in the game lands for less than the
+	# minimum before mitigation speaks.
+	var outgoing := Damage.resolve(damage * _phase_mult("damage_mult"))
 	if target != null:
 		if EnemyAI.is_ranged(profile):
 			_fire_bolt(target, outgoing)
@@ -662,8 +663,9 @@ func _release_attack(target: Node2D) -> void:
 				elif target.has_method("take_hit"):
 					dealt = float(target.take_hit(outgoing, global_position, true, strike_poise,
 						knockback, self, status_payload))
+				# Both dialects report the same way: a beast fighting
+				# a beast is still a landed hit the world should feel.
 				if dealt > 0.0:
-					Bus.damage_dealt.emit(dealt, target)
 					Bus.hit_landed.emit(target, dealt, false, Status.id_of(status_payload))
 					Game.hitstop.punch(dealt, false, outgoing >= 10.0)
 	var after := int(profile.get("retreat_after", 0))
@@ -708,7 +710,10 @@ func stagger(poise_damage: float) -> void:
 	queue_redraw()
 
 
-## `penetration` is the attacker's fraction of ignored armour (0..0.6).
+## `penetration` is the attacker's fraction of ignored armour. The
+## stat itself caps at 0.6 (StatBlock.PENETRATION_CAP); a delivery
+## effect — the lightning share — may name up to 0.9, and the clamp
+## below honours the wider bound.
 ## Returns the damage actually dealt (0.0 for a body that is already dead), so
 ## an attacker can show and sound a hit only when one landed.
 func take_hit(amount: float, knock: Vector2, poise_damage: float, penetration: float = 0.0,
@@ -731,14 +736,14 @@ func take_hit(amount: float, knock: Vector2, poise_damage: float, penetration: f
 	var thorn := _affix_float("thorn_pct")
 	if thorn > 0.0 and final > 0.0 and Game.player != null and _combat_target() == Game.player:
 		Game.player.take_hit(final * thorn, global_position, false)
-	_knock += knock * 0.12
+	_knock += Combat.knock_impulse(knock, knock.length())
 	_flash = 0.14
 	# Being hit is its own alarm: a shot from behind turns the body around.
 	_provoked = true
 	memory = maxf(memory, float(profile.get("memory", 0.0)))
 	_last_seen = Game.player.global_position if Game.player != null else _last_seen
 	if poise.apply(poise_damage):
-		_knock += knock * 0.2
+		_knock += Combat.knock_impulse(knock, knock.length(), true)
 		_windup = 0.0
 		state = "recover"
 	if not status_payload.is_empty():
@@ -842,11 +847,6 @@ func can_be_bound() -> bool:
 	return subdued and not _dead
 
 
-## Seconds left to bind this body; zero for anyone who is not beaten.
-func subdued_left() -> float:
-	return _subdued_left if subdued else 0.0
-
-
 func _die() -> void:
 	if _dead:
 		return
@@ -918,6 +918,9 @@ func _refresh_sprite() -> void:
 			return
 		"beast.gloomserpent":
 			_sprite.configure(root + "enemies/beasts/enemy_gloom_serpent", 64.0, ["a", "b"], beast_scale, beast_tint, true)
+			return
+		"beast.voidmantis":
+			_sprite.configure(root + "enemies/beasts/enemy_spirit_mantis", 64.0, ["a", "b"], beast_scale, beast_tint)
 			return
 	if is_boss:
 		_sprite.configure(_human_base(root), 64.0, ["left", "right"], 1.7,

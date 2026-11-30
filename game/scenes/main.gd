@@ -174,7 +174,10 @@ var sect_ledger_open: bool:
 	get:
 		return sect_open and sect_tab == SECT_TAB_LEDGER
 var sect_ledger_index := 0
-var sect_seat_open: bool:
+## The sect window showing its seat tab. Named for the tab, not the
+## seat: Game.sect_seat_open is the persistent "the master's seat
+## stands open to challenge" flag, a different fact entirely.
+var sect_seat_tab_open: bool:
 	get:
 		return sect_open and sect_tab == SECT_TAB_SEAT
 var sect_seat_index := 0
@@ -249,6 +252,14 @@ func _enforce_ground_cap() -> void:
 		if fade < 0:
 			return
 		ground_items.remove_at(fade)
+
+
+## Lays one piece on the ground where it fell: the entry, then the
+## dropped signal, in that order every time. The cap is the
+## caller's to enforce, once per fall, not once per piece.
+func _lay_on_ground(item: Dictionary, at: Vector2, x: float, y: float) -> void:
+	ground_items.append({"x": x, "y": y, "item": item})
+	Bus.item_dropped.emit(item, at)
 var quests: QuestLog
 var realm_instance: HiddenRealm = null
 var _realm_floor := Vector2.ZERO
@@ -294,8 +305,6 @@ var world_delta := WorldDelta.new()
 
 var _allocation_spent := 0
 var _allocation_history: Array = []
-var _root_rng: RandomNumberGenerator
-var _name_rng: RandomNumberGenerator
 var _used_names: Dictionary = {}
 var _spawn_timer := 0.0
 var _help_visible := true
@@ -313,8 +322,6 @@ func _ready() -> void:
 	continent = Continent.generate(Game.world_seed)
 	DisplayPolicy.apply(get_window())
 	get_window().size_changed.connect(_on_window_resized)
-	_root_rng = Rng.stream("root_roll", 0)
-	_name_rng = Rng.stream("npc_names", 0)
 	quests = QuestLog.new()
 	storylines = SectStorylines.new()
 	narrative = MainNarrative.new()
@@ -393,7 +400,6 @@ func _build_world() -> void:
 
 	_spawn_npcs()
 	_spawn_interactables()
-
 
 
 # ---------------------------------------------------------------- towns ----
@@ -481,11 +487,12 @@ func _spawn_town(spec: Dictionary) -> void:
 			var npc_id := "npc.town.%d.%s.%d" % [index, String(entry[0]), i]
 			if _npc_dead(npc_id, String(archetype.get("role", "")), int(archetype.get("realm", 1))):
 				continue
-			var offset := Vector2(_name_rng.randf_range(-140.0, 140.0),
-				_name_rng.randf_range(-100.0, 160.0))
+			var offset_rng := Rng.stream("npc_spawn_offset", hash(npc_id))
+			var offset := Vector2(offset_rng.randf_range(-140.0, 140.0),
+				offset_rng.randf_range(-100.0, 160.0))
 			var npc := _make_npc(
 				npc_id,
-				_random_name(),
+				_random_name(hash(npc_id)),
 				String(archetype.get("role", "Wanderer")),
 				String(archetype.get("sect", "")),
 				int(archetype.get("realm", 1)),
@@ -577,11 +584,12 @@ func _spawn_seat(spec: Dictionary) -> void:
 		var archetype := _archetype(String(entry["archetype"]))
 		if archetype.is_empty():
 			continue
-		var offset := Vector2(_name_rng.randf_range(-150.0, 150.0),
-			_name_rng.randf_range(-110.0, 170.0))
+		var offset_rng := Rng.stream("npc_spawn_offset", hash(String(entry["npc_id"])))
+		var offset := Vector2(offset_rng.randf_range(-150.0, 150.0),
+			offset_rng.randf_range(-110.0, 170.0))
 		var display := String(entry["name"])
 		if display == "":
-			display = _random_name()
+			display = _random_name(hash(String(entry["npc_id"])))
 		var npc := _make_npc(
 			String(entry["npc_id"]), display, String(entry["role"]), sect_id,
 			int(entry["realm"]),
@@ -660,7 +668,7 @@ func _spawn_player() -> void:
 	player.position = SPAWN + Vector2(0, 60)
 	_last_dry = player.position
 	world.add_child(player)
-	player.display_name = _random_name()
+	player.display_name = _random_name(hash("player.name"))
 	player.cultivation.root_tier = _roll_root()
 	player.cultivation.purity_bonus = _roll_purity()
 	player.cultivation.identified = false
@@ -729,10 +737,12 @@ func _spawn_npcs() -> void:
 			continue
 		var count := int(entry[1])
 		for i in count:
-			var offset := Vector2(_name_rng.randf_range(-140.0, 140.0), _name_rng.randf_range(-100.0, 160.0))
+			var npc_id := "npc.%s.%d" % [String(entry[0]), _npc_index]
+			var offset_rng := Rng.stream("npc_spawn_offset", hash(npc_id))
+			var offset := Vector2(offset_rng.randf_range(-140.0, 140.0), offset_rng.randf_range(-100.0, 160.0))
 			_make_npc(
-				"npc.%s.%d" % [String(entry[0]), _npc_index],
-				_random_name(),
+				npc_id,
+				_random_name(hash(npc_id)),
 				String(archetype.get("role", "Wanderer")),
 				String(archetype.get("sect", "")),
 				int(archetype.get("realm", 1)),
@@ -797,12 +807,18 @@ func npc_tie_line(npc: Npc) -> String:
 	return "Bonds: " + ", ".join(parts)
 
 
-func _random_name() -> String:
+## A name drawn for one stable key — the NPC's id, the captive
+## record's id, the player's own slot. Each attempt reads a fresh
+## keyed stream, so the name a body gets never depends on how many
+## names were drawn before it this session; the used-names ledger
+## still guarantees no two living bodies share one.
+func _random_name(key: int) -> String:
 	var surnames: Array = DB.npc_data.get("surnames", ["Bai"])
 	var given: Array = DB.npc_data.get("given", ["Qing"])
 	for attempt in 60:
-		var surname := String(surnames[_name_rng.randi_range(0, surnames.size() - 1)])
-		var personal := String(given[_name_rng.randi_range(0, given.size() - 1)])
+		var name_rng := Rng.stream("npc_names", key, attempt)
+		var surname := String(surnames[name_rng.randi_range(0, surnames.size() - 1)])
+		var personal := String(given[name_rng.randi_range(0, given.size() - 1)])
 		var full := "%s %s" % [surname, personal]
 		if not _used_names.has(full):
 			_used_names[full] = true
@@ -1007,7 +1023,11 @@ func _roll_root() -> int:
 	var weights: Array = []
 	for root in DB.roots:
 		weights.append(int(root.get("weight", 1)))
-	var index: int = int(Rng.pick_weighted(weights, _root_rng))
+	# Counter-keyed like the purity roll beside it, never a stream
+	# kept warm across the session: the tier a life gets is a pure
+	# function of (seed, domain, counter).
+	_root_rolls += 1
+	var index: int = int(Rng.pick_weighted(weights, Rng.stream("root_roll", _root_rolls, 0)))
 	if index < 0:
 		return 3
 	return int(DB.roots[index].get("tier", 3))
@@ -1208,7 +1228,7 @@ func _process(delta: float) -> void:
 	# the player walk blind behind an opaque overlay.
 	if (world_map != null and world_map.visible) or shop_open or travel_open or bars_open or gear_open \
 			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sect_open \
-			or narrative_open \
+			or narrative_open or forge_open or storage_open \
 			or _name_edit != null \
 			or endgame_open or record_open or debug_open or dialogue_open or character_open or settings_open or menu_open:
 		return
@@ -1486,6 +1506,8 @@ func _close_modals(except: String = "") -> void:
 		_close_endgame()
 	if except != "character" and character_open:
 		_close_character()
+	if except != "settings" and settings_open:
+		_close_settings()
 	if except != "map" and world_map != null and world_map.visible:
 		toggle_map()
 
@@ -1539,7 +1561,7 @@ func _show_shop(mode: String) -> void:
 			rows.append({
 				"name": String(item.get("name", "?")),
 				"price": _shop_price(item),
-				"color": ItemGen.RARITY_COLORS[int(item.get("rarity", 0))],
+				"color": "#" + ItemGen.rarity_color(int(item.get("rarity", 0))).to_html(false),
 			})
 		_sell_base = 0
 	elif mode == "auction":
@@ -1555,7 +1577,7 @@ func _show_shop(mode: String) -> void:
 			rows.append({
 				"name": "%s — %s" % [String(lot_item.get("name", "?")), standing],
 				"price": int((lot as Dictionary).get("bid", 0)),
-				"color": ItemGen.RARITY_COLORS[int(lot_item.get("rarity", 0))],
+				"color": "#" + ItemGen.rarity_color(int(lot_item.get("rarity", 0))).to_html(false),
 			})
 	else:
 		_sell_base = maxi(0, player.inventory.size() - 6)
@@ -1564,7 +1586,7 @@ func _show_shop(mode: String) -> void:
 			rows.append({
 				"name": Items.label(item),
 				"price": _sell_value(item),
-				"color": ItemGen.RARITY_COLORS[int(item.get("rarity", 0))],
+				"color": "#" + ItemGen.rarity_color(int(item.get("rarity", 0))).to_html(false),
 			})
 	shop_panel.setup(mode, _shop_title(), rows, Game.spirit_stones)
 
@@ -2172,10 +2194,7 @@ func _forge_refine(item: Dictionary) -> void:
 				break
 		Game.spirit_stones = maxi(0, Game.spirit_stones - int(rules.get("stones", 0)))
 		var d_refined: Dictionary = d_result["item"]
-		for i in player.inventory.size():
-			if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
-				player.inventory[i] = d_refined
-				break
+		_replace_inventory_item(String(item.get("id", "")), d_refined)
 		Bus.toast.emit("The divine fire takes the work — %s is raised to %s." % [
 			String(d_refined.get("name", "a piece")), String(d_refined.get("rarity_name", "a higher rarity"))])
 		Bus.player_stats_changed.emit()
@@ -2202,10 +2221,7 @@ func _forge_refine(item: Dictionary) -> void:
 		Bus.toast.emit("The refine fails; the piece is unchanged.")
 		return
 	var refined: Dictionary = result["item"]
-	for i in player.inventory.size():
-		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
-			player.inventory[i] = refined
-			break
+	_replace_inventory_item(String(item.get("id", "")), refined)
 	var flourish := " (exceptional work)" if bool(result.get("quality", false)) else ""
 	Bus.toast.emit("Refined %s%s." % [String(refined.get("name", "a piece")), flourish])
 	var practice := Professions.award(Game.professions, "profession.smith")
@@ -2219,6 +2235,19 @@ func _inventory_item(item_id: String) -> Dictionary:
 		if String(candidate.get("id", "")) == item_id:
 			return candidate
 	return {}
+
+
+## Puts a worked piece back where its former self sits in the
+## satchel, matched by the FORMER piece's id — the forge's verbs,
+## the artificer and the appraiser all end with this same hand.
+## The source id, not the worked piece's: a divine refine
+## regenerates the piece under a fresh id, and the satchel slot
+## is found by the blade that went into the fire.
+func _replace_inventory_item(source_id: String, updated: Dictionary) -> void:
+	for i in player.inventory.size():
+		if String((player.inventory[i] as Dictionary).get("id", "")) == source_id:
+			player.inventory[i] = updated
+			return
 
 
 func _forge_upgrade(item: Dictionary) -> void:
@@ -2237,10 +2266,7 @@ func _forge_upgrade(item: Dictionary) -> void:
 		return
 	_spend_craft(cost)
 	var worked: Dictionary = result["item"]
-	for i in player.inventory.size():
-		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
-			player.inventory[i] = worked
-			break
+	_replace_inventory_item(String(item.get("id", "")), worked)
 	if bool(result.get("failed", false)):
 		Bus.toast.emit("The upgrade fails; %s is strained." % String(item.get("name", "the piece")))
 		Bus.player_stats_changed.emit()
@@ -2272,10 +2298,7 @@ func _forge_enchant(item: Dictionary, enchantment: Dictionary) -> void:
 		Bus.toast.emit("The enchantment unravels — the materials are spent, the piece unchanged.")
 		return
 	var worked: Dictionary = result["item"]
-	for i in player.inventory.size():
-		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
-			player.inventory[i] = worked
-			break
+	_replace_inventory_item(String(item.get("id", "")), worked)
 	var record: Dictionary = worked.get("enchant", {})
 	Bus.toast.emit("Enchanted: %s — %s." % [String(worked.get("name", "the piece")), String(record.get("text", ""))])
 	var practice := Professions.award(Game.professions, "profession.smith")
@@ -2399,10 +2422,7 @@ func _forge_reforge(item: Dictionary, mod_row: Dictionary) -> void:
 		Bus.toast.emit("The reforging fails — the affix stands, the materials are spent.")
 		return
 	var worked: Dictionary = result["item"]
-	for i in player.inventory.size():
-		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
-			player.inventory[i] = worked
-			break
+	_replace_inventory_item(String(item.get("id", "")), worked)
 	Bus.toast.emit("Reforged %s: %s becomes %s." % [String(worked.get("name", "the piece")),
 		String(mod_row.get("text", "the affix")), String(result.get("mod_text", ""))])
 	var practice := Professions.award(Game.professions, "profession.smith")
@@ -2429,10 +2449,7 @@ func _forge_promote(item: Dictionary) -> void:
 		Bus.toast.emit("The promotion fails; the piece is unchanged.")
 		return
 	var worked: Dictionary = result["item"]
-	for i in player.inventory.size():
-		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
-			player.inventory[i] = worked
-			break
+	_replace_inventory_item(String(item.get("id", "")), worked)
 	Bus.toast.emit("Promoted %s to %s — it gains %s." % [String(worked.get("name", "the piece")),
 		String(worked.get("rarity_name", "")), String(result.get("mod_text", "a new affix"))])
 	Bus.player_stats_changed.emit()
@@ -2460,10 +2477,7 @@ func _forge_imbue(item: Dictionary) -> void:
 		Bus.toast.emit("The imbuing fails; the piece is unchanged.")
 		return
 	var worked: Dictionary = result["item"]
-	for i in player.inventory.size():
-		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
-			player.inventory[i] = worked
-			break
+	_replace_inventory_item(String(item.get("id", "")), worked)
 	Bus.toast.emit("Imbued %s — it gains %s." % [String(worked.get("name", "the piece")),
 		String(result.get("mod_text", "a new affix"))])
 	Bus.player_stats_changed.emit()
@@ -2491,10 +2505,7 @@ func _forge_attune(item: Dictionary) -> void:
 		Bus.toast.emit("The attuning fails; the piece is unchanged.")
 		return
 	var worked: Dictionary = result["item"]
-	for i in player.inventory.size():
-		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
-			player.inventory[i] = worked
-			break
+	_replace_inventory_item(String(item.get("id", "")), worked)
 	Bus.toast.emit("Attuned %s — its affixes stand, their numbers are new." % String(worked.get("name", "the piece")))
 	Bus.player_stats_changed.emit()
 	var practice := Professions.award(Game.professions, "profession.smith")
@@ -2522,10 +2533,7 @@ func _forge_elevate(item: Dictionary, mod_row: Dictionary) -> void:
 		Bus.toast.emit("The elevation fails — the affix stands, the materials are spent.")
 		return
 	var worked: Dictionary = result["item"]
-	for i in player.inventory.size():
-		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
-			player.inventory[i] = worked
-			break
+	_replace_inventory_item(String(item.get("id", "")), worked)
 	Bus.toast.emit("Elevated %s: %s becomes %s." % [String(worked.get("name", "the piece")),
 		String(mod_row.get("text", "the affix")), String(result.get("mod_text", ""))])
 	Bus.player_stats_changed.emit()
@@ -2546,10 +2554,7 @@ func _forge_strip(item: Dictionary, mod_row: Dictionary) -> void:
 		return
 	_spend_craft(rules)
 	var worked: Dictionary = result["item"]
-	for i in player.inventory.size():
-		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
-			player.inventory[i] = worked
-			break
+	_replace_inventory_item(String(item.get("id", "")), worked)
 	Bus.toast.emit("Stripped %s from %s." % [String(mod_row.get("text", "the affix")),
 		String(worked.get("name", "the piece"))])
 	Bus.player_stats_changed.emit()
@@ -2570,10 +2575,7 @@ func _forge_hone(item: Dictionary) -> void:
 		return
 	_spend_craft(cost)
 	var worked: Dictionary = result["item"]
-	for i in player.inventory.size():
-		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
-			player.inventory[i] = worked
-			break
+	_replace_inventory_item(String(item.get("id", "")), worked)
 	Bus.toast.emit("Honed %s — quality %d." % [String(worked.get("name", "the piece")), int(worked.get("quality", 0))])
 	Bus.player_stats_changed.emit()
 	var practice := Professions.award(Game.professions, "profession.smith")
@@ -2899,10 +2901,7 @@ func _appraise(item: Dictionary) -> void:
 		return
 	Game.spirit_stones -= cost
 	var revealed := Items.identified(item)
-	for i in player.inventory.size():
-		if String((player.inventory[i] as Dictionary).get("id", "")) == String(item.get("id", "")):
-			player.inventory[i] = revealed
-			break
+	_replace_inventory_item(String(item.get("id", "")), revealed)
 	Game.appraisals += 1
 	Bus.toast.emit("Appraised — %s." % String(revealed.get("name", "a found piece")))
 	Bus.player_stats_changed.emit()
@@ -3575,6 +3574,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				or event.is_action_pressed("ui_cancel"):
 			_close_debug()
 			return
+		# The Ledger owns every other key while it stands open: no
+		# falling through to the global tail (save, load, breakthrough).
+		return
 
 	if record_open:
 		for tab_i in RECORD_TAB_COUNT:
@@ -4491,10 +4493,6 @@ func _close_sect_ledger() -> void:
 	_close_sect_window()
 
 
-func _close_sect_seat() -> void:
-	_close_sect_window()
-
-
 func _open_council() -> void:
 	_open_sect_window(SECT_TAB_COUNCIL)
 
@@ -4829,11 +4827,8 @@ func _sect_seat_activate(index: int) -> void:
 				Bus.toast.emit("The house accepts your gift. Standing rises.")
 				Bus.cultivation_changed.emit()
 	sect_seat_index = clampi(sect_seat_index, 0, maxi(0, sect_seat_rows().size() - 1))
-
-
-	if player != null:
-		player.set_physics_process(true)
-		player.set_process(true)
+	# The window stays open and keeps the player frozen; the closer
+	# owns the unfreezing, like every other window.
 
 
 func _player_rank_id() -> String:
@@ -5208,7 +5203,7 @@ func _resident_name(spec: Dictionary, npc_id: String) -> String:
 				return authored
 	if _npc_names.has(npc_id):
 		return String(_npc_names[npc_id])
-	return _random_name()
+	return _random_name(hash(npc_id))
 
 
 ## Once a day, the persistent population ages against its spans. Deaths
@@ -5509,7 +5504,7 @@ func _player_sect_management_rows() -> Array:
 	var branch: Dictionary = sect.get("branch", {})
 	if branch.is_empty():
 		var cost := PlayerSect.branch_cost()
-		var enough := PlayerSect.member_count(sect) >= 4
+		var enough := PlayerSect.member_count(sect) >= PlayerSect.branch_min_members()
 		var elsewhere := _region_now >= 0 and _region_now != int(site.get("region", -1))
 		out.append({"kind": "branch", "id": "branch",
 			"enabled": int(sect.get("treasury", 0)) >= cost and enough and elsewhere,
@@ -5517,7 +5512,7 @@ func _player_sect_management_rows() -> Array:
 			"detail": "A second seat in this region: capacity +3, levy +2 a day.",
 			"blurb": "",
 			"reason": "The treasury cannot cover it." if int(sect.get("treasury", 0)) < cost
-				else ("The hall needs four members first." if not enough
+				else ("The hall needs %d members first." % PlayerSect.branch_min_members() if not enough
 				else "Stand in another region to raise its branch there.")})
 	return out
 
@@ -5596,7 +5591,8 @@ func _cycle_player_sect_office(office: String) -> void:
 func _raise_player_sect_branch() -> void:
 	var sect := Game.player_sect
 	var cost := PlayerSect.branch_cost()
-	if not (sect.get("branch", {}) as Dictionary).is_empty() or int(sect.get("treasury", 0)) < cost:
+	if not (sect.get("branch", {}) as Dictionary).is_empty() or int(sect.get("treasury", 0)) < cost \
+			or PlayerSect.member_count(sect) < PlayerSect.branch_min_members():
 		return
 	var next := sect.duplicate(true)
 	next["treasury"] = int(next.get("treasury", 0)) - cost
@@ -6081,15 +6077,6 @@ func _dialogue_steal() -> void:
 	Bus.toast.emit("%s: \"%s\"" % [npc.display_name, line])
 
 
-
-
-
-
-
-
-
-
-
 ## The Cultivator's Record: the read screens as one tabbed window
 ## (review phase 3; Titles joined as tab 6 in the achievements pass).
 ## One key, one flag, one draw - the tabs share the chrome and each
@@ -6111,10 +6098,15 @@ func _open_record(tab: int = -1) -> void:
 	if tab >= 0:
 		record_tab = clampi(tab, 0, RECORD_TAB_COUNT - 1)
 	record_open = true
+	player.set_physics_process(false)
+	player.set_process(false)
 
 
 func _close_record() -> void:
 	record_open = false
+	if player != null:
+		player.set_physics_process(true)
+		player.set_process(true)
 
 
 # --------------------------------------------------- the Worldwright's Ledger ----
@@ -6376,15 +6368,6 @@ func realms_rows() -> Array:
 	return rows
 
 
-
-
-
-
-
-
-
-
-
 ## Learned passives the collection page counts: title gifts are tallied
 ## on the Titles page, so they belong to neither this page's held nor
 ## its total.
@@ -6425,15 +6408,6 @@ func passives_rows() -> Array:
 	return rows
 
 
-
-
-
-
-
-
-
-
-
 ## The quest journal's rows: the road underway, then the road behind.
 func journal_rows() -> Array:
 	var rows: Array = []
@@ -6461,15 +6435,6 @@ func journal_rows() -> Array:
 	if done.size() > 14:
 		rows.append({"kind": "done", "label": "... and %d more finished roads." % (done.size() - 14), "detail": ""})
 	return rows
-
-
-
-
-
-
-
-
-
 
 
 ## The technique library's rows: every known art, read live.
@@ -6500,15 +6465,6 @@ func library_rows() -> Array:
 			detail += " - on the bar"
 		rows.append({"label": String(tech.get("name", id)), "detail": detail})
 	return rows
-
-
-
-
-
-
-
-
-
 
 
 ## The cultivation screen's rows: the core system's whole state, read live.
@@ -6710,13 +6666,6 @@ func menu_selectable_count() -> int:
 		if not (entry as Dictionary).has("header"):
 			n += 1
 	return n
-
-
-func toggle_menu() -> void:
-	if menu_open:
-		_close_menu()
-	else:
-		_open_menu()
 
 
 func _open_menu() -> void:
@@ -6939,6 +6888,7 @@ func toggle_settings() -> void:
 func _open_settings() -> void:
 	if player == null or String(phase) != "play":
 		return
+	_close_modals("settings")
 	_apply_options()
 	settings_open = true
 	settings_rebind_action = ""
@@ -7531,9 +7481,10 @@ func _bind_captive() -> void:
 		Bus.toast.emit("%s drops to their knees. Press H to bind them, or strike to finish it." % body.display_name)
 		return
 	Game.captive_seq += 1
+	var captive_id := "captive.%d.%d" % [Clock.day, Game.captive_seq]
 	var record := Captivity.new_record(
-		"captive.%d.%d" % [Clock.day, Game.captive_seq],
-		_random_name(),
+		captive_id,
+		_random_name(hash(captive_id)),
 		maxi(1, body.ilvl),
 		0, Clock.day, Game.captive_policy)
 	Game.captives.append(record)
@@ -8460,12 +8411,8 @@ func _loot(node: Interactable, ilvl: int, verb: String, table_id: String = "ches
 	for i in items.size():
 		var item: Dictionary = _found_item(items[i])
 		item["source"] = table_id
-		ground_items.append({
-			"x": node.global_position.x + float(i) * 10.0,
-			"y": node.global_position.y + 30.0,
-			"item": item,
-		})
-		Bus.item_dropped.emit(item, node.global_position)
+		_lay_on_ground(item, node.global_position,
+			node.global_position.x + float(i) * 10.0, node.global_position.y + 30.0)
 		names.append(Items.label(item))
 	_enforce_ground_cap()
 	Bus.toast.emit("The %s holds %s." % [verb, ", ".join(names)])
@@ -8571,7 +8518,7 @@ func _make_marrow(count: int = 1) -> Dictionary:
 		"material": "marrow",
 		"ilvl": 3,
 		"rarity": 2,
-		"rarity_name": "Rare",
+		"rarity_name": "Spirit",
 		"implicit": "Root evolution reagent",
 		"base_damage": 0.0,
 		"armor": 0.0,
@@ -8582,18 +8529,28 @@ func _make_marrow(count: int = 1) -> Dictionary:
 
 
 func _marrow_count() -> int:
+	# Stacks count by unit, not by entry — the same law
+	# Crafting.material_counts keeps for the forge.
 	var count := 0
 	for item in player.inventory:
 		if String(item.get("id", "")).begins_with("item.marrow"):
-			count += 1
+			count += int(item.get("count", 1))
 	return count
 
 
 func _consume_marrow() -> void:
+	# One unit from the first stack, never the whole stack.
 	for i in player.inventory.size():
-		if String(player.inventory[i].get("id", "")).begins_with("item.marrow"):
+		var entry: Dictionary = player.inventory[i]
+		if not String(entry.get("id", "")).begins_with("item.marrow"):
+			continue
+		var left := int(entry.get("count", 1)) - 1
+		if left <= 0:
 			player.inventory.remove_at(i)
-			return
+		else:
+			entry["count"] = left
+			player.inventory[i] = entry
+		return
 
 
 func _make_ore(count: int = 1) -> Dictionary:
@@ -8915,12 +8872,16 @@ func _finish_inheritance(site: Dictionary, entry: Dictionary) -> void:
 		"inheritance.altar", maxi(1, player.cultivation.realm + 2 + int(entry.get("rarity", 0))),
 		active_realm_seed + 91, Game.next_loot_counter("inheritance.altar"))
 	var items: Array = spoils.get("items", [])
+	var first_piece: Dictionary = {}
 	for item in items:
 		var piece: Dictionary = (item as Dictionary).duplicate()
 		piece["source"] = "inheritance.altar"
+		piece = _found_item(piece)
+		if first_piece.is_empty():
+			first_piece = piece
 		player.pick_up(piece)
 	if not items.is_empty():
-		Bus.toast.emit("Inheritance: %s." % String((items[0] as Dictionary).get("name", "a piece of the altar")))
+		Bus.toast.emit("Inheritance: %s." % Items.label(first_piece))
 	Bus.cultivation_changed.emit()
 
 
@@ -9197,9 +9158,8 @@ func _on_beast_slain(at: Vector2, species_id: String, ilvl: int, rank: int = 1, 
 	var bonus := int(Beasts.rank_of(rank).get("core_bonus", 0)) + (1 if bloodline else 0)
 	var core := Beasts.core_item(species, ilvl, Game.next_loot_counter("beast.core"), bonus)
 	core["source"] = "beast." + species_id
-	ground_items.append({"x": at.x - 18.0, "y": at.y + 10.0, "item": core})
+	_lay_on_ground(core, at, at.x - 18.0, at.y + 10.0)
 	_enforce_ground_cap()
-	Bus.item_dropped.emit(core, at)
 	Bus.toast.emit("The %s leaves a %s." % [String(species.get("name", "beast")), String(core.get("name", "core"))])
 	_report_quests("kill", species_id, 1)
 	if String(Game.occurrence.get("kind", "")) == "incursion" and String(Game.occurrence.get("species_id", "")) == species_id:
@@ -9348,14 +9308,18 @@ func _on_boss_defeated(id: String, at: Vector2) -> void:
 		Game.kills + 7000,
 		Game.next_loot_counter("kill.boss"), {}, _reward_profile())
 	var items: Array = spoils.get("items", [])
+	var first_piece: Dictionary = {}
 	for item in items:
 		var piece: Dictionary = (item as Dictionary).duplicate()
 		piece["source"] = "kill.boss"
+		piece = _found_item(piece)
+		if first_piece.is_empty():
+			first_piece = piece
 		player.pick_up(piece)
 	if items.is_empty():
 		Bus.toast.emit("%s falls. The altar is open." % name)
 	else:
-		Bus.toast.emit("%s falls. You take the %s." % [name, String((items[0] as Dictionary).get("name", "spoils"))])
+		Bus.toast.emit("%s falls. You take the %s." % [name, Items.label(first_piece)])
 	# A world boss — every realm warden is one — also spills its
 	# exclusive pool on the ground where it fell (Itemization Phase D).
 	# The boss table above stays the guaranteed pack; this pool is the
@@ -9372,12 +9336,7 @@ func _on_boss_defeated(id: String, at: Vector2) -> void:
 		var gift := _make_material(String(realm_instance.completion_material))
 		if not gift.is_empty():
 			gift["source"] = realm_instance.loot_table
-			ground_items.append({
-				"x": at.x,
-				"y": at.y + 10.0,
-				"item": gift,
-			})
-			Bus.item_dropped.emit(gift, at)
+			_lay_on_ground(gift, at, at.x, at.y + 10.0)
 			_enforce_ground_cap()
 		Bus.toast.emit("The %s is conquered." % realm_instance.realm_name)
 	# Boss ids are already stable `boss.*` keys, matching the relic's source.
@@ -9574,23 +9533,13 @@ func _drop_loot(source: String, at: Vector2, ilvl: int, key: int, offset: float 
 	for i in items.size():
 		var item: Dictionary = _found_item(items[i])
 		item["source"] = resolved
-		ground_items.append({
-			"x": at.x + offset + float(i) * 9.0,
-			"y": at.y + 10.0,
-			"item": item,
-		})
-		Bus.item_dropped.emit(item, at)
+		_lay_on_ground(item, at, at.x + offset + float(i) * 9.0, at.y + 10.0)
 	for kind in (result.get("materials", []) as Array):
 		var material := _make_material(String(kind))
 		if material.is_empty():
 			continue
 		material["source"] = resolved
-		ground_items.append({
-			"x": at.x + offset + float(items.size()) * 9.0,
-			"y": at.y + 10.0,
-			"item": material,
-		})
-		Bus.item_dropped.emit(material, at)
+		_lay_on_ground(material, at, at.x + offset + float(items.size()) * 9.0, at.y + 10.0)
 	var stones := int(result.get("stones", 0))
 	if stones > 0:
 		Game.spirit_stones += stones

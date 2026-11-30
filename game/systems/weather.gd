@@ -59,10 +59,6 @@ func season_name() -> String:
 	return String(current.get("season_name", "Spring"))
 
 
-func intensity() -> float:
-	return float(current.get("intensity", 0.0))
-
-
 ## Lightning brightness right now; zero unless the weather is a storm.
 func flash_strength() -> float:
 	return Climate.flash_strength(kind(), elapsed)

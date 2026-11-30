@@ -1,10 +1,4 @@
 {
-  "stage_names": [
-    "Glimpsed",
-    "Walked",
-    "Deepened",
-    "Embodied"
-  ],
   "daos": [
     {
       "id": "dao.sword",

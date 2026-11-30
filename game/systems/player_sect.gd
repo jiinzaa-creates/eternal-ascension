@@ -127,6 +127,13 @@ static func branch_cost() -> int:
 	return maxi(0, int((data().get("branch", {}) as Dictionary).get("cost", 300)))
 
 
+## The roster a hall must hold before it may raise a branch —
+## declared in the data beside the cost, read by the row that
+## offers it and the hand that raises it alike.
+static func branch_min_members() -> int:
+	return maxi(0, int((data().get("branch", {}) as Dictionary).get("min_members", 4)))
+
+
 static func found(doctrine_id: String, stones: int, day: int, sect_name: String = "") -> Dictionary:
 	var entry := doctrine(doctrine_id)
 	if entry.is_empty():

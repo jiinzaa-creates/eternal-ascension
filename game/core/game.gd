@@ -215,6 +215,8 @@ func new_run(seed_value: int = 0) -> void:
 	captive_policy = Captivity.default_policy_id()
 	captive_seq = 0
 	notoriety = 0
+	visited_regions.clear()
+	tamed_beast.clear()
 	chronicle.clear()
 	achievements.clear()
 	borne_title = ""
@@ -393,7 +395,7 @@ func from_dict(data: Dictionary) -> void:
 	visited_regions.clear()
 	for entry in data.get("visited_regions", []):
 		var region_index := int(entry)
-		if region_index >= 0 and region_index < 20 and not visited_regions.has(region_index):
+		if region_index >= 0 and region_index < Continent.COLS * Continent.ROWS and not visited_regions.has(region_index):
 			visited_regions.append(region_index)
 	origin_id = String(data.get("origin", ""))
 	play_time = float(data.get("play_time", 0.0))

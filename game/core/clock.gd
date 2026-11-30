@@ -73,12 +73,8 @@ static func weekday_for(day_value: int) -> int:
 	return posmod(day_value - 1, WEEK_DAYS.size())
 
 
-## Light tint for the current hour: dawn, day, dusk, night.
-func ambient_tint() -> Color:
-	return ambient_for_hour(hour)
-
-
-## Pure form of `ambient_tint`, so lighting can be tested at any hour.
+## Light tint for an hour: dawn, day, dusk, night. Pure, so lighting
+## can be tested at any hour; callers pass the current hour.
 static func ambient_for_hour(value: float) -> Color:
 	var h := fposmod(value, 24.0)
 	if h >= 6.0 and h < 8.0:

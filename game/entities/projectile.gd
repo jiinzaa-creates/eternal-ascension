@@ -115,7 +115,6 @@ func _land(target: Node2D) -> void:
 				dealt += float(target.take_hit(Damage.resolve(lightning, 0.0, power), Vector2.ZERO, 0.0, 0.9, {}))
 	if dealt <= 0.0:
 		return
-	Bus.damage_dealt.emit(dealt, target)
 	Bus.hit_landed.emit(target, dealt, critical, Status.id_of(status))
 	Game.hitstop.punch(dealt, critical, heavy)
 	if lifesteal > 0.0:

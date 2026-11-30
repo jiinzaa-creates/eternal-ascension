@@ -17,6 +17,12 @@ const EDGE := Color("#2b343a")
 
 
 ## An ambient HUD panel: fill, bronze-dim rule, jade hairline, corners.
+## The one draw-string call every panel's `_text` wrapper makes:
+## left-aligned, unbounded width, the caller's font and colour.
+static func text(ci: CanvasItem, font: Font, pos: Vector2, value: String, font_size: int, color: Color) -> void:
+	ci.draw_string(font, pos, value, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
 static func panel(ci: CanvasItem, rect: Rect2, bg: Color) -> void:
 	ci.draw_rect(rect, bg)
 	ci.draw_rect(rect, BRONZE_DIM, false, 1.0)

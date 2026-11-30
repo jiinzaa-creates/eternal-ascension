@@ -54,13 +54,6 @@ func stakes() -> Array:
 	return value if typeof(value) == TYPE_ARRAY else []
 
 
-func stake(id: String) -> Dictionary:
-	for value in stakes():
-		if typeof(value) == TYPE_DICTIONARY and String((value as Dictionary).get("id", "")) == id:
-			return value
-	return {}
-
-
 func storylines() -> Array:
 	var value: Variant = data().get("storylines", [])
 	return value if typeof(value) == TYPE_ARRAY else []

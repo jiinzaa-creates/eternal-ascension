@@ -82,7 +82,6 @@ func _explode() -> void:
 				dealt += float(enemy.take_hit(Damage.resolve(lightning, 0.0, power), Vector2.ZERO, 0.0, 0.9, {}))
 		if dealt <= 0.0:
 			continue
-		Bus.damage_dealt.emit(dealt, enemy)
 		Bus.hit_landed.emit(enemy, dealt, critical, Status.id_of(status))
 		Game.hitstop.punch(dealt, critical, heavy)
 		if lifesteal > 0.0 and not leeched:

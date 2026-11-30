@@ -14,6 +14,12 @@ extends RefCounted
 ## thing.
 
 const DEFAULT_TABLE := "kill.wild"
+
+## The materials a loot table or a realm family may pay. One
+## vocabulary, owned here: DB validation and the hidden-realm
+## validator both check against this list, so a fourth material
+## joins the game by editing one line.
+const DROP_MATERIALS: Array[String] = ["herb", "ore", "marrow"]
 ## A table may ask for at most this many pieces, which bounds one kill's drops.
 const MAX_ROLLS := 4
 ## Sources the game actually calls. A data file missing one would fall back to
