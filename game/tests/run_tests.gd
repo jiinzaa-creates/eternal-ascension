@@ -3047,13 +3047,13 @@ func _procedural_generation_tests() -> void:
 
 	var sharpened: Dictionary = DB.by_id("prefix", "prefix.sharpened")
 	check(not sharpened.is_empty(), "an affix is indexed by id")
-	check(ItemGen.tier_count(sharpened) == 3, "shipped affixes carry three tiers")
+	check(ItemGen.tiers_of(sharpened).size() == 3, "shipped affixes carry three tiers")
 	check(ItemGen.tier_for(sharpened, 1) == 0, "low gear reads the first tier")
 	check(ItemGen.tier_for(sharpened, 5) == 1, "level five unlocks the second tier")
 	check(ItemGen.tier_for(sharpened, 12) == 2, "high gear reads the last tier")
 	check(float(ItemGen.tier_data(sharpened, 2)["max"]) > float(ItemGen.tier_data(sharpened, 0)["max"]), "upper tiers roll higher")
 	check(ItemGen.tier_for({"tiers": [{"ilvl": 5, "min": 1, "max": 2}]}, 1) == 0, "a body below the first tier still reads tier one")
-	check(ItemGen.tier_count({}) == 1, "an affix without tiers has exactly one")
+	check(ItemGen.tiers_of({}).size() == 1, "an affix without tiers has exactly one")
 	check(ItemGen.affix_weight(sharpened, "weapon") == 14, "an affix reads its base weight")
 	var tiger: Dictionary = DB.by_id("suffix", "suffix.tiger")
 	check(ItemGen.affix_weight(tiger, "weapon") == 18, "a slot override wins on its slot")
@@ -8494,6 +8494,41 @@ func _options_tests() -> void:
 	check(ItemGen.rarity_color(1) == Color("#56b4e9"), "the safe ramp recolours rarity")
 	Options.set_value("colorblind_safe", false)
 	check(ItemGen.rarity_color(1) == Color("#7fc7a3"), "and the authored ramp returns with the option off")
+	# Milestone 23: the standing guard — every display helper in the
+	# presentation layer has a production caller. The corpus is the
+	# files where these helpers are consumed; a helper whose only
+	# mention is its own definition fails the suite the day it lands.
+	var guard_corpus := ""
+	var guard_stack: Array[String] = ["res://"]
+	while not guard_stack.is_empty():
+		var guard_dir_path: String = guard_stack.pop_back()
+		var guard_dir := DirAccess.open(guard_dir_path)
+		if guard_dir == null:
+			continue
+		for guard_entry in guard_dir.get_directories():
+			if guard_entry != "tests":
+				guard_stack.append(guard_dir_path + guard_entry + "/")
+		for guard_file in guard_dir.get_files():
+			if guard_file.ends_with(".gd"):
+				guard_corpus += FileAccess.get_file_as_string(guard_dir_path + guard_file)
+	var guard_dead: Array[String] = []
+	var guard_count := 0
+	var guard_def_re := RegEx.new()
+	guard_def_re.compile("static func (\\w+)\\(")
+	for guard_spec in [["UiFrame", "res://ui/ui_frame.gd"], ["Hud", "res://ui/hud.gd"],
+			["ItemGen", "res://systems/itemgen.gd"]]:
+		var guard_home := FileAccess.get_file_as_string(String(guard_spec[1]))
+		for guard_m in guard_def_re.search_all(guard_home):
+			var guard_fname := guard_m.get_string(1)
+			guard_count += 1
+			var guard_qualified := guard_corpus.count(String(guard_spec[0]) + "." + guard_fname + "(")
+			var guard_bare_re := RegEx.new()
+			guard_bare_re.compile("(?<![A-Za-z0-9_.])" + guard_fname + "\\(")
+			var guard_bare := guard_bare_re.search_all(guard_home).size() - 1
+			if guard_qualified + maxi(0, guard_bare) == 0:
+				guard_dead.append(String(guard_spec[0]) + "." + guard_fname)
+	check(guard_dead.is_empty(), "every display helper has a production caller (dead: %s)" % [", ".join(guard_dead)])
+	check(guard_count >= 30, "the guard actually scanned the presentation layer")
 	check(not options.get_bool("high_contrast"), "contrast starts at the authored palette")
 	check(options.get_bool("damage_numbers"), "damage numbers start on")
 	check(options.get_int("volume") == 100, "volume starts at the authored level")

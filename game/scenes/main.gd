@@ -1561,6 +1561,8 @@ func _close_modals(except: String = "") -> void:
 		_close_save_slots()
 	if except != "settings" and settings_open:
 		_close_settings()
+	if except != "menu" and menu_open:
+		_close_menu()
 	if except != "map" and world_map != null and world_map.visible:
 		toggle_map()
 
@@ -7412,6 +7414,7 @@ func menu_selectable_count() -> int:
 func _open_menu() -> void:
 	if player == null or String(phase) != "play":
 		return
+	_close_modals("menu")
 	menu_open = true
 	menu_index = 0
 	player.set_physics_process(false)

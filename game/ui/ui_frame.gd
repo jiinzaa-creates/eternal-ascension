@@ -62,21 +62,6 @@ static func frame(ci: CanvasItem, rect: Rect2, accent: Color) -> void:
 	corners(ci, rect, BRONZE, 14.0, 2.5)
 
 
-## The shared page scaffold (Milestone 2): the dim, the page, the title
-## and the footer every full screen opens with, in one call, so a new
-## screen cannot invent its own chrome. Title sits at the family's
-## established inset; the footer rides the bottom edge in muted small.
-static func page_chrome(ci: CanvasItem, rect: Rect2, bg: Color, accent: Color, font: Font, title: String, footer: String, ink: Color, muted: Color) -> void:
-	# The backdrop grows far past the page so it covers the screen at
-	# any UI scale (Milestone 21) — a viewport read under-covers below
-	# scale 1.0 and over-covers above it.
-	ci.draw_rect(rect.grow(4096.0), Color(UiTheme.DIM, 0.88))
-	page(ci, rect, bg, accent)
-	if title != "":
-		text(ci, font, rect.position + Vector2(24.0, 36.0), title, UiTheme.FONT_TITLE, ink)
-	if footer != "":
-		text(ci, font, Vector2(rect.position.x + 24.0, rect.end.y - 14.0), footer, UiTheme.FONT_SMALL, muted)
-
 
 ## The windowing math every long list needs (Milestone 2): given a row
 ## count, a cursor and a visible capacity, the [first, last) slice that

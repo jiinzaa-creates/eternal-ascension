@@ -7306,6 +7306,37 @@ func _run() -> void:
 	Options.set_value("sprint_toggle", false)
 	player._sprint_latched = false
 
+	# --- UI Milestone 23: the session regression ------------------------------------------------
+	var m23_flags := ["gear_open", "record_open", "character_open", "cultivation_open",
+		"meridian_open", "method_open", "settings_open", "menu_open", "save_open"]
+	for pair in [["menu", "_open_menu"], ["record", "_open_record"], ["character", "_open_character"],
+			["cultivation", "_open_cultivation"], ["meridian", "_open_meridian"],
+			["settings", "_open_settings"]]:
+		main.call(String(pair[1]))
+		var m23_up := 0
+		for f in m23_flags:
+			if bool(main.get(f)):
+				m23_up += 1
+		check(m23_up == 1, "the %s screen opens alone" % String(pair[0]))
+		check(not player.is_physics_processing(), "and the world holds still behind it")
+		main._close_modals("")
+		var m23_down := 0
+		for f in m23_flags:
+			if bool(main.get(f)):
+				m23_down += 1
+		check(m23_down == 0 and player.is_physics_processing(), "and closing it hands the world back")
+	main._open_method_panel("primary")
+	check(main.method_open and not player.is_physics_processing(), "the method panel opens alone and freezes")
+	main._close_modals("")
+	main._open_save_slots("save")
+	check(main.save_open, "the save slots open alone")
+	main._close_modals("")
+	if not main.gear_open:
+		main.toggle_gear()
+	check(main.gear_open, "the gear opens alone")
+	main._close_modals("")
+	check(not main.gear_open and player.is_physics_processing(), "and the last close hands the world back")
+
 	main.queue_free()
 	await get_tree().process_frame
 

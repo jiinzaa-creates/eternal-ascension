@@ -152,10 +152,6 @@ func _roll_rarity(r: RandomNumberGenerator, ilvl: int) -> int:
 
 ## How many tiers an affix defines. Data without tiers has exactly one, which is
 ## how affixes written before tiers existed keep working.
-static func tier_count(affix: Dictionary) -> int:
-	var tiers: Array = affix.get("tiers", [])
-	return maxi(1, tiers.size())
-
 
 static func tiers_of(affix: Dictionary) -> Array:
 	var tiers: Array = affix.get("tiers", [])
