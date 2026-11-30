@@ -7716,7 +7716,8 @@ func interaction_prompt() -> String:
 	if best == null:
 		var spoil := _nearest_spoil_index()
 		if spoil >= 0:
-			return "E  Pick up %s" % Items.label((ground_items[spoil] as Dictionary)["item"])
+			return "%s  Pick up %s" % [Options.binding_label("interact"),
+				Items.label((ground_items[spoil] as Dictionary)["item"])]
 		return ""
 	if best is Npc:
 		var npc := best as Npc
@@ -7734,11 +7735,13 @@ func interaction_prompt() -> String:
 			hint += "  ·  ' pledge the bond"
 		elif Romance.stage_of(Game.romance, npc.npc_id) == "companion":
 			hint += "  ·  your Dao companion"
-		return "E  Talk to %s (%s)%s%s" % [npc.display_name, npc.role, drowsy, hint]
+		return "%s  Talk to %s (%s)%s%s" % [Options.binding_label("interact"),
+			npc.display_name, npc.role, drowsy, hint]
 	var interactable := best as Interactable
 	if interactable.kind == Interactable.Kind.STORAGE:
-		return "E  %s  (%d/%d kinds stored)" % [interactable.display_label(), storage.slots_used(), Storage.CAPACITY]
-	return "E  %s" % interactable.display_label()
+		return "%s  %s  (%d/%d kinds stored)" % [Options.binding_label("interact"),
+			interactable.display_label(), storage.slots_used(), Storage.CAPACITY]
+	return "%s  %s" % [Options.binding_label("interact"), interactable.display_label()]
 
 
 func _try_interact() -> void:
@@ -9850,6 +9853,17 @@ func _tick_occurrence() -> void:
 func _region_name_of(index: int) -> String:
 	var region := Continent.region_by_index(continent, index)
 	return String(region.get("name", "the wilds"))
+
+
+## Where the player stands, for the HUD cluster: the hidden realm's name
+## inside one (its banner says the rest), the region's name in the open
+## world, and nothing before the first region is observed.
+func current_region_name() -> String:
+	if realm_instance != null and is_instance_valid(realm_instance):
+		return String(realm_instance.realm_name)
+	if _region_now < 0:
+		return ""
+	return _region_name_of(_region_now)
 
 
 func occurrence_line() -> String:

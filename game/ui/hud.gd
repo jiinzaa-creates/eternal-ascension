@@ -62,6 +62,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_font = ThemeDB.fallback_font
 	Bus.toast.connect(_on_toast)
+	# The help toggle finally has a listener: flipping it redraws the
+	# menu, whose foot carries the key help it governs.
+	Bus.help_toggled.connect(func(_visible: bool) -> void: queue_redraw())
 	queue_redraw()
 
 
@@ -147,6 +150,8 @@ func _draw() -> void:
 
 	draw_vitals(player)
 	draw_cultivating(player)
+	draw_status_row(player)
+	draw_tracker()
 	draw_techniques(player)
 	draw_minimap(player)
 	draw_menu_button()
@@ -218,6 +223,33 @@ func draw_vitals(player: Player) -> void:
 	_orb(Vector2(142.0, 70.0), 34.0, qi_ratio, Color("#3fa8dd"))
 	_text_centred(Vector2(142.0, 75.0), "%d" % int(player.cultivation.qi), 14, Color("#e2f2ff"))
 	_text_centred(Vector2(142.0, 89.0), "QI", 8, Color("#a8cfe8"))
+	# The ward, drawn for the first time (Milestone 3): a pale arc over
+	# the health orb, spanning the share of the vessel it would cover.
+	var shield := player.shield_hp()
+	if shield > 0.0:
+		var span := clampf(shield / maxf(1.0, player.hp_max), 0.0, 1.0)
+		draw_arc(Vector2(62.0, 62.0), 50.0, -PI * 0.5, -PI * 0.5 + TAU * span, 40,
+			Color("#bfe8ff", 0.85), 3.0)
+	# The cluster's words: who this is, the rung they stand on in the
+	# realm's own colour (Milestone 2's table), and the ground under them.
+	var realm_colour := UiTheme.realm_color(player.cultivation.realm)
+	_text(Vector2(192.0, 54.0), player.display_name, 15, INK)
+	var realm_line := "%s · Sublevel %d" % [Realms.name_of(player.cultivation.realm),
+		player.cultivation.sublevel]
+	if player.cultivation.is_peak():
+		realm_line += " · PEAK"
+	_text(Vector2(192.0, 74.0), realm_line, 13, realm_colour)
+	var where := String(host.current_region_name()) if host != null else ""
+	if where != "":
+		_text(Vector2(192.0, 92.0), where, 11, MUTED)
+	# Qi to peak: the realm's whole road as one slim line under the orbs.
+	var progress := player.cultivation.realm_progress(player.stats)
+	draw_rect(Rect2(20.0, 116.0, 156.0, 5.0), Color(UiTheme.RAISED, 0.8))
+	if progress > 0.0:
+		draw_rect(Rect2(20.0, 116.0, 156.0 * progress, 5.0), realm_colour)
+	_text(Vector2(184.0, 121.0),
+		"AT PEAK" if progress >= 1.0 else "QI TO PEAK %d%%" % int(round(progress * 100.0)),
+		9, MUTED)
 
 
 ## Text centred on a point (pos.y stays the baseline).
@@ -2558,10 +2590,109 @@ func draw_menu() -> void:
 				Color("#10161a", 0.9), UiFrame.BRONZE_DIM)
 			_text(Vector2(x + w - 44.0 - kw - 7.0, ry + 16.0), key, 10, Color("#d8c070"))
 		ry += 24.0
-	_text(Vector2(x + 28.0, y + h - 38.0),
-		"8 save · 9 load · ` mute · ? key help · E interact · Space dodge · Shift sprint · LMB art · RMB guard", 10, MUTED)
+	# The key help lives at the menu's foot, and the ? toggle governs it:
+	# hidden, the line collapses to the toggle's own name. The rebindable
+	# keys are read from the player's bindings, never hardcoded; the
+	# mouse words match the bindings table (RMB is the light art, the
+	# middle button guards).
+	var help_on := true
+	if host != null:
+		help_on = bool(host.get("_help_visible"))
+	if help_on:
+		_text(Vector2(x + 28.0, y + h - 38.0),
+			"%s save · %s load · %s mute · %s key help · %s interact · %s dodge · %s sprint · LMB art · RMB light art · MMB guard" % [
+				Options.binding_label("quick_save"), Options.binding_label("quick_load"),
+				Options.binding_label("mute_audio"), Options.binding_label("toggle_help"),
+				Options.binding_label("interact"), Options.binding_label("dodge"),
+				Options.binding_label("sprint")], 10, MUTED)
+	else:
+		_text(Vector2(x + 28.0, y + h - 38.0),
+			"%s key help" % Options.binding_label("toggle_help"), 10, MUTED)
 	_text(Vector2(x + 28.0, y + h - 20.0),
 		"Merchants, forges, storage and roads open their own pages where you find them.", 10, MUTED)
+
+
+## The status row's arithmetic, pure: buffs first, then statuses, capped,
+## with the overflow counted rather than drawn over the play field.
+static func status_chips(buff_labels: Array, status_labels_: Array, cap: int) -> Dictionary:
+	var labels: Array = []
+	for value in buff_labels:
+		labels.append({"text": String(value), "buff": true})
+	for value in status_labels_:
+		labels.append({"text": String(value), "buff": false})
+	var overflow := maxi(0, labels.size() - cap)
+	return {"chips": labels.slice(0, cap), "overflow": overflow}
+
+
+## The tracker's lines, assembled and capped: the world's current event
+## first, then the quest lines, then the storyline's. The systems emit
+## header/objective pairs; the parity is preserved in the kind tag.
+static func tracker_lines_for(occurrence: String, quest_lines: Array, story_lines: Array, cap: int) -> Array:
+	var lines: Array = []
+	if occurrence != "":
+		lines.append({"text": occurrence, "kind": "event"})
+	for i in quest_lines.size():
+		lines.append({"text": String(quest_lines[i]), "kind": "head" if i % 2 == 0 else "body"})
+	for i in story_lines.size():
+		lines.append({"text": String(story_lines[i]), "kind": "head" if i % 2 == 0 else "body"})
+	return lines.slice(0, cap)
+
+
+## Active effects as a chip row under the vitals (Directive Part 3E):
+## the labels the systems already format — buffs ringed in the accent,
+## statuses in the warning colour — capped so the row never covers the
+## field. Until this milestone only the test suite ever read them.
+func draw_status_row(player: Player) -> void:
+	var packed := status_chips(player.active_buff_labels(), player.status_labels(), 8)
+	var chips: Array = packed["chips"]
+	var overflow := int(packed["overflow"])
+	if chips.is_empty():
+		return
+	var x := 20.0
+	var y := 130.0
+	for chip in chips:
+		var entry := chip as Dictionary
+		var text := String(entry["text"])
+		var w := _text_width(text, 10) + 14.0
+		if x + w > 500.0:
+			x = 20.0
+			y += 22.0
+		UiFrame.plaque(self, Rect2(x, y, w, 18.0), Color(PANEL_BG, 0.85),
+			ACCENT if bool(entry["buff"]) else UiTheme.WARNING)
+		_text(Vector2(x + 7.0, y + 13.0), text, 10, INK)
+		x += w + 6.0
+	if overflow > 0:
+		_text(Vector2(x + 2.0, y + 13.0), "+%d more" % overflow, 10, MUTED)
+
+
+## The quest tracker (Directive Part 3G): the lines the quest and
+## storyline systems already compose, top-right, with the world's
+## current event above them. Nothing here invents an objective — the
+## systems' own lines decide what is known.
+func draw_tracker() -> void:
+	if host == null or host.quests == null or host.storylines == null:
+		return
+	var lines := tracker_lines_for(String(host.occurrence_line()),
+		host.quests.tracker_lines(2), host.storylines.tracker_lines(1), 7)
+	if lines.is_empty():
+		return
+	var w := 0.0
+	for line in lines:
+		w = maxf(w, _text_width(String((line as Dictionary)["text"]), 11))
+	w = minf(w + 24.0, 360.0)
+	var rect := Rect2(size.x - 20.0 - w, 14.0, w, 14.0 + float(lines.size()) * 17.0)
+	UiFrame.panel(self, rect, PANEL_BG)
+	var y := rect.position.y + 22.0
+	for line in lines:
+		var entry := line as Dictionary
+		var colour := INK
+		match String(entry["kind"]):
+			"event":
+				colour = UiTheme.WARNING
+			"head":
+				colour = ACCENT
+		_text(Vector2(rect.position.x + 12.0, y), String(entry["text"]), 11, colour)
+		y += 17.0
 
 
 ## While the player cultivates, the way back out is written on screen.

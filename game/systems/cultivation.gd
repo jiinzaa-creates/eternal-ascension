@@ -204,6 +204,15 @@ func is_peak() -> bool:
 	return sublevel >= SUBLEVELS
 
 
+## Progress through the current realm as a 0–1 fraction: whole sublevels
+## banked plus the Qi gathered toward the next, over the realm's ten.
+## At the peak with a full vessel it reads exactly 1. The HUD's
+## Qi-to-peak line draws this; nothing else computes it.
+func realm_progress(stats: StatBlock) -> float:
+	var within := clampf(qi / maxf(1.0, qi_max(stats)), 0.0, 1.0)
+	return clampf((float(sublevel - 1) + within) / float(SUBLEVELS), 0.0, 1.0)
+
+
 ## Advances a sublevel when Qi is full. Returns true if a sublevel was gained.
 func advance_sublevel(stats: StatBlock) -> bool:
 	if not is_full(stats) or is_peak():

@@ -1485,6 +1485,12 @@ func status_labels() -> Array:
 	return Status.labels(statuses)
 
 
+## The standing ward's strength, for the HUD's shield arc. The ward
+## itself is spent in take_hit; this is only its measure.
+func shield_hp() -> float:
+	return _shield_hp
+
+
 func heal(amount: float) -> void:
 	hp = minf(hp_max, hp + amount)
 	Bus.player_stats_changed.emit()
