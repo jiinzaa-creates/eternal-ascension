@@ -1832,6 +1832,7 @@ func gear_compare(item: Dictionary) -> Dictionary:
 	var key := rules.equip_key_for(item, player.equipment)
 	var worn: Dictionary = player.equipment.get(key, {})
 	var out := rules.compare(item, worn)
+	out["key"] = key
 	out["check"] = rules.can_equip(item, player.equipment, player.attrs, player.cultivation.realm, key)
 	return out
 

@@ -1718,9 +1718,19 @@ func draw_gear(player: Player) -> void:
 		_text(Vector2(cx, cy), "Satchel empty.", 12, MUTED)
 		return
 	var chosen: Dictionary = rows[selected]
-	var worn_slot: Dictionary = player.equipment.get(String(chosen.get("slot", "")), {})
+	# The header and the deltas below read ONE comparison (M10):
+	# gear_compare resolves the finger a ring would take, and the
+	# header names the piece that comparison actually used.
+	var compare_info: Dictionary = {}
+	var worn_key := String(chosen.get("slot", ""))
+	if Items.is_equipment(String(chosen.get("slot", ""))) and not Items.is_unidentified(chosen):
+		compare_info = host.gear_compare(chosen)
+		worn_key = String(compare_info.get("key", worn_key))
+	var worn_slot: Dictionary = player.equipment.get(worn_key, {})
 	var against := "no piece worn there" if worn_slot.is_empty() else "against %s" % (
 		Items.label(worn_slot) if Items.is_unidentified(worn_slot) else String(worn_slot.get("name", "?")))
+	if worn_key != String(chosen.get("slot", "")):
+		against += " (%s)" % String(Equipment.SLOT_LABELS.get(worn_key, worn_key))
 	var shown_name := Items.label(chosen) if Items.is_unidentified(chosen) else String(chosen.get("name", "?"))
 	_text(Vector2(cx, cy), _fit("%s  (ilvl %d)  — %s" % [shown_name, int(chosen.get("ilvl", 1)), against], 13, 358.0), 13, _item_color(chosen))
 	cy += 22.0
@@ -1757,7 +1767,21 @@ func draw_gear(player: Player) -> void:
 		cy += 19.0
 		_text(Vector2(cx, cy), "U appraises it for %d spirit stones." % Items.identify_cost(chosen), 12, ACCENT)
 		return
-	var info: Dictionary = host.gear_compare(chosen)
+	# The piece itself, in the one formatter's words (M10) — the
+	# header above already carried its name and slot lines.
+	var tip := ItemGen.new(DB, Rng).describe_lines(chosen)
+	var shown_tip := 0
+	for li in range(2, tip.size()):
+		if shown_tip >= 9:
+			_text(Vector2(cx, cy), "… %d more lines" % (tip.size() - 2 - shown_tip), 11, MUTED)
+			cy += 18.0
+			break
+		_text(Vector2(cx, cy), _fit(tip[li], 12, 358.0), 12, Color("#c8d4da"))
+		cy += 18.0
+		shown_tip += 1
+	if shown_tip > 0:
+		cy += 4.0
+	var info: Dictionary = compare_info if not compare_info.is_empty() else host.gear_compare(chosen)
 	var check: Dictionary = info.get("check", {})
 	var deltas: Array = info.get("deltas", [])
 	if deltas.is_empty():
@@ -1788,7 +1812,9 @@ func draw_forge(player: Player) -> void:
 	UiFrame.page(self, panel, Color("#0b1014", 0.97), Color("#e0a060", 0.45))
 	var origin := panel.position
 	_text(origin + Vector2(22.0, 32.0), "AZURE FORGE", 18, Color("#e8b070"))
-	var modes: Array[String] = ["FORGE", "REFINE", "UPGRADE", "ENCHANT", "FUSE", "PERSONALIZE", "REFORGE", "DISASSEMBLE", "PROMOTE", "IMBUE", "ATTUNE", "ELEVATE", "STRIP", "HONE"]
+	var modes: Array = []
+	for mode_name in host.FORGE_MODES:
+		modes.append(String(mode_name).to_upper())
 	var mode := int(host.forge_mode)
 	var tabs := ""
 	for i in modes.size():

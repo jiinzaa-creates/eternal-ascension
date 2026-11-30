@@ -366,23 +366,87 @@ func _epithet(mods: Array) -> String:
 	return String(mods[0].get("stat", "Ancient")).capitalize()
 
 
-func describe(item: Dictionary) -> String:
-	if item.is_empty():
-		return ""
+## The one tooltip text every screen reads (Milestone 10). The
+## base lines are the piece's own contribution — base scaled by
+## condition and quality, read through stat_map on a copy with
+## mods, runes and implicits stripped, so nothing is counted
+## twice: implicits and mods speak on their own lines, and the
+## comparison deltas remain the totals law. An unidentified
+## piece shows its silhouette only; its gifts sleep here as
+## they do in the pipeline.
+func describe_lines(item: Dictionary) -> Array[String]:
 	var lines: Array[String] = []
+	if item.is_empty():
+		return lines
 	lines.append("%s  [%s]" % [item.get("name", "?"), item.get("rarity_name", "?")])
-	lines.append("%s  ilvl %d" % [String(item.get("slot", "")).capitalize(), int(item.get("ilvl", 1))])
-	if float(item.get("base_damage", 0.0)) > 0.0:
-		lines.append("%d damage" % int(item.get("base_damage", 0.0)))
-	if float(item.get("armor", 0.0)) > 0.0:
-		lines.append("%d armor" % int(item.get("armor", 0.0)))
-	if String(item.get("implicit", "")) != "":
-		lines.append(String(item.get("implicit", "")))
-	for mod in item.get("mods", []):
-		var line := String(mod.get("text", ""))
-		var tier := int(mod.get("tier", 1))
+	lines.append("%s  ilvl %d" % [Inventory.slot_label(item), int(item.get("ilvl", 1))])
+	if Items.is_unidentified(item):
+		lines.append("Unidentified — its gifts sleep.")
+		lines.append("Value: %d spirit stones" % int(item.get("value", 0)))
+		return lines
+	var quality := int(item.get("quality", 0))
+	if quality > 0:
+		lines.append("Quality +%d" % quality)
+	var bare := item.duplicate()
+	bare["mods"] = []
+	bare["runes"] = []
+	bare["implicits"] = []
+	var base_stats := Equipment.new(db).stat_map(bare)
+	if float(base_stats.get("weapon_damage", 0.0)) > 0.0:
+		lines.append("%s weapon damage" % _stat_number(float(base_stats["weapon_damage"])))
+	if float(base_stats.get("armor", 0.0)) > 0.0:
+		lines.append("%s armour" % _stat_number(float(base_stats["armor"])))
+	for entry in (item.get("implicits", []) as Array):
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var istat := String((entry as Dictionary).get("stat", ""))
+		if istat != "":
+			lines.append(_stat_line(istat, float((entry as Dictionary).get("value", 0.0))))
+	for mod in (item.get("mods", []) as Array):
+		if typeof(mod) != TYPE_DICTIONARY:
+			continue
+		var line := String((mod as Dictionary).get("text", ""))
+		if line == "":
+			line = _stat_line(String((mod as Dictionary).get("stat", "")), float((mod as Dictionary).get("value", 0.0)))
+		var tier := int((mod as Dictionary).get("tier", 1))
 		if tier > 1:
 			line += "  (T%d)" % tier
+		if bool((mod as Dictionary).get("enchant", false)):
+			line += "  · enchanted"
 		lines.append(line)
+	if Items.is_equipment(String(item.get("slot", ""))):
+		var total := Sockets.socket_count(item)
+		if total > 0:
+			var runes: Array = item.get("runes", [])
+			lines.append("Sockets: %d of %d filled" % [runes.size(), total])
+			for rune in runes:
+				if typeof(rune) == TYPE_DICTIONARY:
+					lines.append("◆ %s" % String((rune as Dictionary).get("text", "a seated rune")))
+	if String(item.get("slot", "")) == "rune":
+		var rm: Variant = item.get("rune_mod", {})
+		if typeof(rm) == TYPE_DICTIONARY and not (rm as Dictionary).is_empty():
+			lines.append("Seats in a socket: %s" % String((rm as Dictionary).get("text", "")))
+	if Items.is_equipment(String(item.get("slot", ""))):
+		var durability := int(item.get("durability", 100))
+		if durability < 100:
+			lines.append("Condition: %d%%" % durability)
+	var carried := int(item.get("count", 1))
+	if carried > 1:
+		lines.append("×%d carried" % carried)
 	lines.append("Value: %d spirit stones" % int(item.get("value", 0)))
-	return "\n".join(lines)
+	return lines
+
+
+static func _stat_number(value: float) -> String:
+	if value == floorf(value):
+		return str(int(value))
+	return "%.1f" % value
+
+
+static func _stat_line(stat: String, value: float) -> String:
+	return "%s%s%s %s" % ["+" if value > 0.0 else "", _stat_number(value),
+		Equipment.unit_for(stat), Equipment.label_for(stat)]
+
+
+func describe(item: Dictionary) -> String:
+	return "\n".join(describe_lines(item))
