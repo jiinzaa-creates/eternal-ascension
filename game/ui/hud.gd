@@ -91,6 +91,14 @@ static func toast_color(kind: String) -> Color:
 	return Color("#e6eef2")
 
 
+## The step-back footer for the small panels, spoken for the
+## device in hand (Milestone 20).
+func _choose_footer() -> String:
+	if host != null and String(host.input_device) == "pad":
+		return "pad chooses — B steps back out"
+	return "arrows choose — E steps back out"
+
+
 func _on_toast(text: String) -> void:
 	_push_toast(text, "routine")
 
@@ -1427,7 +1435,7 @@ func draw_save_screen(player: Player) -> void:
 		_text(Vector2(x + 24.0, ly), String(row.get("label", "")), 11, Color("#ffe9b0") if is_cursor else Color("#e8dcc0"))
 		_text(Vector2(x + 224.0, ly), "armed — ENTER again to be sure" if armed else String(row.get("detail", "")), 11, Color("#e08080") if armed else MUTED)
 		ly += 21.0
-	_text(Vector2(x + 24.0, ly + 8.0), "arrows choose — E steps back out", 11, MUTED)
+	_text(Vector2(x + 24.0, ly + 8.0), _choose_footer(), 11, MUTED)
 
 
 func draw_meridian_screen(player: Player) -> void:
@@ -1455,7 +1463,7 @@ func draw_meridian_screen(player: Player) -> void:
 		_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, 190.0), 11, Color("#ffe9b0") if is_cursor else Color("#e8dcc0"))
 		_text(Vector2(x + 224.0, ly), _fit(String(row.get("detail", "")), 11, w - 248.0), 11, Color("#c8d4da") if is_cursor else MUTED)
 		ly += 21.0
-	_text(Vector2(x + 24.0, ly + 8.0), "arrows choose — E steps back out", 11, MUTED)
+	_text(Vector2(x + 24.0, ly + 8.0), _choose_footer(), 11, MUTED)
 
 
 ## The method steles (Milestone 12 Part C): every method with its
@@ -1486,7 +1494,7 @@ func draw_method_screen(player: Player) -> void:
 		_text(Vector2(x + 24.0, ly), _fit(String(row.get("label", "")), 11, 190.0), 11, Color("#ffe9b0") if is_cursor else Color("#e8dcc0"))
 		_text(Vector2(x + 224.0, ly), _fit(String(row.get("detail", "")), 11, w - 248.0), 11, Color("#c8d4da") if is_cursor else MUTED)
 		ly += 21.0
-	_text(Vector2(x + 24.0, ly + 8.0), "arrows choose — E steps back out", 11, MUTED)
+	_text(Vector2(x + 24.0, ly + 8.0), _choose_footer(), 11, MUTED)
 
 
 ## The gate of heaven (Milestone 13): the breakthrough read in
@@ -2699,12 +2707,15 @@ func draw_creation(player: Player) -> void:
 		var x := cx - col_width + float(col) * col_width
 		var line_y := y + float(row) * 26.0
 		var value := player.attrs.get_attr(key)
-		var label := "%d)  %s  %d" % [i + 1, Attributes.LABELS[key], value]
-		_text(Vector2(x, line_y), label, 15, INK)
+		var is_cursor := host != null and int(host.creation_cursor) == i
+		var label := "%s%d)  %s  %d" % ["> " if is_cursor else "", i + 1, Attributes.LABELS[key], value]
+		_text(Vector2(x, line_y), label, 15, Color("#ffd98a") if is_cursor else INK)
 		_text(Vector2(x + 118.0, line_y), _attribute_note(key), 11, MUTED)
 	y += 26.0 * 3.0 + 26.0
 
 	var hint := "1-6 add a point   BACKSPACE refund   R reroll root   P reroll physique   ENTER continue"
+	if host != null and String(host.input_device) == "pad":
+		hint = "pad choose   X add a point   B refund   D-pad down reroll root   D-pad right reroll physique   A continue"
 	_text(Vector2(cx - _text_width(hint, 14) * 0.5, y), hint, 14, INK)
 	y += 34.0
 
@@ -3046,12 +3057,16 @@ func draw_menu() -> void:
 	if host != null:
 		help_on = bool(host.get("_help_visible"))
 	if help_on:
-		_text(Vector2(x + 28.0, y + h - 38.0),
-			"%s save · %s load · %s mute · %s key help · %s interact · %s dodge · %s sprint · LMB art · RMB light art · MMB guard" % [
-				Options.binding_label("quick_save"), Options.binding_label("quick_load"),
-				Options.binding_label("mute_audio"), Options.binding_label("toggle_help"),
-				Options.binding_label("interact"), Options.binding_label("dodge"),
-				Options.binding_label("sprint")], 10, MUTED)
+		if host != null and String(host.input_device) == "pad":
+			_text(Vector2(x + 28.0, y + h - 38.0),
+				"stick move · A choose · B back · X art · Y meditate · pad walks every list", 10, MUTED)
+		else:
+			_text(Vector2(x + 28.0, y + h - 38.0),
+				"%s save · %s load · %s mute · %s key help · %s interact · %s dodge · %s sprint · LMB art · RMB light art · MMB guard" % [
+					Options.binding_label("quick_save"), Options.binding_label("quick_load"),
+					Options.binding_label("mute_audio"), Options.binding_label("toggle_help"),
+					Options.binding_label("interact"), Options.binding_label("dodge"),
+					Options.binding_label("sprint")], 10, MUTED)
 	else:
 		_text(Vector2(x + 28.0, y + h - 38.0),
 			"%s key help" % Options.binding_label("toggle_help"), 10, MUTED)
@@ -3376,7 +3391,13 @@ func _any_page_open() -> bool:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if host == null or String(host.get("phase")) != "play":
+	if host == null:
+		return
+	# Any mouse event makes keys-and-mouse the live device again
+	# (Milestone 20) — even on the creation screen, which returns
+	# before the phase gate below.
+	host.input_device = "keys"
+	if String(host.get("phase")) != "play":
 		return
 	if event is InputEventMouseMotion:
 		if bool(host.get("menu_open")):

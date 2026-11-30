@@ -50,6 +50,9 @@ const KEY_BINDINGS := {
 	"open_inventory": [KEY_I],
 	"sort_inventory": [KEY_R],
 	"use_item": [KEY_U],
+	"item_lock": [KEY_L],
+	"filter_highlight": [KEY_H],
+	"filter_hide": [KEY_X],
 	"open_character": [KEY_F1],
 	"open_cultivation": [KEY_C],
 	"quick_save": [KEY_8],
@@ -95,6 +98,17 @@ const JOY_AXIS_BINDINGS := {
 }
 
 const JOY_BUTTON_BINDINGS := {
+	"accept": [JOY_BUTTON_A],
+	"item_lock": [JOY_BUTTON_Y],
+	"filter_highlight": [JOY_BUTTON_X],
+	"filter_hide": [JOY_BUTTON_DPAD_LEFT],
+	"creation_robe": [JOY_BUTTON_X],
+	"creation_hair": [JOY_BUTTON_Y],
+	"creation_skin": [JOY_BUTTON_LEFT_SHOULDER],
+	"creation_presentation": [JOY_BUTTON_LEFT_STICK],
+	"creation_physique": [JOY_BUTTON_DPAD_RIGHT],
+	"reroll": [JOY_BUTTON_DPAD_DOWN],
+	"undo_point": [JOY_BUTTON_B],
 	"attack": [JOY_BUTTON_X],
 	"dodge": [JOY_BUTTON_A],
 	"interact": [JOY_BUTTON_B],

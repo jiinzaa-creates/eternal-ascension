@@ -255,6 +255,10 @@ var breakthrough_open := false
 var settings_open := false
 var menu_open := false
 var menu_index := 0
+## Milestone 20: the live input device ("keys" or "pad") — prompts
+## speak for the device in hand — and creation's attribute cursor.
+var input_device := "keys"
+var creation_cursor := 0
 ## Milestone 19: the title arm and the save-slot screen's state.
 var title_arm := false
 var save_open := false
@@ -3726,6 +3730,16 @@ func toggle_map() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# The live device is tracked before anything consumes the event
+	# (Milestone 20): a pad press or a real stick push makes it the
+	# pad; a key or a mouse button makes it keys and mouse.
+	if event is InputEventJoypadButton:
+		input_device = "pad"
+	elif event is InputEventJoypadMotion:
+		if absf((event as InputEventJoypadMotion).axis_value) > 0.5:
+			input_device = "pad"
+	elif event is InputEventKey or event is InputEventMouseButton:
+		input_device = "keys"
 	# Muting is a reading preference, not a game action: it works on every screen.
 	if event.is_action_pressed("mute_audio"):
 		_toggle_audio()
@@ -3783,6 +3797,23 @@ func _unhandled_input(event: InputEvent) -> void:
 				if event.is_action_pressed("skill_%d" % (i + 1)):
 					allocate_attribute(Attributes.KEYS[i])
 					return
+			# The pad path (Milestone 20): a cursor walks the six
+			# attributes and the attack verb spends on it.
+			if event.is_action_pressed("ui_right"):
+				creation_cursor = mini(creation_cursor + 1, Attributes.KEYS.size() - 1)
+				return
+			if event.is_action_pressed("ui_left"):
+				creation_cursor = maxi(creation_cursor - 1, 0)
+				return
+			if event.is_action_pressed("ui_down"):
+				creation_cursor = mini(creation_cursor + 2, Attributes.KEYS.size() - 1)
+				return
+			if event.is_action_pressed("ui_up"):
+				creation_cursor = maxi(creation_cursor - 2, 0)
+				return
+			if event.is_action_pressed("attack"):
+				allocate_attribute(Attributes.KEYS[creation_cursor])
+				return
 		return
 
 	if factions_open:
@@ -4279,33 +4310,30 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("use_item"):
 			use_selected_item()
 			return
-		if event is InputEventKey and event.pressed and not event.echo and not rows.is_empty():
-			var code := (event as InputEventKey).physical_keycode
-			if code == 0:
-				code = (event as InputEventKey).keycode
-			if code == KEY_L or code == KEY_H or code == KEY_X:
-				gear_index = clampi(gear_index, 0, rows.size() - 1)
-				var picked: Dictionary = rows[gear_index]
-				if code == KEY_L:
-					picked["locked"] = not Items.is_locked(picked)
-					Bus.toast.emit("%s is %s." % [Items.label(picked),
-						"locked" if Items.is_locked(picked) else "unlocked"])
-					Bus.player_stats_changed.emit()
-					return
-				if not Items.is_equipment(String(picked.get("slot", ""))):
-					Bus.toast.emit("Filter rules are made from gear.")
-					return
-				var rules_now: Array = (Game.loot_filter.get("custom", []) as Array).duplicate()
-				if rules_now.size() >= LootFilter.MAX_RULES:
-					Bus.toast.emit("The filter already holds %d custom rules." % LootFilter.MAX_RULES)
-					return
-				rules_now.append(LootFilter.rule_from_item(picked,
-					"highlight" if code == KEY_H else "hide"))
-				var updated_filter := Game.loot_filter.duplicate(true)
-				updated_filter["custom"] = rules_now
-				_set_loot_filter(updated_filter)
-				Bus.toast.emit("Filter rule added: %s." % LootFilter.describe_rule(rules_now[rules_now.size() - 1]))
+		if not rows.is_empty() and (event.is_action_pressed("item_lock")
+				or event.is_action_pressed("filter_highlight") or event.is_action_pressed("filter_hide")):
+			gear_index = clampi(gear_index, 0, rows.size() - 1)
+			var picked: Dictionary = rows[gear_index]
+			if event.is_action_pressed("item_lock"):
+				picked["locked"] = not Items.is_locked(picked)
+				Bus.toast.emit("%s is %s." % [Items.label(picked),
+					"locked" if Items.is_locked(picked) else "unlocked"])
+				Bus.player_stats_changed.emit()
 				return
+			if not Items.is_equipment(String(picked.get("slot", ""))):
+				Bus.toast.emit("Filter rules are made from gear.")
+				return
+			var rules_now: Array = (Game.loot_filter.get("custom", []) as Array).duplicate()
+			if rules_now.size() >= LootFilter.MAX_RULES:
+				Bus.toast.emit("The filter already holds %d custom rules." % LootFilter.MAX_RULES)
+				return
+			rules_now.append(LootFilter.rule_from_item(picked,
+				"highlight" if event.is_action_pressed("filter_highlight") else "hide"))
+			var updated_filter := Game.loot_filter.duplicate(true)
+			updated_filter["custom"] = rules_now
+			_set_loot_filter(updated_filter)
+			Bus.toast.emit("Filter rule added: %s." % LootFilter.describe_rule(rules_now[rules_now.size() - 1]))
+			return
 		if event.is_action_pressed("ui_down"):
 			gear_index = GridBag.neighbour(rows, gear_index, GridBag.COLS)
 			return
@@ -7897,7 +7925,8 @@ func settings_rows() -> Array:
 			"value": LootFilter.preset_name(filter_preset),
 			"detail": "%s Custom rules: %d. The filter shapes how drops are drawn — never what drops. It is kept with your settings, not the run." % [
 				LootFilter.preset_desc(filter_preset), filter_rules.size()],
-			"hint": "←/→ chooses the filter. Custom rules are made from the satchel: H highlights pieces like the selected one, X hides them.",
+			"hint": "←/→ chooses the filter. Custom rules are made from the satchel: %s highlights pieces like the selected one, %s hides them." % [
+				Options.binding_label("filter_highlight"), Options.binding_label("filter_hide")],
 		})
 		if not filter_rules.is_empty():
 			out.append({

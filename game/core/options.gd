@@ -38,6 +38,7 @@ const REBINDABLE: Array[String] = [
 	"open_character", "open_cultivation", "open_inventory", "map", "map_overlay", "minimap",
 	"open_narrative", "open_endgame", "open_record", "quick_save", "quick_load",
 	"skill_1", "skill_2", "skill_3", "skill_4", "skill_5", "skill_6",
+	"item_lock", "filter_highlight", "filter_hide",
 ]
 
 const LABELS := {
@@ -52,6 +53,8 @@ const LABELS := {
 	"party_command": "Party command",
 	"skill_1": "Technique 1", "skill_2": "Technique 2", "skill_3": "Technique 3",
 	"skill_4": "Technique 4", "skill_5": "Technique 5", "skill_6": "Technique 6",
+	"item_lock": "Lock piece", "filter_highlight": "Filter: highlight kind",
+	"filter_hide": "Filter: hide kind",
 }
 
 var path := PATH
