@@ -152,6 +152,7 @@ func _draw() -> void:
 	draw_cultivating(player)
 	draw_status_row(player)
 	draw_tracker()
+	draw_target_frame()
 	draw_techniques(player)
 	draw_minimap(player)
 	draw_menu_button()
@@ -2693,6 +2694,104 @@ func draw_tracker() -> void:
 				colour = ACCENT
 		_text(Vector2(rect.position.x + 12.0, y), String(entry["text"]), 11, colour)
 		y += 17.0
+
+
+## The target frame's title: the body's name with its tier worn
+## openly — the same tiers its overhead ring announces.
+static func target_title(display_name: String, monster_tier: String, is_boss: bool, is_elite: bool) -> String:
+	if is_boss:
+		return display_name
+	match monster_tier:
+		"magic":
+			return "Magic " + display_name
+		"rare":
+			return "Rare " + display_name
+		"champion":
+			return "Champion " + display_name
+	if is_elite:
+		return "Elite " + display_name
+	return display_name
+
+
+## The colour a tier speaks in, matching the overhead rings.
+static func target_tier_color(monster_tier: String, is_boss: bool, is_elite: bool, boss_color: Color) -> Color:
+	if is_boss:
+		return boss_color
+	match monster_tier:
+		"magic":
+			return Color("#5aa7e0")
+		"rare":
+			return Color("#9a6ae0")
+		"champion":
+			return Color("#e0b24d")
+	return Color("#e0b24d") if is_elite else UiTheme.INK
+
+
+## An enemy's statuses as one line of words — the formatter the
+## player's own row uses, capped like it.
+static func target_status_text(statuses: Array, cap: int) -> String:
+	var labels := Status.labels(statuses)
+	if labels.size() > cap:
+		var extra := labels.size() - cap
+		labels = labels.slice(0, cap)
+		labels.append("+%d more" % extra)
+	return " · ".join(labels)
+
+
+## The target frame (Directive Part 5): the enemy the player is
+## fighting, named at the top of the screen — name and tier, strength,
+## health with its numbers, statuses in words, and the fight's state
+## (a wind-up reads INCOMING; a broken poise reads STAGGERED). Bosses
+## get the wider frame: their colour, their title, their current
+## phase, and the phase thresholds ticked on the bar, as overhead.
+## Until this milestone an enemy's name and health numbers appeared
+## on no screen at all — only a bar and coloured dots over its head.
+func draw_target_frame() -> void:
+	if host == null:
+		return
+	var target: Dummy = host.current_target()
+	if target == null:
+		return
+	var boss := target.is_boss
+	var accent := target_tier_color(target.monster_tier, boss, target.is_elite,
+		Boss.bar_color(target.boss_entry) if boss else UiTheme.INK)
+	var w := 440.0 if boss else 320.0
+	var h := 86.0 if boss else 66.0
+	var rect := Rect2(Vector2(size.x * 0.5 - w * 0.5, 96.0), Vector2(w, h))
+	UiFrame.plaque(self, rect, Color(PANEL_BG, 0.92), accent, 1.5)
+	var title := target_title(target.display_name, target.monster_tier, boss, target.is_elite)
+	_text(rect.position + Vector2(12.0, 21.0 if boss else 19.0), title, 15 if boss else 13, accent)
+	if target.poise.is_staggered():
+		var word := "STAGGERED"
+		_text(rect.position + Vector2(w - 12.0 - _text_width(word, 10), 19.0), word, 10, UiTheme.GOLD)
+	elif target.is_winding_up():
+		var word := "INCOMING"
+		_text(rect.position + Vector2(w - 12.0 - _text_width(word, 10), 19.0), word, 10, UiTheme.ERROR)
+	var sub := "ilvl %d" % target.ilvl
+	if target.is_beast:
+		sub += " · beast rank %d" % target.beast_rank
+	if boss:
+		var reward: Dictionary = target.boss_entry.get("reward", {})
+		var epithet := String(reward.get("title", ""))
+		if epithet != "":
+			sub += " · " + epithet
+		var phase_name := Boss.phase_name(target.boss_entry, target.boss_phase)
+		if phase_name != "":
+			sub += " · " + phase_name
+	_text(rect.position + Vector2(12.0, 38.0 if boss else 33.0), sub, 10, MUTED)
+	var ratio := clampf(target.hp / maxf(1.0, target.hp_max), 0.0, 1.0)
+	var bar := Rect2(rect.position + Vector2(12.0, h - 26.0), Vector2(w - 104.0, 8.0 if boss else 6.0))
+	draw_rect(bar, Color("#241a1a"))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), Color("#d05050"))
+	if boss:
+		for threshold in Boss.thresholds(target.boss_entry):
+			var mark_x := bar.position.x + bar.size.x * (1.0 - float(threshold))
+			draw_line(Vector2(mark_x, bar.position.y - 2.0), Vector2(mark_x, bar.end.y + 2.0),
+				Color("#f0e0ff", 0.7), 1.0)
+	_text(bar.end + Vector2(8.0, 7.0), "%d / %d" % [int(ceil(target.hp)), int(target.hp_max)], 10, INK)
+	var status_text := target_status_text(target.statuses, 4)
+	if status_text != "":
+		_text(rect.position + Vector2(12.0, h - 6.0), _fit(status_text, 10, w - 24.0), 10, UiTheme.WARNING)
 
 
 ## While the player cultivates, the way back out is written on screen.

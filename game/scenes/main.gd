@@ -46,6 +46,10 @@ var lighting: WorldLighting
 var continent: Dictionary = {}
 var _last_dry := Vector2.ZERO
 var _region_now := -1
+## The target frame's subject: the enemy the player struck most
+## recently, and how long the frame keeps naming it after the blow.
+var _target: Dummy = null
+var _target_until_ms := 0
 var town_specs: Array = []
 var towns_active: Dictionary = {}
 var _sacrifice_offer_day := -1
@@ -344,6 +348,7 @@ func _ready() -> void:
 	Bus.beast_companion_died.connect(_on_companion_died)
 	Bus.boss_phase_changed.connect(_on_boss_phase_changed)
 	Bus.boss_defeated.connect(_on_boss_defeated)
+	Bus.hit_landed.connect(_on_hit_landed)
 	Bus.tribulation_finished.connect(_on_tribulation_finished)
 	Weather.changed.connect(_on_weather_changed)
 	# The title screen hands the run a slot to resume. A new life starts at
@@ -9860,6 +9865,38 @@ func _region_name_of(index: int) -> String:
 ## Where the player stands, for the HUD cluster: the hidden realm's name
 ## inside one (its banner says the rest), the region's name in the open
 ## world, and nothing before the first region is observed.
+## A landed blow names its target: the frame follows the fight the
+## player is actually in, for six seconds past the last blow.
+func _on_hit_landed(target: Node, _amount: float, _critical: bool, _tint: String) -> void:
+	var body := target as Dummy
+	if body == null or body.is_dead():
+		return
+	_target = body
+	_target_until_ms = Time.get_ticks_msec() + 6000
+
+
+## The enemy the target frame names: the one the player struck most
+## recently, while the fight is fresh; failing that, the nearest
+## living enemy close enough to matter. Nothing else is claimed.
+func current_target() -> Dummy:
+	if _target != null and is_instance_valid(_target) and not _target.is_dead() \
+			and Time.get_ticks_msec() <= _target_until_ms:
+		return _target
+	if player == null:
+		return null
+	var best: Dummy = null
+	var best_d := 240.0
+	for node in get_tree().get_nodes_in_group("enemy"):
+		var body := node as Dummy
+		if body == null or body.is_dead():
+			continue
+		var d := body.global_position.distance_to(player.global_position)
+		if d < best_d:
+			best_d = d
+			best = body
+	return best
+
+
 func current_region_name() -> String:
 	if realm_instance != null and is_instance_valid(realm_instance):
 		return String(realm_instance.realm_name)

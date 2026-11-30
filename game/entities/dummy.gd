@@ -337,6 +337,18 @@ func _phase_mult(key: String) -> float:
 
 ## A boss' later phases carry their own status on the blow; everything else
 ## keeps its archetype payload.
+## Whether the body is dead — the public read, so the target frame and
+## other readers never reach for the private flag.
+func is_dead() -> bool:
+	return _dead
+
+
+## Whether a strike is winding up — the telegraph's state, readable by
+## the target frame (the arc itself is drawn in the world below).
+func is_winding_up() -> bool:
+	return _windup > 0.0
+
+
 func _strike_status() -> Dictionary:
 	if is_boss and not boss_entry.is_empty():
 		var phase_status := Boss.phase_status(boss_entry, boss_phase)
