@@ -151,11 +151,17 @@ func coat_weapon(effect: Dictionary, item: Dictionary) -> void:
 
 
 ## The status payload a landed blow carries while the edge is wet.
+## A coat is the stronger claim and is spent strike by strike; a
+## venom relic (Itemization Phase J) needs no coat and is never
+## spent — its edge is simply always wet.
 func poison_payload() -> Dictionary:
-	if poison_coat.is_empty():
-		return {}
-	return {"id": "poison", "duration": float(poison_coat.get("duration", 4.0)),
-		"magnitude": float(poison_coat.get("dps", 0.0))}
+	if not poison_coat.is_empty():
+		return {"id": "poison", "duration": float(poison_coat.get("duration", 4.0)),
+			"magnitude": float(poison_coat.get("dps", 0.0))}
+	var venom := Uniques.worn_amount(equipment, DB, "venom")
+	if venom > 0.0:
+		return {"id": "poison", "duration": 4.0, "magnitude": venom}
+	return {}
 
 
 ## Spends one strike of the coat after a swing that landed. Returns
@@ -1210,6 +1216,10 @@ func _resolve_melee(attack: Dictionary, strike: Dictionary) -> void:
 	## spell zone's `leeched` rule. It must never end the swing early: an arc
 	## that stops at its first body is not an arc.
 	var leeched := false
+	## The Hungry Flame's tithe (Itemization Phase J): Qi for a
+	## landed swing, once per swing, on the same shape as lifesteal.
+	var ember_qi := Uniques.worn_amount(equipment, DB, "qi_on_hit")
+	var embered := false
 	## A poisoned edge spends one strike per swing that lands, however
 	## many bodies the swing cuts — the same once-per-swing shape.
 	var coated := false
@@ -1233,6 +1243,9 @@ func _resolve_melee(attack: Dictionary, strike: Dictionary) -> void:
 		if lifesteal > 0.0 and not leeched:
 			heal(dealt * lifesteal)
 			leeched = true
+		if ember_qi > 0.0 and not embered:
+			cultivation.qi = minf(cultivation.qi_max(stats), cultivation.qi + ember_qi)
+			embered = true
 		var payload := poison_payload()
 		if not payload.is_empty() and enemy is Dummy:
 			var body := enemy as Dummy
@@ -1623,6 +1636,9 @@ func method_state() -> Dictionary:
 		"contamination": cultivation.contamination,
 		"contamination_max": Meridians.MAX_CONTAMINATION,
 		"sacrifice_boon": sacrifice_boon,
+		# The Open Gate's aid (Itemization Phase J), as a chance
+		# fraction; read by the attempt and the estimate alike.
+		"relic_aid": Uniques.worn_amount(equipment, DB, "breakthrough_aid") / 100.0,
 	}
 
 
@@ -1640,6 +1656,8 @@ func meditate_tick(delta: float) -> float:
 	factor *= TechniqueCombat.cultivation_factor(cult_arts, Clock.is_night())
 	factor *= Affixes.method_meditation_factor(cultivation.method_affix())
 	factor *= Affixes.method_meditation_factor(cultivation.pair_affix())
+	# The Crown of Cinders deepens the sitting (Itemization Phase J).
+	factor *= 1.0 + Uniques.worn_amount(equipment, DB, "meditation_flow") / 100.0
 	var gained := cultivation.cultivate(stats, delta, environment_bonus(), factor)
 	cultivation.add_method_insight(cultivation.method_id, delta * clampf(factor, 0.0, 2.0))
 	_claim_insight_growth()
@@ -1739,6 +1757,20 @@ func try_dodge(dir: Vector2) -> void:
 	var dash_dir := dir.normalized()
 	if dash_dir == Vector2.ZERO:
 		dash_dir = _facing
+	# Relics that ride the dash (Itemization Phase J): the Second
+	# Breath returns Qi for the step, and the Ashwalker leaves its
+	# double standing where the step began — a telegraphed burst on
+	# the spell zone's standing shape.
+	var breath := Uniques.worn_amount(equipment, DB, "qi_on_dodge")
+	if breath > 0.0:
+		cultivation.qi = minf(cultivation.qi_max(stats), cultivation.qi + breath)
+		Bus.cultivation_changed.emit()
+	var afterimage := Uniques.worn_amount(equipment, DB, "afterimage")
+	if afterimage > 0.0:
+		var shade := SpellZone.new()
+		shade.setup({"radius": 70.0, "delay": 0.25},
+			{"amount": afterimage, "power": 1.0}, Color("#e08a4a"))
+		_spawn_effect(shade, global_position)
 	velocity = dash_dir * DODGE_SPEED
 	_dodge_timer = 0.18
 	_dodge_cooldown = 1.2

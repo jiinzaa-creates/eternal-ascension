@@ -597,6 +597,225 @@
           "text": "+4% movement speed"
         }
       ]
+    },
+    {
+      "id": "item.unique.crown_of_cinders",
+      "name": "Crown of Cinders",
+      "base": "base.helmet.spirit_crown",
+      "slot": "helmet",
+      "ilvl": 7,
+      "rarity": 3,
+      "value": 420,
+      "source": "sect.golden_cauldron",
+      "lore": "The Ember Court's last sovereign sat so still at the furnace that the crown learned the sitting.",
+      "effect": {
+        "id": "meditation_flow",
+        "amount": 50.0,
+        "text": "Meditation gathers half again as much Qi"
+      },
+      "mods": [
+        {
+          "id": "prefix.still",
+          "stat": "wis",
+          "value": 4.0,
+          "text": "+4 WIS"
+        },
+        {
+          "id": "suffix.flow",
+          "stat": "cult_speed_pct",
+          "value": 8.0,
+          "text": "+8% cultivation speed"
+        },
+        {
+          "id": "suffix.wellspring",
+          "stat": "qi_regen_pct",
+          "value": 6.0,
+          "text": "+6% Qi regeneration"
+        }
+      ],
+      "set": "set.ember_court"
+    },
+    {
+      "id": "item.unique.cindergrip_gauntlets",
+      "name": "Cindergrip Gauntlets",
+      "base": "base.gloves.iron_grips",
+      "slot": "gloves",
+      "ilvl": 7,
+      "rarity": 3,
+      "value": 430,
+      "source": "sect.thousand_beast",
+      "lore": "Tanned from a serpent that bit the court's poisoner and died apologizing to no one.",
+      "effect": {
+        "id": "venom",
+        "amount": 9.0,
+        "text": "Every landed blow poisons for 9 Qi-wrought venom a second"
+      },
+      "mods": [
+        {
+          "id": "prefix.deft",
+          "stat": "dex",
+          "value": 4.0,
+          "text": "+4 DEX"
+        },
+        {
+          "id": "prefix.keen",
+          "stat": "crit_chance",
+          "value": 4.0,
+          "text": "+4% critical chance"
+        },
+        {
+          "id": "suffix.swift",
+          "stat": "attack_speed_pct",
+          "value": 5.0,
+          "text": "+5% attack speed"
+        }
+      ],
+      "set": "set.ember_court"
+    },
+    {
+      "id": "item.unique.ashwalker_boots",
+      "name": "Ashwalker Boots",
+      "base": "base.boots.windwalker_boots",
+      "slot": "boots",
+      "ilvl": 7,
+      "rarity": 3,
+      "value": 410,
+      "source": "boss.heavenly_garden",
+      "lore": "The court's dancers fled across the garden's ash; the boots kept the step and left the dancer behind.",
+      "effect": {
+        "id": "afterimage",
+        "amount": 18.0,
+        "text": "Dashing leaves an ash double that bursts for 18"
+      },
+      "mods": [
+        {
+          "id": "prefix.light",
+          "stat": "agi",
+          "value": 4.0,
+          "text": "+4 AGI"
+        },
+        {
+          "id": "prefix.flowing",
+          "stat": "move_speed_pct",
+          "value": 6.0,
+          "text": "+6% movement speed"
+        },
+        {
+          "id": "suffix.evasion",
+          "stat": "evasion",
+          "value": 3.0,
+          "text": "+3% evasion"
+        }
+      ],
+      "set": "set.ember_court"
+    },
+    {
+      "id": "item.unique.open_gate_cord",
+      "name": "Cord of the Open Gate",
+      "base": "base.belt.iron_belt",
+      "slot": "belt",
+      "ilvl": 8,
+      "rarity": 3,
+      "value": 460,
+      "source": "sect.thunder_sovereign",
+      "lore": "Knotted by a gatekeeper of the tribulation who decided the gate should sometimes simply open.",
+      "effect": {
+        "id": "breakthrough_aid",
+        "amount": 10.0,
+        "text": "Breakthroughs come 10 points easier"
+      },
+      "mods": [
+        {
+          "id": "prefix.still",
+          "stat": "wis",
+          "value": 3.0,
+          "text": "+3 WIS"
+        },
+        {
+          "id": "suffix.wellspring",
+          "stat": "qi_regen_pct",
+          "value": 8.0,
+          "text": "+8% Qi regeneration"
+        },
+        {
+          "id": "suffix.vigor",
+          "stat": "health_regen",
+          "value": 0.3,
+          "text": "+0.3 health regeneration"
+        }
+      ]
+    },
+    {
+      "id": "item.unique.hungry_flame_bangle",
+      "name": "Bangle of the Hungry Flame",
+      "base": "base.bracelet.spirit_bangle",
+      "slot": "bracelet",
+      "ilvl": 7,
+      "rarity": 3,
+      "value": 400,
+      "source": "sect.blood_moon",
+      "lore": "It eats a little of every blow you land and pays you back in fire's own currency.",
+      "effect": {
+        "id": "qi_on_hit",
+        "amount": 2.0,
+        "text": "Landed swings return 2 Qi"
+      },
+      "mods": [
+        {
+          "id": "prefix.bright",
+          "stat": "int",
+          "value": 4.0,
+          "text": "+4 INT"
+        },
+        {
+          "id": "prefix.keen",
+          "stat": "crit_chance",
+          "value": 3.0,
+          "text": "+3% critical chance"
+        },
+        {
+          "id": "suffix.haste",
+          "stat": "cooldown_reduction",
+          "value": 4.0,
+          "text": "+4% cooldown reduction"
+        }
+      ]
+    },
+    {
+      "id": "item.unique.second_breath_ring",
+      "name": "Ring of the Second Breath",
+      "base": "base.ring.jade",
+      "slot": "ring",
+      "ilvl": 7,
+      "rarity": 3,
+      "value": 390,
+      "source": "boss.trial_realm",
+      "lore": "Cut for an examiner who dodged the same question twice and found the second asking easier.",
+      "effect": {
+        "id": "qi_on_dodge",
+        "amount": 5.0,
+        "text": "Dodging returns 5 Qi"
+      },
+      "mods": [
+        {
+          "id": "prefix.light",
+          "stat": "agi",
+          "value": 3.0,
+          "text": "+3 AGI"
+        },
+        {
+          "id": "suffix.evasion",
+          "stat": "evasion",
+          "value": 4.0,
+          "text": "+4% evasion"
+        },
+        {
+          "id": "prefix.flowing",
+          "stat": "move_speed_pct",
+          "value": 4.0,
+          "text": "+4% movement speed"
+        }
+      ]
     }
   ],
   "sets": [
@@ -691,6 +910,38 @@
             {
               "stat": "health_regen",
               "value": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set.ember_court",
+      "name": "Ember Court",
+      "bonuses": [
+        {
+          "count": 2,
+          "mods": [
+            {
+              "stat": "crit_chance",
+              "value": 4.0
+            },
+            {
+              "stat": "attack_speed_pct",
+              "value": 4.0
+            }
+          ]
+        },
+        {
+          "count": 3,
+          "mods": [
+            {
+              "stat": "physical_damage_pct",
+              "value": 8.0
+            },
+            {
+              "stat": "qi_regen_pct",
+              "value": 6.0
             }
           ]
         }

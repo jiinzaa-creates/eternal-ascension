@@ -4,7 +4,9 @@ extends RefCounted
 ## effect. They are never produced by `ItemGen`; an instance exists only because a
 ## source granted it, and its id is stable so a save can carry it.
 
-const EFFECTS: Array[String] = ["qi_on_kill", "mend_on_kill"]
+const EFFECTS: Array[String] = ["qi_on_kill", "mend_on_kill",
+	"venom", "qi_on_hit", "qi_on_dodge", "afterimage",
+	"breakthrough_aid", "meditation_flow"]
 const ALTAR_SOURCE := "site.inheritance_altar"
 
 var db: Node
@@ -108,6 +110,32 @@ static func kill_effects(equipment: Dictionary, database: Node) -> Dictionary:
 			"mend_on_kill":
 				out["hp"] = float(out["hp"]) + amount
 	return out
+
+
+## The summed amount of one exclusive effect across everything worn
+## (Itemization Phase J): authored, unbroken relics only — the same
+## law kill_effects keeps. Each channel's consumer reads its own id:
+## venom (dps on every landed blow), qi_on_hit, qi_on_dodge,
+## afterimage (a burst where a dash began), breakthrough_aid
+## (chance points), meditation_flow (percent).
+static func worn_amount(equipment: Dictionary, database: Node, effect_id: String) -> float:
+	var total := 0.0
+	if database == null:
+		return total
+	for slot in Items.WORN_KEYS:
+		var worn: Variant = equipment.get(slot, {})
+		if typeof(worn) != TYPE_DICTIONARY:
+			continue
+		var item: Dictionary = worn
+		if item.is_empty() or not bool(item.get("unique", false)) or Items.is_broken(item):
+			continue
+		var entry: Dictionary = database.by_id("unique", String(item.get("id", "")))
+		var effect: Variant = entry.get("effect", {})
+		if typeof(effect) != TYPE_DICTIONARY:
+			continue
+		if String((effect as Dictionary).get("id", "")) == effect_id:
+			total += float((effect as Dictionary).get("amount", 0.0))
+	return total
 
 
 ## Pieces of one set currently worn: authored, unbroken, on any

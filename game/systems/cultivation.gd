@@ -282,7 +282,8 @@ func failure_harm(method_state: Dictionary = {}) -> float:
 func estimated_chance(stats: StatBlock, kills: int = 0, karma: int = 0, method_state: Dictionary = {}) -> float:
 	var profile := _affixed_profile(method_state)
 	var bonus := PREP_CHANCE * float(preparation) + float(profile.get("chance", 0.0)) \
-		+ (0.10 if bool(method_state.get("sacrifice_boon", false)) else 0.0)
+		+ (0.10 if bool(method_state.get("sacrifice_boon", false)) else 0.0) \
+		+ float(method_state.get("relic_aid", 0.0))
 	return breakthrough_chance(stats, tribulation_with(kills, karma, method_state), bonus, 0.0)
 
 
@@ -350,7 +351,8 @@ func attempt_breakthrough(stats: StatBlock, generator: RandomNumberGenerator, ki
 	var harm := failure_harm(method_state)
 	preparation = 0
 	var bonus := PREP_CHANCE * float(prep_used) + float(profile.get("chance", 0.0)) + clampf(composure, 0.0, 1.0) \
-		+ (0.10 if bool(method_state.get("sacrifice_boon", false)) else 0.0)
+		+ (0.10 if bool(method_state.get("sacrifice_boon", false)) else 0.0) \
+		+ float(method_state.get("relic_aid", 0.0))
 	var chance := breakthrough_chance(stats, trib, bonus, 0.0)
 	var roll := generator.randf()
 	var success := roll < chance

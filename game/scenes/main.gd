@@ -9239,10 +9239,17 @@ func _on_boss_phase_changed(boss: Node, index: int, phase_name: String) -> void:
 func _grant_unique(source: String) -> void:
 	if player == null:
 		return
+	# The first UNOWNED relic of the source (Itemization Phase J):
+	# every source held exactly one relic until now, so standing
+	# grants are unchanged — a source with two yields its second
+	# on a later fall.
+	var owned := Uniques.owned_ids(player.equipment, player.inventory)
 	for entry in DB.uniques:
 		if String(entry.get("source", "")) == source:
-			_grant_unique_item(String(entry.get("id", "")))
-			return
+			var relic_id := String(entry.get("id", ""))
+			if not owned.has(relic_id):
+				_grant_unique_item(relic_id)
+				return
 
 
 ## Grants one authored relic by id. Ownership is checked across worn and bagged
