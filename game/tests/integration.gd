@@ -6713,6 +6713,23 @@ func _run() -> void:
 	await frames(2)
 	check(not main.in_combat(), "an empty road is not combat")
 
+	# --- UI Milestone 8: the character sheet explains itself, live ---------------
+	main._open_character()
+	check(main.character_open, "the character sheet opens")
+	var m8_attrs: Array = []
+	for section in main.character_sections():
+		if String((section as Dictionary).get("title", "")) == "ATTRIBUTES":
+			m8_attrs = (section as Dictionary).get("lines", [])
+	check(m8_attrs.any(func(line: Variant) -> bool: return String(line).begins_with("STR")),
+		"the sheet names each attribute with its sources")
+	check(m8_attrs.any(func(line: Variant) -> bool: return String(line).begins_with("Finds:")),
+		"item quantity and rarity have a home on the sheet")
+	check(m8_attrs.any(func(line: Variant) -> bool: return String(line).begins_with("Offence:")),
+		"the derived values are grouped, not mislabelled")
+	main.hud.queue_redraw()
+	await frames(2)
+	main._close_character()
+
 	main.queue_free()
 	await get_tree().process_frame
 

@@ -59,6 +59,7 @@ func _ready() -> void:
 	_ui_target_tests()
 	_ui_map_tests()
 	_ui_world_tests()
+	_ui_sheet_tests()
 	_cultivation_tests()
 	_combat_tests()
 	_world_tests()
@@ -10919,3 +10920,35 @@ func _ui_world_tests() -> void:
 	check(WorldMap.region_revealed(2, [0, 2]), "a stood-in region shows its face")
 	check(not WorldMap.region_revealed(1, [0, 2]), "an unvisited region stays fog")
 	check(not WorldMap.region_revealed(0, []), "an empty record reveals nothing — no fresh-run leak")
+
+
+func _ui_sheet_tests() -> void:
+	print("[ui sheet] Milestone 8 sources and the paper doll, pinned")
+	# Contributions: summed per source, first-seen order, per stat.
+	var stats := StatBlock.new(Attributes.new())
+	stats.apply_mods([{"stat": "str", "value": 6.0}, {"stat": "str", "value": 3.0}], "Jade Mantle")
+	stats.apply_mods([{"stat": "str", "value": 2.0}, {"stat": "crit_chance", "value": 5.0}], "Iron Root")
+	var lines := stats.contributions_for("str")
+	check(lines.size() == 2, "two sources built the strength")
+	check(String(lines[0]["source"]) == "Jade Mantle" and float(lines[0]["value"]) == 9.0,
+		"a source's mods sum under its name")
+	check(String(lines[1]["source"]) == "Iron Root" and float(lines[1]["value"]) == 2.0,
+		"the second source keeps its own sum")
+	check(stats.contributions_for("dex").is_empty(), "an untouched stat has no sources")
+	stats.reset()
+	check(stats.contributions_for("str").is_empty(), "a rebuild clears the record")
+	# The paper doll's path law: the master robe at the root, the
+	# colourways under their folders, bare layers empty.
+	var body := Player.new()
+	body.appearance.robe = 2
+	body.appearance.hair = 0
+	body.appearance.skin = 0
+	var bases: Dictionary = body.appearance_bases()
+	check(String(bases["base"]).ends_with("player/player_founder"), "robe 2 is the master set at the root")
+	check(String(bases["hair"]) == "" and String(bases["skin"]) == "", "bare layers have no path")
+	body.appearance.robe = 1
+	body.appearance.hair = 3
+	bases = body.appearance_bases()
+	check(String(bases["base"]).contains("colourways/robe_1/player_founder"), "other robes live in their colourway")
+	check(String(bases["hair"]).contains("colourways/hair_3/overlay/player_founder"), "hair rides as an overlay")
+	body.free()
