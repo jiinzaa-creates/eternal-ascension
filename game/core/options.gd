@@ -29,7 +29,7 @@ const DEFAULTS := {
 const REBINDABLE: Array[String] = [
 	"move_up", "move_down", "move_left", "move_right",
 	"sprint", "dodge", "block", "meditate", "interact",
-	"open_character", "open_inventory", "map", "map_overlay", "minimap",
+	"open_character", "open_cultivation", "open_inventory", "map", "map_overlay", "minimap",
 	"open_narrative", "open_endgame", "open_record", "quick_save", "quick_load",
 	"skill_1", "skill_2", "skill_3", "skill_4", "skill_5", "skill_6",
 ]
@@ -38,6 +38,7 @@ const LABELS := {
 	"move_up": "Move up", "move_down": "Move down", "move_left": "Move left",
 	"move_right": "Move right", "sprint": "Sprint", "dodge": "Dodge", "block": "Guard",
 	"meditate": "Meditate", "interact": "Interact", "open_character": "Character sheet",
+	"open_cultivation": "Cultivation",
 	"open_inventory": "Satchel", "open_settings": "Settings", "map": "Continent map",
 	"map_overlay": "Overlay map", "minimap": "Minimap zoom",
 	"open_narrative": "Narrative archive", "open_endgame": "The blank page", "open_record": "Cultivator's Record",

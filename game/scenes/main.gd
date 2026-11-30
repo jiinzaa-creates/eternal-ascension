@@ -239,6 +239,8 @@ var endgame_index := 0
 var endgame_confirm_index := -1
 ## The character sheet and the persistent options screen. Both freeze play.
 var character_open := false
+var cultivation_open := false
+var cultivation_index := 0
 var settings_open := false
 var menu_open := false
 var menu_index := 0
@@ -1244,7 +1246,7 @@ func _process(delta: float) -> void:
 			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sect_open \
 			or narrative_open or forge_open or storage_open \
 			or _name_edit != null \
-			or endgame_open or record_open or debug_open or dialogue_open or character_open or settings_open or menu_open:
+			or endgame_open or record_open or debug_open or dialogue_open or character_open or cultivation_open or settings_open or menu_open:
 		return
 
 	_tick_inheritance_trial(delta)
@@ -1387,6 +1389,8 @@ func _process(delta: float) -> void:
 		toggle_debug()
 	if Input.is_action_just_pressed("open_character"):
 		toggle_character()
+	if Input.is_action_just_pressed("open_cultivation"):
+		toggle_cultivation()
 	if Input.is_action_just_pressed("open_settings"):
 		toggle_settings()
 
@@ -1521,6 +1525,8 @@ func _close_modals(except: String = "") -> void:
 		_close_endgame()
 	if except != "character" and character_open:
 		_close_character()
+	if except != "cultivation" and cultivation_open:
+		_close_cultivation()
 	if except != "settings" and settings_open:
 		_close_settings()
 	if except != "map" and world_map != null and world_map.visible:
@@ -3808,6 +3814,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("accept"):
 			_endgame_activate(endgame_index)
 			return
+		return
+
+	if cultivation_open:
+		if event.is_action_pressed("ui_down"):
+			cultivation_index = mini(cultivation_index + 1, maxi(0, cultivation_screen_rows().size() - 1))
+			return
+		if event.is_action_pressed("ui_up"):
+			cultivation_index = maxi(0, cultivation_index - 1)
+			return
+		if event.is_action_pressed("open_cultivation") or event.is_action_pressed("interact") \
+				or event.is_action_pressed("ui_cancel"):
+			_close_cultivation()
 		return
 
 	if character_open:
@@ -6982,6 +7000,92 @@ func _close_character() -> void:
 	if player != null:
 		player.set_physics_process(true)
 		player.set_process(true)
+
+
+## The dedicated cultivation interface (ruling U4: C opens it).
+## One deep surface for the whole system — the Record's first tab
+## keeps its summary, the sheet keeps its card; this screen is
+## where the identities live.
+func toggle_cultivation() -> void:
+	if cultivation_open:
+		_close_cultivation()
+	else:
+		_open_cultivation()
+
+
+func _open_cultivation() -> void:
+	if player == null or String(phase) != "play":
+		return
+	_close_modals("cultivation")
+	cultivation_open = true
+	cultivation_index = 0
+	player.set_physics_process(false)
+	player.set_process(false)
+
+
+func _close_cultivation() -> void:
+	if not cultivation_open:
+		return
+	cultivation_open = false
+	if player != null:
+		player.set_physics_process(true)
+		player.set_process(true)
+
+
+## The cultivation screen's rows: the summary's facts, plus the
+## identities the summary cannot hold — the root with its
+## affinities, every meridian by name and grant, the physique's
+## blurb and mods, the method's statistics, enlightenments by
+## name and effect.
+func cultivation_screen_rows() -> Array:
+	var rows: Array = cultivation_rows()
+	if player == null:
+		return rows
+	var c := player.cultivation
+	var root: Dictionary = c.root_data()
+	if not root.is_empty():
+		var affinities: Array = root.get("affinities", [])
+		var aff_text := "none"
+		if not affinities.is_empty():
+			var aff_parts: Array[String] = []
+			for aff in affinities:
+				aff_parts.append(String(aff))
+			aff_text = ", ".join(aff_parts)
+		rows.append({"label": "Root", "detail": "%s - tier %d - cultivation x%.1f - purity %d%% - affinities: %s" % [
+			String(root.get("name", "?")), int(root.get("tier", c.root_tier)),
+			float(root.get("cult_mult", 1.0)), int(round(float(root.get("purity", 0.0)) * 100.0)), aff_text]})
+	for meridian in Meridians.all():
+		var m: Dictionary = meridian
+		var mid := String(m.get("id", ""))
+		var state := "OPEN"
+		if not c.meridians.has(mid):
+			if int(m.get("realm", 1)) > c.realm:
+				state = "opens at realm %d" % int(m.get("realm", 1))
+			else:
+				state = "unopened"
+		rows.append({"label": "Meridian", "detail": "%s (%s) - +%s %s - %s" % [
+			String(m.get("name", mid)), String(m.get("element", "")),
+			str(m.get("value", 0)), String(Equipment.label_for(String(m.get("stat", "")))), state]})
+	var physique: Dictionary = Physiques.find(player.physique_id)
+	if not physique.is_empty():
+		rows.append({"label": "Physique body", "detail": String(physique.get("blurb", ""))})
+		var mod_parts: Array[String] = []
+		for mod_value in physique.get("mods", []):
+			var mod: Dictionary = mod_value
+			mod_parts.append("%s %+d" % [String(Equipment.label_for(String(mod.get("stat", "")))), int(round(float(mod.get("value", 0.0))))])
+		if not mod_parts.is_empty():
+			rows.append({"label": "Physique gifts", "detail": ", ".join(mod_parts)})
+	var method: Dictionary = Methods.find(c.method_id)
+	if not method.is_empty():
+		rows.append({"label": "Method way", "detail": "cultivation x%.1f - %s - risk: %s" % [
+			float(method.get("cult_mult", 1.0)), String(method.get("mechanic", "")), String(method.get("risk", ""))]})
+		rows.append({"label": "Method word", "detail": String(method.get("desc", ""))})
+	for enl_id in player.enlightenments:
+		var enl: Dictionary = Enlightenments.find(String(enl_id))
+		if not enl.is_empty():
+			rows.append({"label": "Enlightenment", "detail": "%s - %s" % [
+				String(enl.get("name", String(enl_id))), String(enl.get("desc", ""))]})
+	return rows
 
 
 ## Six cards, every line read live from the body. The sheet owns no state, so it

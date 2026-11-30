@@ -168,6 +168,7 @@ func _draw() -> void:
 	draw_captive_ledger(player)
 	draw_companion_screen(player)
 	draw_record_screen(player)
+	draw_cultivation_screen(player)
 	draw_debug_screen(player)
 	draw_dialogue_panel(player)
 	draw_chronicle(player)
@@ -1231,6 +1232,41 @@ func draw_record_screen(player: Player) -> void:
 				_text(Vector2(x + 24.0, ly + 4.0), "... and %d more held." % (rows.size() - shown.size()), 11, MUTED)
 	if not tip.is_empty():
 		draw_tooltip(tip, mouse + Vector2(14.0, 12.0))
+
+
+## The dedicated cultivation interface (Milestone 12, ruling U4):
+## the Record's dress, the deep rows — root, meridians by name,
+## physique, method, enlightenments — windowed around a scroll
+## cursor so every row is reachable.
+func draw_cultivation_screen(player: Player) -> void:
+	if host == null or not bool(host.cultivation_open):
+		return
+	var view := get_viewport_rect().size
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
+	var rows: Array = host.cultivation_screen_rows()
+	var cursor := clampi(int(host.cultivation_index), 0, maxi(0, rows.size() - 1))
+	var win := UiFrame.list_window(rows.size(), cursor, 24)
+	var first := int(win["first"])
+	var shown: Array = rows.slice(first, int(win["last"]) + 1)
+	var w := minf(760.0, maxf(320.0, view.x - 32.0))
+	var h := minf(150.0 + shown.size() * 21.0 + 26.0, view.y - 32.0)
+	var x := view.x * 0.5 - w * 0.5
+	var y := minf(64.0, maxf(16.0, view.y - h - 16.0))
+	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), Color("#8fd8c0", 0.4))
+	_text(Vector2(x + 24.0, y + 34.0), "CULTIVATION", 22, Color("#b8e8d8"))
+	_text(Vector2(x + 24.0, y + 56.0), "The whole system in one place — arrows walk it; nothing here is spent or risked by reading.", 11, MUTED)
+	var ly := y + 92.0
+	for vi in shown.size():
+		var row: Dictionary = shown[vi]
+		var is_cursor := first + vi == cursor
+		if is_cursor:
+			draw_rect(Rect2(x + 16.0, ly - 15.0, w - 32.0, 21.0), Color(1.0, 1.0, 1.0, 0.07))
+			draw_rect(Rect2(x + 16.0, ly - 15.0, 3.0, 21.0), Color("#8fd8c0"))
+		_text(Vector2(x + 24.0, ly), String(row.get("label", "")).to_upper(), 10, ACCENT)
+		_text(Vector2(x + 150.0, ly), _fit(String(row.get("detail", "")), 11, w - 174.0), 11, Color("#e8f2ec") if is_cursor else INK)
+		ly += 21.0
+	_text(Vector2(x + 24.0, ly + 8.0), "rows %d-%d of %d — %s closes" % [
+		first + 1, first + shown.size(), rows.size(), Options.binding_label("open_cultivation")], 11, MUTED)
 
 
 ## The Worldwright's Ledger (F10): the debugging grimoire, drawn in the

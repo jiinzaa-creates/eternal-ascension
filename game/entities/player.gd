@@ -275,11 +275,12 @@ func rebuild_stats() -> void:
 
 ## Lifespan this body will have once rebuilt. WIS is never reduced by aging, so
 ## the decline cannot feed back into its own lifespan.
+## One lifespan path (Milestone 12): the StatBlock's computation
+## is the only one — its realm is synced inside rebuild(), so
+## this delegation cannot drift from the HUD's age line, the
+## aging checks, or death itself.
 func _lifespan_years() -> int:
-	var base := Realms.lifespan(cultivation.realm)
-	if base <= 0:
-		return 0
-	return base + stats.lifespan_bonus()
+	return stats.lifespan_years()
 
 
 ## Replaces the body only with a strictly better one; ties keep what you have.
