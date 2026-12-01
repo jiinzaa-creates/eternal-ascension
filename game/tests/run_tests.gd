@@ -75,6 +75,7 @@ func _ready() -> void:
 	_ecology_tests()
 	_roads_tests()
 	_strongholds_tests()
+	_physical_occurrence_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -5350,6 +5351,41 @@ func _strongholds_tests() -> void:
 	# Sanitize drops holds that do not exist.
 	var cleaned := Strongholds.sanitize({"day": 5, "holds": {"stronghold.999": {"cleared_day": 1, "strength": 5}}}, 10, sites, continent)
 	check(not (cleaned["holds"] as Dictionary).has("stronghold.999"), "sanitize drops invented holds")
+
+
+func _physical_occurrence_tests() -> void:
+	print("[occurrences] bodies and stakes (W8)")
+	var trib := {"kind": "tribulation", "region_index": 3, "species_id": "", "sect_id": "",
+		"rival_id": "", "family": "", "started_day": 2, "ends_day": 4, "progress": 0}
+	check(Occurrences.sanitize(trib) == trib, "a tribulation survives its own sanitize")
+	var unbroken := {"kind": "incursion", "region_index": 5, "species_id": "beast.moonfang",
+		"sect_id": "", "rival_id": "", "family": "", "started_day": 1, "ends_day": 4, "progress": 0}
+	check(bool(Occurrences.resolve(unbroken, 777).get("overrun", false)), "an unbroken incursion overruns")
+	var broken := (unbroken as Dictionary).duplicate()
+	broken["progress"] = Occurrences.INCURSION_GOAL
+	check(not bool(Occurrences.resolve(broken, 777).get("overrun", true)), "a broken incursion does not")
+	# The storm's ground derives inside its region.
+	var continent := Continent.generate(4242)
+	var region5 := Continent.region_by_index(continent, 5)
+	var state := {"kind": "tribulation", "region_index": 5, "species_id": "", "sect_id": "",
+		"rival_id": "", "family": "", "started_day": 3, "ends_day": 5, "progress": 0}
+	var site := Occurrences.tribulation_site(continent, 4242, state)
+	check(site == Occurrences.tribulation_site(continent, 4242, state), "the tribulation ground is derived, not rolled")
+	check(site != Vector2.ZERO, "the storm has a ground")
+	check(Continent.region_for_world_position(site) == 5, "the storm breaks inside its region")
+	# The roll produces tribulations: scan seeds and days.
+	var found := false
+	for seed_try in [777, 4242, 99, 1234]:
+		var occ_world := SectWorld.initial(1)
+		for day_try in range(1, 91):
+			var rolled := Occurrences.roll_start(day_try, seed_try, continent, occ_world)
+			if String(rolled.get("kind", "")) == "tribulation":
+				found = true
+				break
+		if found:
+			break
+	check(found, "the world's roll raises a stranger's storm")
+	check(not region5.is_empty(), "the test region exists")
 
 
 # ---------------------------------------------------------------- biomes ----

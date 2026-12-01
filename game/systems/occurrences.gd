@@ -21,7 +21,7 @@ static func sanitize(raw: Variant) -> Dictionary:
 	var source: Dictionary = raw
 	var kind := String(source.get("kind", ""))
 	if kind != "incursion" and kind != "expedition" and kind != "caravan" \
-			and kind != "master" and kind != "crisis":
+			and kind != "master" and kind != "crisis" and kind != "tribulation":
 		return {}
 	return {
 		"kind": kind,
@@ -49,7 +49,7 @@ static func roll_start(day: int, world_seed: int, continent: Dictionary, sect_wo
 		return {}
 	var pick := Rng.stream_from(world_seed, "occurrence_kind", day * 7)
 	var kind_roll := pick.randf()
-	if kind_roll < 0.40:
+	if kind_roll < 0.32:
 		var region: Dictionary = regions[pick.randi_range(0, regions.size() - 1)]
 		var beasts: Array = DB.spirit_beasts
 		if beasts.is_empty():
@@ -58,6 +58,12 @@ static func roll_start(day: int, world_seed: int, continent: Dictionary, sect_wo
 		return {"kind": "incursion", "region_index": int(region.get("index", -1)),
 			"species_id": String(species.get("id", "")), "sect_id": "", "rival_id": "", "family": "",
 			"started_day": day, "ends_day": day + 3, "progress": 0}
+	if kind_roll < 0.40:
+		# A stranger attempts a breakthrough in the wilds (W8).
+		var wild_region: Dictionary = regions[pick.randi_range(0, regions.size() - 1)]
+		return {"kind": "tribulation", "region_index": int(wild_region.get("index", -1)),
+			"species_id": "", "sect_id": "", "rival_id": "", "family": "",
+			"started_day": day, "ends_day": day + 2, "progress": 0}
 	var standing: Array = []
 	for value in Sects.sects():
 		var sect_entry: Dictionary = value
@@ -95,6 +101,29 @@ static func roll_start(day: int, world_seed: int, continent: Dictionary, sect_wo
 		"family": "", "started_day": day, "ends_day": day + 3, "progress": 0}
 
 
+## Where a tribulation occurrence breaks open (W8): a dry
+## place in its region, derived from the seed and the day it
+## began — the same ground for everyone who comes looking.
+static func tribulation_site(continent: Dictionary, world_seed: int, state: Dictionary) -> Vector2:
+	var region := Continent.region_by_index(continent, int(state.get("region_index", -1)))
+	if region.is_empty():
+		return Vector2.ZERO
+	var r := Rng.stream_from(world_seed, "tribulation", int(state.get("started_day", 0)))
+	var origin := Continent.chunk_origin(region["coord"])
+	var local := Vector2i(2 + r.randi_range(0, 7), 2 + r.randi_range(0, 7))
+	var tries: Array[Vector2i] = [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1),
+		Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1)]
+	for step in tries:
+		var candidate := origin + local + step
+		var centre_tile := Vector2i(
+			int((float(candidate.x) * Continent.CHUNK_PX + 512.0) / 32.0),
+			int((float(candidate.y) * Continent.CHUNK_PX + 512.0) / 32.0))
+		if not ChunkGen.ground_water_at_tile(centre_tile, world_seed):
+			local += step
+			break
+	return Vector2(origin + local) * Continent.CHUNK_PX + Vector2(512, 512)
+
+
 ## What the end of an occurrence does. Expeditions move real
 ## sect numbers; the rest simply pass, and say so.
 static func resolve(state: Dictionary, world_seed: int) -> Dictionary:
@@ -107,7 +136,10 @@ static func resolve(state: Dictionary, world_seed: int) -> Dictionary:
 		return {"sect_id": String(state.get("sect_id", "")), "strength": -4, "treasury": 0,
 			"line": "returns diminished, its party half the size it left"}
 	if kind == "incursion":
-		return {"sect_id": "", "strength": 0, "treasury": 0, "line": "breaks up and scatters"}
+		# Unbroken at its end, an incursion overruns (W8): the
+		# region's town pays. Main lands the consequence.
+		return {"sect_id": "", "strength": 0, "treasury": 0, "line": "breaks up and scatters",
+			"overrun": int(state.get("progress", 0)) < INCURSION_GOAL}
 	if kind == "master":
 		return {"sect_id": String(state.get("sect_id", "")), "strength": 4, "treasury": 0,
 			"line": "departs, his teaching left behind"}

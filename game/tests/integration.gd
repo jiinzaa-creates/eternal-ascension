@@ -7468,6 +7468,37 @@ func _run() -> void:
 		check(int((w7_saved.get(w7_id, {}) as Dictionary).get("cleared_day", -1)) == 33, "a clearing rides the save dict")
 		Game.stronghold_states = Strongholds.initial(Clock.day, main.stronghold_sites, main.continent)
 
+	# --- Open-World W8: physical occurrences -------------------------------------------------------
+	var w8_saved_occurrence: Dictionary = Game.occurrence.duplicate(true)
+	var capital_region_index := -1
+	for region_value in (main.continent["regions"] as Array):
+		if bool((region_value as Dictionary).get("capital", false)):
+			capital_region_index = int((region_value as Dictionary)["index"])
+	Game.occurrence = {"kind": "master", "region_index": capital_region_index, "species_id": "",
+		"sect_id": "sect.azure_cloud", "rival_id": "", "family": "",
+		"started_day": Clock.day, "ends_day": Clock.day + 3, "progress": 0}
+	main._tick_occurrence_bodies()
+	check(main.master_body != null, "the wandering master stands in the market in person")
+	Game.occurrence = {}
+	main._tick_occurrence_bodies()
+	check(main.master_body == null, "when his occurrence ends, the master departs")
+	Game.occurrence = {"kind": "tribulation", "region_index": capital_region_index, "species_id": "",
+		"sect_id": "", "rival_id": "", "family": "",
+		"started_day": Clock.day, "ends_day": Clock.day + 2, "progress": 0}
+	var w8_stranger: Npc = main._make_npc("stranger.tribulation", "Stranger", "Cultivator", "",
+		5, [], Vector2.ZERO, "inner_disciple", main.settlement)
+	main.dialogue_npc = w8_stranger
+	var w8_ids: Array = []
+	for choice_value in main.dialogue_choices():
+		w8_ids.append(String((choice_value as Dictionary)["id"]))
+	check(w8_ids.has("witness") and w8_ids.has("assist") and w8_ids.has("exploit"),
+		"the stranger's dialogue offers the three verbs")
+	main.dialogue_npc = null
+	main.npcs.erase(w8_stranger)
+	main._npc_names.erase("stranger.tribulation")
+	w8_stranger.queue_free()
+	Game.occurrence = w8_saved_occurrence
+
 	main.queue_free()
 	await get_tree().process_frame
 

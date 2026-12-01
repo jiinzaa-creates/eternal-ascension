@@ -67,6 +67,10 @@ var travellers_active: Dictionary = {}
 var stronghold_sites: Array = []
 var _stronghold_node: StrongholdSite = null
 var _stronghold_guards: Dictionary = {}
+var caravan_active: Dictionary = {}
+var master_body: Npc = null
+var stranger_body: Npc = null
+var _tribulation_node: TribulationSite = null
 var founded_sites_active: Dictionary = {}
 var _founding_doctrine := ""
 var _name_edit: LineEdit = null
@@ -1339,6 +1343,7 @@ func _process(delta: float) -> void:
 			_tick_towns()
 			_tick_seats()
 			_tick_travellers()
+			_tick_occurrence_bodies()
 			_tick_founded_sites()
 			_tick_region()
 	if phase == "creation":
@@ -6255,6 +6260,190 @@ func _clear_stronghold_stage() -> void:
 		_despawn_stronghold_guards(String(guarded_value))
 
 
+## Occurrences get bodies (W8): the caravan walks its road, the
+## master stands in his town, the stranger kneels under his
+## storm. All staged on the towns' spawn discipline; all freed
+## when their occurrence ends.
+func _tick_occurrence_bodies() -> void:
+	if player == null:
+		return
+	var kind := String(Game.occurrence.get("kind", ""))
+	if kind == "caravan":
+		_walk_caravan()
+	else:
+		_clear_caravan()
+	if kind == "master":
+		_stand_master()
+	elif master_body != null:
+		_free_master()
+	if kind == "tribulation":
+		_stage_tribulation()
+	else:
+		_clear_tribulation_stage()
+
+
+func _region_town_centre(region_index: int) -> Vector2:
+	var region := Continent.region_by_index(continent, region_index)
+	if region.is_empty():
+		return Vector2.ZERO
+	if bool(region.get("capital", false)):
+		return settlement.position_for("plaza")
+	for spec_value in town_specs:
+		var spec: Dictionary = spec_value
+		if int(spec.get("region_index", -1)) == region_index:
+			return spec["centre"]
+	return Vector2.ZERO
+
+
+func _region_road_edge(region_index: int) -> Dictionary:
+	var region := Continent.region_by_index(continent, region_index)
+	if region.is_empty():
+		return {}
+	var node_id := "capital" if bool(region.get("capital", false)) else "town.%d" % region_index
+	for edge_value in (road_graph.get("edges", []) as Array):
+		var edge: Dictionary = edge_value
+		if String(edge["a"]) == node_id or String(edge["b"]) == node_id:
+			return edge
+	return {}
+
+
+func _walk_caravan() -> void:
+	var edge := _region_road_edge(int(Game.occurrence.get("region_index", -1)))
+	if edge.is_empty():
+		return
+	var state := Travellers.position_on(edge, road_graph, Clock.day, Clock.hour, 3)
+	if state.is_empty():
+		return
+	var heading: Vector2 = state["heading"]
+	var head_pos: Vector2 = state["position"]
+	var away := head_pos - heading
+	away = away.normalized() if away.length() > 0.01 else Vector2.DOWN
+	var archetypes := ["merchant", "farmer", "farmer", "guard"]
+	for rank in 4:
+		var id := "caravan.%d" % rank
+		var spot := head_pos + away * (26.0 * float(rank))
+		var body: Npc = caravan_active.get(id) as Npc
+		if body == null:
+			if player.global_position.distance_to(spot) >= 2300.0:
+				continue
+			var archetype := _archetype(archetypes[rank])
+			body = _make_npc(id, _random_name(hash(id)), String(archetype.get("role", "Traveller")),
+				String(archetype.get("sect", "")), 3 if rank == 3 else 1, [], Vector2.ZERO,
+				archetypes[rank], settlement)
+			body.global_position = spot
+			caravan_active[id] = body
+		if player.global_position.distance_to(body.global_position) > 3300.0 and not Game.party_ids.has(id):
+			npcs.erase(body)
+			_npc_names.erase(id)
+			body.queue_free()
+			caravan_active.erase(id)
+		else:
+			body.target = spot - away * 60.0
+
+
+func _clear_caravan() -> void:
+	for id_value in caravan_active.keys():
+		var id := String(id_value)
+		if Game.party_ids.has(id):
+			continue
+		var body := caravan_active[id] as Npc
+		if body != null:
+			npcs.erase(body)
+			_npc_names.erase(id)
+			body.queue_free()
+		caravan_active.erase(id)
+
+
+func _stand_master() -> void:
+	var centre := _region_town_centre(int(Game.occurrence.get("region_index", -1)))
+	if centre == Vector2.ZERO:
+		return
+	if master_body != null and master_body.global_position.distance_to(centre) > 4000.0:
+		_free_master()
+	if master_body == null:
+		if player.global_position.distance_to(centre) >= 2300.0:
+			return
+		var archetype := _archetype("sect_master")
+		master_body = _make_npc("master.visitant", "Wandering Master",
+			String(archetype.get("role", "Master")), String(Game.occurrence.get("sect_id", "")),
+			8, [], Vector2.ZERO, "sect_master", settlement)
+		master_body.global_position = centre + Vector2(60, 40)
+		master_body.target = master_body.global_position
+	elif player.global_position.distance_to(master_body.global_position) > 3300.0 \
+			and not Game.party_ids.has("master.visitant"):
+		_free_master()
+
+
+func _free_master() -> void:
+	if master_body == null:
+		return
+	npcs.erase(master_body)
+	_npc_names.erase("master.visitant")
+	master_body.queue_free()
+	master_body = null
+
+
+func _stage_tribulation() -> void:
+	var site := Occurrences.tribulation_site(continent, Game.world_seed, Game.occurrence)
+	if site == Vector2.ZERO:
+		return
+	if _tribulation_node == null:
+		_tribulation_node = TribulationSite.new()
+		_tribulation_node.position = site
+		_tribulation_node.z_index = -13
+		world.add_child(_tribulation_node)
+	if stranger_body == null:
+		if player.global_position.distance_to(site) >= 2300.0:
+			return
+		stranger_body = _make_npc("stranger.tribulation", _random_name(hash("stranger.tribulation")),
+			"Cultivator", "", 5, [], Vector2.ZERO, "inner_disciple", settlement)
+		stranger_body.global_position = site + Vector2(10, 6)
+		stranger_body.target = stranger_body.global_position
+	elif player.global_position.distance_to(stranger_body.global_position) > 3300.0:
+		npcs.erase(stranger_body)
+		_npc_names.erase("stranger.tribulation")
+		stranger_body.queue_free()
+		stranger_body = null
+
+
+func _clear_tribulation_stage() -> void:
+	if _tribulation_node != null:
+		_tribulation_node.queue_free()
+		_tribulation_node = null
+	if stranger_body != null:
+		npcs.erase(stranger_body)
+		_npc_names.erase("stranger.tribulation")
+		stranger_body.queue_free()
+		stranger_body = null
+
+
+## The stranger's three verbs (W8), spoken through the standing
+## dialogue: witness, assist, exploit. Any of them ends the
+## occurrence — the storm does not wait for a second audience.
+func _resolve_tribulation_choice(id: String) -> void:
+	var region_index := int(Game.occurrence.get("region_index", -1))
+	match id:
+		"witness":
+			player.gain_comprehension(4.0, "event")
+			Bus.toast.emit("You watch the lightning take him — and he lives. Something in your own road is clearer.")
+		"assist":
+			player.cultivation.qi = maxf(0.0, player.cultivation.qi - 40.0)
+			Bus.cultivation_changed.emit()
+			player.gain_comprehension(6.0, "event")
+			Game.spirit_stones += 80
+			var region := Continent.region_by_index(continent, region_index)
+			var record := SettlementState.record_for(Game.settlement_states, SettlementState.id_for_region(region))
+			if not record.is_empty():
+				record["prosperity"] = clampi(int(record.get("prosperity", 0)) + 4, -100, 100)
+			Bus.toast.emit("Your Qi steadies him at the edge. He breaks through — and his gratitude is not words alone (+80 stones).")
+		"exploit":
+			Game.spirit_stones += 120
+			Game.notoriety = clampi(Game.notoriety + 5, 0, Captivity.notoriety_cap())
+			Bus.toast.emit("You take his gathered offerings and leave him to the storm (+120 stones). The hills will remember.")
+	Game.occurrence = {}
+	_close_dialogue()
+
+
 func _check_faction_world() -> void:
 	if Game.faction_world.is_empty() or not (Game.faction_world.get("claims", {}) as Dictionary).has(_region_now):
 		Game.faction_world = FactionWorld.sanitize(Game.faction_world, Clock.day, continent)
@@ -6997,6 +7186,16 @@ func dialogue_choices() -> Array:
 	var out: Array = []
 	if dialogue_npc == null:
 		return out
+	# The stranger under his storm (W8) is spoken to differently.
+	if dialogue_npc.npc_id == "stranger.tribulation" \
+			and String(Game.occurrence.get("kind", "")) == "tribulation":
+		var qi_ready := player != null and player.cultivation.qi >= 40.0
+		out.append({"id": "witness", "label": "Witness his breakthrough", "enabled": true, "reason": ""})
+		out.append({"id": "assist", "label": "Lend him your Qi (40)",
+			"enabled": qi_ready, "reason": "" if qi_ready else "not enough Qi"})
+		out.append({"id": "exploit", "label": "Strike while he is defenceless", "enabled": true, "reason": ""})
+		out.append({"id": "leave", "label": "Take your leave", "enabled": true, "reason": ""})
+		return out
 	out.append({"id": "road", "label": "Ask about the road",
 		"enabled": not dialogue_road_asked,
 		"reason": "asked" if dialogue_road_asked else ""})
@@ -7023,6 +7222,9 @@ func _dialogue_choose(index: int) -> void:
 	dialogue_sub = ""
 	if id == "leave":
 		_close_dialogue()
+		return
+	if id == "witness" or id == "assist" or id == "exploit":
+		_resolve_tribulation_choice(id)
 		return
 	if id == "road":
 		dialogue_road_asked = true
@@ -11530,7 +11732,19 @@ func _tick_occurrence() -> void:
 			"expedition":
 				Bus.toast.emit("%s's expedition %s." % [String(Sects.sect(String(done.get("sect_id", ""))).get("name", "A sect")), String(fate.get("line", ""))])
 			"incursion":
-				Bus.toast.emit("The incursion in %s breaks up and scatters." % _region_name_of(int(done.get("region_index", -1))))
+				if bool(fate.get("overrun", false)):
+					# Unbroken, the flood overruns the town (W8).
+					var overrun_region := Continent.region_by_index(continent, int(done.get("region_index", -1)))
+					var overrun_record := SettlementState.record_for(Game.settlement_states,
+						SettlementState.id_for_region(overrun_region))
+					if not overrun_record.is_empty():
+						overrun_record["safety"] = clampi(int(overrun_record.get("safety", 0)) - 10, -100, 100)
+						overrun_record["prosperity"] = clampi(int(overrun_record.get("prosperity", 0)) - 5, -100, 100)
+					Bus.toast.emit("The incursion overruns %s — the town pays for the days of fear." % _region_name_of(int(done.get("region_index", -1))))
+				else:
+					Bus.toast.emit("The incursion in %s breaks up and scatters." % _region_name_of(int(done.get("region_index", -1))))
+			"tribulation":
+				Bus.toast.emit("Beyond the hills, a stranger's tribulation burns itself out.")
 			"caravan":
 				Bus.toast.emit("The caravan moves on from %s." % _region_name_of(int(done.get("region_index", -1))))
 			"master":
@@ -11555,6 +11769,8 @@ func _tick_occurrence() -> void:
 					Bus.toast.emit("An expedition of %s sets out for the hidden realms." % String(Sects.sect(String(started.get("sect_id", ""))).get("name", "A sect")))
 				"caravan":
 					Bus.toast.emit("A pilgrim caravan crowds the market in %s - prices soften while it stays." % _region_name_of(int(started.get("region_index", -1))))
+				"tribulation":
+					Bus.toast.emit("Word comes in — a stranger attempts a breakthrough in the wilds of %s. The storm gathers." % _region_name_of(int(started.get("region_index", -1))))
 				"master":
 					Bus.toast.emit("A wandering master walks %s in the company of %s - the beasts keep their distance." % [
 						_region_name_of(int(started.get("region_index", -1))),
