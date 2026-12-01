@@ -70,6 +70,7 @@ func _ready() -> void:
 	_continent_tests()
 	_region_identity_tests()
 	_terrain_truth_tests()
+	_settlement_state_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -5045,6 +5046,57 @@ func _terrain_truth_tests() -> void:
 	var untouched: Array = [{"kind": "tuft", "pos": Vector2(512, 512), "scale": 1.0}]
 	ChunkGen._compose_features(untouched, "biome.desert", Vector2i(3, 3), 7)
 	check(String(untouched[0]["kind"]) == "tuft" and (untouched[0]["pos"] as Vector2).is_equal_approx(Vector2(512, 512)), "composition leaves dry biomes alone")
+
+
+func _settlement_state_tests() -> void:
+	print("[settlement state] towns live: prosperity, safety, crises (W3)")
+	var continent := Continent.generate(4242)
+	var state := SettlementState.initial(10, continent, 4242)
+	var settlements: Dictionary = state["settlements"]
+	check(settlements.has("capital"), "the market has a state of its own")
+	check(settlements.size() == (continent["regions"] as Array).size(), "every region's settlement is on the books (%d)" % settlements.size())
+	# Sanitize drops strangers, clamps wild values, refuses bogus crises.
+	var dirty := state.duplicate(true)
+	(dirty["settlements"] as Dictionary)["town.999"] = {"name": "Nowhere", "size": "village", "prosperity": 5, "safety": 5, "crisis": {}}
+	(dirty["settlements"] as Dictionary)["capital"] = {"name": "Azure Cloud Market", "size": "city", "prosperity": 999, "safety": -999, "crisis": {"kind": "bogus", "days_left": 3}}
+	var clean := SettlementState.sanitize(dirty, 10, continent, 4242)
+	check(not (clean["settlements"] as Dictionary).has("town.999"), "sanitize drops settlements that do not exist")
+	check(int(SettlementState.record_for(clean, "capital")["prosperity"]) == 100, "sanitize clamps prosperity to the axis")
+	check((SettlementState.record_for(clean, "capital")["crisis"] as Dictionary).is_empty(), "sanitize drops a crisis of no known kind")
+	# Settling is deterministic.
+	var factions := FactionWorld.initial(10, continent)
+	var run_a := SettlementState.settle_days(state.duplicate(true), 15, 4242, continent, factions)
+	var run_b := SettlementState.settle_days(state.duplicate(true), 15, 4242, continent, factions)
+	check(run_a["state"] == run_b["state"], "five days settle the same way twice")
+	# An ignored crisis measurably worsens its town.
+	var town_id := ""
+	for id_value in settlements.keys():
+		if String(id_value) != "capital":
+			town_id = String(id_value)
+			break
+	var crisis_state := state.duplicate(true)
+	var crisis_record: Dictionary = (crisis_state["settlements"] as Dictionary)[town_id]
+	crisis_record["prosperity"] = 50
+	crisis_record["crisis"] = {"kind": "blight", "days_left": 1}
+	var control_state := state.duplicate(true)
+	var control_record: Dictionary = (control_state["settlements"] as Dictionary)[town_id]
+	control_record["prosperity"] = 50
+	var after_crisis := SettlementState.settle_days(crisis_state, 11, 4242, continent, factions)
+	var after_control := SettlementState.settle_days(control_state, 11, 4242, continent, factions)
+	var crisis_prosperity := int(SettlementState.record_for(after_crisis["state"], town_id)["prosperity"])
+	var control_prosperity := int(SettlementState.record_for(after_control["state"], town_id)["prosperity"])
+	check(crisis_prosperity <= control_prosperity - 10, "an unrelieved blight leaves the town poorer (%d vs %d)" % [crisis_prosperity, control_prosperity])
+	check((SettlementState.record_for(after_crisis["state"], town_id)["crisis"] as Dictionary).is_empty(), "an expired crisis leaves the slot empty")
+	# Prices follow prosperity on the one curve.
+	var rich := {"settlements": {"capital": {"name": "X", "size": "city", "prosperity": 100, "safety": 0, "crisis": {}}}}
+	var poor := {"settlements": {"capital": {"name": "X", "size": "city", "prosperity": -100, "safety": 0, "crisis": {}}}}
+	check(absf(SettlementState.price_factor(rich, "capital") - 0.90) < 0.001, "a thriving town's stalls ask a tenth less")
+	check(absf(SettlementState.price_factor(poor, "capital") - 1.10) < 0.001, "a destitute town's stalls ask a tenth more")
+	check(SettlementState.price_factor(state, "town.999") == 1.0, "an unknown settlement moves no price")
+	# The state line speaks plainly, and names trouble.
+	var troubled := {"name": "X", "size": "village", "prosperity": 50, "safety": 50, "crisis": {"kind": "blight", "days_left": 3}}
+	check(SettlementState.state_line(troubled) == "thriving · safe · blight", "the state line names the crisis")
+	check(SettlementState.state_line({"name": "X", "size": "village", "prosperity": -50, "safety": -50, "crisis": {}}) == "destitute · dangerous", "the state line grades both axes")
 
 
 # ---------------------------------------------------------------- biomes ----

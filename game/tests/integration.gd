@@ -5424,7 +5424,8 @@ func _run() -> void:
 	Game.faction_standing = Factions.award(Game.faction_standing, "faction.market_league", 60)
 	var m55_quote: int = main._shop_price({"value": 100})
 	var m55_mult: float = Factions.price_multiplier("faction.market_league", Game.faction_standing, Game.notoriety) \
-		* main._world_event_mult("shop_buy") * Economy.region_factor(main._region_now)
+		* main._world_event_mult("shop_buy") * Economy.region_factor(main._region_now) \
+		* SettlementState.price_factor(Game.settlement_states, SettlementState.id_for_region(Continent.region_by_index(main.continent, main._region_now)))
 	if main.shop_kind == "market":
 		m55_mult *= FactionWorld.price_factor(Game.faction_world, main._region_now) \
 			* Occurrences.price_factor(Game.occurrence, main._region_now)
@@ -7399,6 +7400,23 @@ func _run() -> void:
 						w2_water_free = false
 	check(w2_cliff_chunks > 0 or not w2_has_mountains, "the live world's mountains wear cliff ridges (%d chunks found)" % w2_cliff_chunks)
 	check(w2_water_free, "no cliff stands in water in the live world")
+
+	# --- Open-World W3: settlement state -------------------------------------------------------
+	main._check_settlement_world()
+	main._check_settlement_world()
+	check(not Game.settlement_states.is_empty(), "the live world keeps settlement state")
+	var w3_capital := SettlementState.record_for(Game.settlement_states, "capital")
+	check(not w3_capital.is_empty(), "the market's state is on the books")
+	var w3_before := int(w3_capital.get("prosperity", 0))
+	((Game.settlement_states["settlements"] as Dictionary)["capital"] as Dictionary)["prosperity"] = 33
+	var w3_saved: Dictionary = ((Game.to_dict().get("settlement_states", {}) as Dictionary).get("settlements", {}) as Dictionary)
+	check(int((w3_saved.get("capital", {}) as Dictionary).get("prosperity", -999)) == 33, "settlement state rides the save dict")
+	((Game.settlement_states["settlements"] as Dictionary)["capital"] as Dictionary)["prosperity"] = w3_before
+	var w3_journal_found := false
+	for w3_row_value in main.journal_rows():
+		if String((w3_row_value as Dictionary).get("label", "")) == "SETTLEMENTS":
+			w3_journal_found = true
+	check(w3_journal_found, "the journal carries a settlements page")
 
 	main.queue_free()
 	await get_tree().process_frame

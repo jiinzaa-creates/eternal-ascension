@@ -1276,6 +1276,7 @@ func _process(delta: float) -> void:
 	_check_captivity()
 	_check_sect_autonomy()
 	_check_sect_world()
+	_check_settlement_world()
 	_check_npc_mortality()
 	_check_npc_progress()
 	_check_stories()
@@ -1736,6 +1737,10 @@ func _shop_price(item: Dictionary) -> int:
 	# Where the stall stands moves it too (M46): the same goods
 	# cost what the region asks, and the black stall asks more.
 	mult *= Economy.region_factor(_region_now)
+	# And the settlement itself (W3): a thriving town's stalls ask
+	# less; a destitute one's ask more.
+	mult *= SettlementState.price_factor(Game.settlement_states,
+		SettlementState.id_for_region(Continent.region_by_index(continent, _region_now)))
 	if shop_kind == "market":
 		mult *= FactionWorld.price_factor(Game.faction_world, _region_now)
 		mult *= Occurrences.price_factor(Game.occurrence, _region_now)
@@ -5865,6 +5870,22 @@ func _check_sect_world() -> void:
 	_check_faction_world()
 
 
+## Settlements live too (W3): prosperity, safety and crises settle
+## day by day, in the same pattern as the two political sims.
+func _check_settlement_world() -> void:
+	if String(phase) != "play":
+		return
+	if Game.settlement_states.is_empty():
+		Game.settlement_states = SettlementState.initial(Clock.day, continent, Game.world_seed)
+		return
+	if (Game.settlement_states.get("settlements", {}) as Dictionary).is_empty():
+		Game.settlement_states = SettlementState.sanitize(Game.settlement_states, Clock.day, continent, Game.world_seed)
+	var result := SettlementState.settle_days(Game.settlement_states, Clock.day, Game.world_seed, continent, Game.faction_world)
+	Game.settlement_states = result["state"]
+	for i in mini(2, (result.get("events", []) as Array).size()):
+		Bus.toast.emit("Word from the jianghu — %s" % String((result["events"] as Array)[i]))
+
+
 func _check_faction_world() -> void:
 	if Game.faction_world.is_empty() or not (Game.faction_world.get("claims", {}) as Dictionary).has(_region_now):
 		Game.faction_world = FactionWorld.sanitize(Game.faction_world, Clock.day, continent)
@@ -7123,6 +7144,29 @@ func journal_rows() -> Array:
 		for row_value in region_rows:
 			var region_row: Dictionary = row_value
 			rows.append({"kind": "done", "label": String(region_row["name"]), "detail": String(region_row["detail"])})
+	# Settlements (W3): how each known town stands — the capital
+	# always, the rest once discovered — in the state layer's words.
+	rows.append({"kind": "header", "label": "SETTLEMENTS", "detail": ""})
+	var settlement_rows: Array = []
+	var capital_record := SettlementState.record_for(Game.settlement_states, "capital")
+	if not capital_record.is_empty():
+		settlement_rows.append({"name": "Azure Cloud Market", "detail": SettlementState.state_line(capital_record)})
+	for town_i in town_specs.size():
+		if not Game.discovered.has("town.%d" % town_i):
+			continue
+		var town_spec: Dictionary = town_specs[town_i]
+		var town_record := SettlementState.record_for(Game.settlement_states,
+			"town.%d" % int(town_spec.get("region_index", -1)))
+		if town_record.is_empty():
+			continue
+		settlement_rows.append({"name": String(town_spec.get("name", "?")), "detail": SettlementState.state_line(town_record)})
+	settlement_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return String(a["name"]) < String(b["name"]))
+	if settlement_rows.is_empty():
+		rows.append({"kind": "done", "label": "No settlements known yet.", "detail": ""})
+	for settlement_value in settlement_rows:
+		var settlement_row: Dictionary = settlement_value
+		rows.append({"kind": "done", "label": String(settlement_row["name"]), "detail": String(settlement_row["detail"])})
 	# The bestiary (Milestone 14): what has fallen, and how often —
 	# the record holds kill counts only, so the page claims no more.
 	rows.append({"kind": "header", "label": "BESTIARY (%d)" % Game.species_kills.size(), "detail": ""})
