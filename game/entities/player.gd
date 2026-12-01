@@ -2102,8 +2102,10 @@ func environment_bonus() -> float:
 	# still a poor place to sit. A province tiding stacks on top, derived from
 	# the same day and seed as the rest of the calendar, so it is never saved.
 	var tiding := WorldEvents.active(Clock.day, Game.world_seed)
+	# A spirit vein underfoot (W4) deepens the sitting on top of the
+	# ground's own density, by the same derived-field discipline.
 	return Climate.cultivation_bonus(Weather.current) * maxf(0.0, Game.biome_density) \
-		* WorldEvents.mult(tiding, "cultivation")
+		* WorldEvents.mult(tiding, "cultivation") * Game.vein_factor
 
 
 ## The one voluntary equip route: requirements are read from the body as it is

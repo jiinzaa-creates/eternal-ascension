@@ -71,6 +71,7 @@ func _ready() -> void:
 	_region_identity_tests()
 	_terrain_truth_tests()
 	_settlement_state_tests()
+	_spirit_vein_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -5097,6 +5098,85 @@ func _settlement_state_tests() -> void:
 	var troubled := {"name": "X", "size": "village", "prosperity": 50, "safety": 50, "crisis": {"kind": "blight", "days_left": 3}}
 	check(SettlementState.state_line(troubled) == "thriving · safe · blight", "the state line names the crisis")
 	check(SettlementState.state_line({"name": "X", "size": "village", "prosperity": -50, "safety": -50, "crisis": {}}) == "destitute · dangerous", "the state line grades both axes")
+
+
+func _spirit_vein_tests() -> void:
+	print("[spirit veins] placed power: holders, flow, income (W4)")
+	# Find a world that grows veins, scanning seeds like the cliffs.
+	var continent: Dictionary = {}
+	var vein_seed := 0
+	var sites: Array = []
+	for seed_try in [4242, 777, 1234, 9001, 31337]:
+		var candidate := Continent.generate(seed_try)
+		var found := SpiritVeins.sites(candidate, seed_try, DB.biomes)
+		if not found.is_empty():
+			continent = candidate
+			vein_seed = seed_try
+			sites = found
+			break
+	check(not sites.is_empty(), "some world grows spirit veins")
+	if sites.is_empty():
+		return
+	check(SpiritVeins.sites(continent, vein_seed, DB.biomes) == sites, "the veins are derived, not rolled")
+	var gated := true
+	for site_value in sites:
+		var site: Dictionary = site_value
+		var region := Continent.region_by_index(continent, int(site["region_index"]))
+		var centre_chunk: Vector2i = Continent.chunk_origin(region["coord"]) + Vector2i(6, 6)
+		if Biome.qi_density(DB.biome(Biome.for_chunk(centre_chunk, vein_seed))) < SpiritVeins.MIN_DENSITY:
+			gated = false
+	check(gated, "every vein sits on rich ground")
+	# The seated sect holds its region's vein.
+	var state := SpiritVeins.initial(10, continent, vein_seed, DB.biomes)
+	var assignments := SectSeats.assignments(continent)
+	var holder_of_region: Dictionary = {}
+	for sect_value in assignments.keys():
+		holder_of_region[int((assignments[sect_value] as Dictionary).get("index", -1))] = String(sect_value)
+	var held_right := true
+	for site_value in sites:
+		var site: Dictionary = site_value
+		var record := SpiritVeins.record_for(state, String(site["id"]))
+		if String(record.get("holder", "?")) != String(holder_of_region.get(int(site["region_index"]), "")):
+			held_right = false
+	check(held_right, "a vein's first holder is the sect seated in its region")
+	# Sanitize refuses invented holders and wild richness.
+	var site0: Dictionary = sites[0]
+	var id0 := String(site0["id"])
+	var grade0 := int(site0["grade"])
+	var dirty := state.duplicate(true)
+	(dirty["veins"] as Dictionary)[id0] = {"holder": "sect.bogus", "flow": "weird", "richness": 500}
+	var clean := SpiritVeins.sanitize(dirty, 10, continent, vein_seed, DB.biomes)
+	var clean_record := SpiritVeins.record_for(clean, id0)
+	check(String(clean_record["holder"]) == "" and String(clean_record["flow"]) == "flowing" and int(clean_record["richness"]) == 100,
+		"sanitize drops invented holders, flows and richness")
+	# Stage a held vein for the flow tests.
+	var sect_world := SectWorld.initial(10)
+	var sect_ids: Array = (sect_world["sects"] as Dictionary).keys()
+	var holder := String(sect_ids[0])
+	var rival := String(sect_ids[1])
+	var staged := state.duplicate(true)
+	(staged["veins"] as Dictionary)[id0] = {"holder": holder, "flow": "flowing", "richness": 50}
+	var calm := SpiritVeins.settle_days(staged.duplicate(true), 12, vein_seed, continent, DB.biomes, sect_world)
+	check(int(calm["income"].get(holder, 0)) == grade0 * 3 * 2, "a flowing vein pays its holder daily")
+	check(int(SpiritVeins.record_for(calm["state"], id0)["richness"]) == 54, "a flowing vein renews itself")
+	# War makes it contested: it drains dry and the income stops.
+	(sect_world["wars"] as Array).append([holder, rival])
+	(staged["veins"] as Dictionary)[id0] = {"holder": holder, "flow": "flowing", "richness": 6}
+	var drained := SpiritVeins.settle_days(staged.duplicate(true), 13, vein_seed, continent, DB.biomes, sect_world)
+	var drained_record := SpiritVeins.record_for(drained["state"], id0)
+	check(int(drained["income"].get(holder, 0)) == grade0 * 2, "a contested vein pays a pittance, then nothing")
+	check(int(drained_record["richness"]) <= 1 and String(drained_record["flow"]) == "drained", "a contested vein runs dry")
+	# A fallen holder loses the vein to its strongest rival at war.
+	((sect_world["sects"] as Dictionary)[holder] as Dictionary)["fallen"] = true
+	((sect_world["sects"] as Dictionary)[rival] as Dictionary)["strength"] = 999
+	(staged["veins"] as Dictionary)[id0] = {"holder": holder, "flow": "flowing", "richness": 50}
+	var passed := SpiritVeins.settle_days(staged.duplicate(true), 11, vein_seed, continent, DB.biomes, sect_world)
+	check(String(SpiritVeins.record_for(passed["state"], id0)["holder"]) == rival, "a fallen house's vein passes to its rival")
+	# Meditation deepens by grade and flow.
+	check(absf(SpiritVeins.meditation_factor({"flow": "flowing"}, 3) - 1.75) < 0.001, "a grade-3 vein deepens meditation by three quarters")
+	check(absf(SpiritVeins.meditation_factor({"flow": "contested"}, 2) - 1.20) < 0.001, "a contested vein deepens it less")
+	check(SpiritVeins.meditation_factor({"flow": "drained"}, 3) == 1.0, "a drained vein deepens nothing")
+	check(SpiritVeins.meditation_factor({}, 3) == 1.0, "no vein, no deepening")
 
 
 # ---------------------------------------------------------------- biomes ----

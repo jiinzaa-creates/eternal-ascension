@@ -58,6 +58,8 @@ var _sacrifice_offer_day := -1
 var _mortality_day := -1
 var seat_specs: Array = []
 var seats_active: Dictionary = {}
+var vein_sites: Array = []
+var _vein_node: VeinSite = null
 var founded_sites_active: Dictionary = {}
 var _founding_doctrine := ""
 var _name_edit: LineEdit = null
@@ -431,6 +433,7 @@ func _build_world() -> void:
 
 	town_specs = Towns.specs(continent, Game.world_seed)
 	seat_specs = SectSeats.specs(continent, Game.world_seed, SPAWN)
+	vein_sites = SpiritVeins.sites(continent, Game.world_seed, DB.biomes)
 	_seed_population()
 	settlement = Settlement.new()
 	settlement.name = "AzureCloudMarket"
@@ -1277,6 +1280,7 @@ func _process(delta: float) -> void:
 	_check_sect_autonomy()
 	_check_sect_world()
 	_check_settlement_world()
+	_check_vein_world()
 	_check_npc_mortality()
 	_check_npc_progress()
 	_check_stories()
@@ -1290,6 +1294,7 @@ func _process(delta: float) -> void:
 	_tick_romance()
 	_check_realm_access()
 	_update_biome_density()
+	_update_vein_proximity()
 	# The continent map is a reading screen: it freezes play instead of letting
 	# the player walk blind behind an opaque overlay.
 	if (world_map != null and world_map.visible) or shop_open or travel_open or bars_open or gear_open \
@@ -5886,6 +5891,76 @@ func _check_settlement_world() -> void:
 		Bus.toast.emit("Word from the jianghu — %s" % String((result["events"] as Array)[i]))
 
 
+## Spirit veins settle too (W4): holders draw their income onto
+## the SectWorld treasuries the same day the sects settle.
+func _check_vein_world() -> void:
+	if String(phase) != "play":
+		return
+	if Game.vein_states.is_empty():
+		Game.vein_states = SpiritVeins.initial(Clock.day, continent, Game.world_seed, DB.biomes)
+		return
+	if (Game.vein_states.get("veins", {}) as Dictionary).is_empty():
+		Game.vein_states = SpiritVeins.sanitize(Game.vein_states, Clock.day, continent, Game.world_seed, DB.biomes)
+	var result := SpiritVeins.settle_days(Game.vein_states, Clock.day, Game.world_seed, continent, DB.biomes, Game.sect_world)
+	Game.vein_states = result["state"]
+	var income: Dictionary = result.get("income", {})
+	if not income.is_empty() and not Game.sect_world.is_empty():
+		var sects_state: Dictionary = Game.sect_world.get("sects", {})
+		for sect_value in income.keys():
+			var entry: Dictionary = sects_state.get(String(sect_value), {})
+			if not entry.is_empty():
+				entry["treasury"] = clampi(int(entry.get("treasury", 0)) + int(income[sect_value]), -100, 2000)
+	for i in mini(2, (result.get("events", []) as Array).size()):
+		Bus.toast.emit("Word from the jianghu — %s" % String((result["events"] as Array)[i]))
+
+
+## The vein nearest the player: its marker on the ground, its
+## discovery, and the depth it lends meditation underfoot.
+func _update_vein_proximity() -> void:
+	Game.vein_factor = 1.0
+	if player == null or realm_instance != null:
+		_clear_vein_node()
+		return
+	var nearest: Dictionary = {}
+	var nearest_d := 1.0e9
+	for site_value in vein_sites:
+		var site: Dictionary = site_value
+		var d := player.global_position.distance_to(site["position"] as Vector2)
+		if d < nearest_d:
+			nearest_d = d
+			nearest = site
+	if nearest.is_empty():
+		_clear_vein_node()
+		return
+	if nearest_d < 3000.0:
+		_show_vein_node(nearest)
+	else:
+		_clear_vein_node()
+	if nearest_d < 320.0 and Game.discover(String(nearest["id"])):
+		Bus.toast.emit("A spirit vein — the qi here runs thick and deep.")
+	if nearest_d < 240.0:
+		var record := SpiritVeins.record_for(Game.vein_states, String(nearest["id"]))
+		Game.vein_factor = SpiritVeins.meditation_factor(record, int(nearest.get("grade", 1)))
+
+
+func _show_vein_node(site: Dictionary) -> void:
+	if _vein_node != null and String(_vein_node.get_meta("vein_id", "")) == String(site["id"]):
+		return
+	_clear_vein_node()
+	_vein_node = VeinSite.new()
+	_vein_node.set_meta("vein_id", String(site["id"]))
+	_vein_node.grade = int(site.get("grade", 1))
+	_vein_node.position = site["position"]
+	_vein_node.z_index = -14
+	world.add_child(_vein_node)
+
+
+func _clear_vein_node() -> void:
+	if _vein_node != null:
+		_vein_node.queue_free()
+		_vein_node = null
+
+
 func _check_faction_world() -> void:
 	if Game.faction_world.is_empty() or not (Game.faction_world.get("claims", {}) as Dictionary).has(_region_now):
 		Game.faction_world = FactionWorld.sanitize(Game.faction_world, Clock.day, continent)
@@ -7138,6 +7213,22 @@ func journal_rows() -> Array:
 			var resource: Dictionary = identity.get("resource", {})
 			if not resource.is_empty():
 				detail += " · known for " + String(resource.get("name", ""))
+			# A discovered spirit vein (W4) is part of a region's name.
+			for vein_value in vein_sites:
+				var vein_site: Dictionary = vein_value
+				if int(vein_site.get("region_index", -1)) != int(index_value):
+					continue
+				if not Game.discovered.has(String(vein_site.get("id", ""))):
+					continue
+				var vein_record := SpiritVeins.record_for(Game.vein_states, String(vein_site["id"]))
+				detail += " · spirit vein, grade %d" % int(vein_site.get("grade", 1))
+				if String(vein_record.get("flow", "")) == "drained":
+					detail += ", run dry"
+				var vein_holder := String(vein_record.get("holder", ""))
+				if vein_holder != "":
+					detail += " · held by " + String(Sects.sect(vein_holder).get("name", vein_holder))
+				else:
+					detail += " · unclaimed"
 			region_rows.append({"name": String(region.get("name", "?")), "detail": detail})
 		region_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return String(a["name"]) < String(b["name"]))
@@ -11593,6 +11684,8 @@ func _load_game(slot: int) -> void:
 		_despawn_town(int(town_index), true)
 	town_specs = Towns.specs(continent, Game.world_seed)
 	seat_specs = SectSeats.specs(continent, Game.world_seed, SPAWN)
+	vein_sites = SpiritVeins.sites(continent, Game.world_seed, DB.biomes)
+	_clear_vein_node()
 	_seed_population()
 	# Rebuild the province so loaded deltas decide which resources exist.
 	chunks.today = Clock.day

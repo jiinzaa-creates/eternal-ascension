@@ -16,6 +16,9 @@ var biome_density: float = 1.0
 ## The biome the player stands in, by id. Derived alongside biome_density,
 ## never saved.
 var current_biome: String = ""
+## How much deeper meditation runs where the player stands, from a
+## spirit vein underfoot (W4). Derived each frame, never saved.
+var vein_factor: float = 1.0
 ## Slot the title screen asked the run to resume. Consumed once on boot; never
 ## saved, because it is a hand-off between scenes rather than run state.
 var pending_load_slot: int = 0
@@ -151,6 +154,8 @@ var sect_world: Dictionary = {}
 var faction_world: Dictionary = {}
 ## Every settlement's living state (W3): prosperity, safety, crises.
 var settlement_states: Dictionary = {}
+## Every spirit vein's living state (W4): holder, flow, richness.
+var vein_states: Dictionary = {}
 ## The occurrence running in the world right now, if any.
 var occurrence: Dictionary = {}
 var sect_lobbies: Dictionary = {}
@@ -233,6 +238,7 @@ func new_run(seed_value: int = 0) -> void:
 	sect_world = {}
 	faction_world = {}
 	settlement_states = {}
+	vein_states = {}
 	occurrence = {}
 	sect_lobbies = {}
 	sect_seat_won = {}
@@ -363,6 +369,7 @@ func to_dict() -> Dictionary:
 		"sect_world": sect_world.duplicate(true),
 		"faction_world": faction_world.duplicate(true),
 		"settlement_states": settlement_states.duplicate(true),
+		"vein_states": vein_states.duplicate(true),
 		"occurrence": occurrence.duplicate(true),
 		"sect_lobbies": sect_lobbies.duplicate(true),
 		"sect_seat_won": sect_seat_won.duplicate(true),
@@ -467,6 +474,8 @@ func from_dict(data: Dictionary) -> void:
 	faction_world = (faction_value as Dictionary).duplicate(true) if typeof(faction_value) == TYPE_DICTIONARY else {}
 	var settlement_value: Variant = data.get("settlement_states", {})
 	settlement_states = (settlement_value as Dictionary).duplicate(true) if typeof(settlement_value) == TYPE_DICTIONARY else {}
+	var vein_value: Variant = data.get("vein_states", {})
+	vein_states = (vein_value as Dictionary).duplicate(true) if typeof(vein_value) == TYPE_DICTIONARY else {}
 	occurrence = Occurrences.sanitize(data.get("occurrence", {}))
 	sect_lobbies = {}
 	var raw_lobbies: Dictionary = data.get("sect_lobbies", {})

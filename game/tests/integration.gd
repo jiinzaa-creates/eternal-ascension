@@ -7418,6 +7418,22 @@ func _run() -> void:
 			w3_journal_found = true
 	check(w3_journal_found, "the journal carries a settlements page")
 
+	# --- Open-World W4: spirit veins -------------------------------------------------------
+	main._check_vein_world()
+	main._check_vein_world()
+	check(not Game.vein_states.is_empty(), "the live world keeps vein state")
+	if not main.vein_sites.is_empty():
+		var w4_site: Dictionary = main.vein_sites[0]
+		var w4_id := String(w4_site["id"])
+		check(not SpiritVeins.record_for(Game.vein_states, w4_id).is_empty(), "a placed vein has a living record")
+		((Game.vein_states["veins"] as Dictionary)[w4_id] as Dictionary)["richness"] = 42
+		var w4_saved: Dictionary = ((Game.to_dict().get("vein_states", {}) as Dictionary).get("veins", {}) as Dictionary)
+		check(int((w4_saved.get(w4_id, {}) as Dictionary).get("richness", -1)) == 42, "vein state rides the save dict")
+	var w4_base := player.environment_bonus()
+	Game.vein_factor = 2.0
+	check(absf(player.environment_bonus() - w4_base * 2.0) < 0.001, "a vein underfoot deepens the environment's gift")
+	Game.vein_factor = 1.0
+
 	main.queue_free()
 	await get_tree().process_frame
 
