@@ -7455,6 +7455,19 @@ func _run() -> void:
 	check(true, "the traveller pool ticks without error")
 	check(not main.travel_destinations().is_empty(), "travel still lists its roads")
 
+	# --- Open-World W7: bandits and strongholds -------------------------------------------------------
+	main._check_stronghold_world()
+	main._check_stronghold_world()
+	check(Game.stronghold_states.has("holds"), "the live world keeps the Confederation's ledger")
+	if not main.stronghold_sites.is_empty():
+		var w7_site: Dictionary = main.stronghold_sites[0]
+		var w7_id := String(w7_site["id"])
+		check(not Strongholds.record_for(Game.stronghold_states, w7_id).is_empty(), "a placed stronghold has a ledger record")
+		((Game.stronghold_states["holds"] as Dictionary)[w7_id] as Dictionary)["cleared_day"] = 33
+		var w7_saved: Dictionary = ((Game.to_dict().get("stronghold_states", {}) as Dictionary).get("holds", {}) as Dictionary)
+		check(int((w7_saved.get(w7_id, {}) as Dictionary).get("cleared_day", -1)) == 33, "a clearing rides the save dict")
+		Game.stronghold_states = Strongholds.initial(Clock.day, main.stronghold_sites, main.continent)
+
 	main.queue_free()
 	await get_tree().process_frame
 

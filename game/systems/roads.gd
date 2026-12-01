@@ -123,7 +123,8 @@ static func path(graph_data: Dictionary, from_id: String, to_id: String) -> Arra
 ## One road's danger, 0.02–0.95: the wilds' depth, its endpoints'
 ## safety and troubles, and who holds the ground.
 static func edge_danger(edge: Dictionary, graph_data: Dictionary, continent: Dictionary,
-		settlement_states: Dictionary, faction_world: Dictionary) -> float:
+		settlement_states: Dictionary, faction_world: Dictionary,
+		stronghold_states: Dictionary = {}, stronghold_sites: Array = [], day: int = 0) -> float:
 	var nodes: Dictionary = graph_data.get("nodes", {})
 	var a: Dictionary = nodes.get(String(edge.get("a", "")), {})
 	var b: Dictionary = nodes.get(String(edge.get("b", "")), {})
@@ -146,6 +147,11 @@ static func edge_danger(edge: Dictionary, graph_data: Dictionary, continent: Dic
 				danger += 0.10
 			"faction.watch":
 				danger -= 0.10
+		# A bandit stronghold standing in the region threatens
+		# every road out of it (W7) — until somebody clears it.
+		var hold := Strongholds.site_for_region(stronghold_sites, int(node.get("region_index", -1)))
+		if not hold.is_empty() and Strongholds.is_active(stronghold_states, String(hold["id"]), day):
+			danger += 0.15
 	danger += 0.07 * maxf(0.0, tier_sum / 2.0 - 1.0)
 	return clampf(danger, 0.02, 0.95)
 
@@ -154,7 +160,8 @@ static func edge_danger(edge: Dictionary, graph_data: Dictionary, continent: Dic
 ## weighted along its path; a journey inside one node's country
 ## reads that node's own roads.
 static func journey_danger(graph_data: Dictionary, from_pos: Vector2, to_pos: Vector2,
-		continent: Dictionary, settlement_states: Dictionary, faction_world: Dictionary) -> float:
+		continent: Dictionary, settlement_states: Dictionary, faction_world: Dictionary,
+		stronghold_states: Dictionary = {}, stronghold_sites: Array = [], day: int = 0) -> float:
 	var from_id := nearest_node(graph_data, from_pos)
 	var to_id := nearest_node(graph_data, to_pos)
 	if from_id == "" or to_id == "":
@@ -169,7 +176,8 @@ static func journey_danger(graph_data: Dictionary, from_pos: Vector2, to_pos: Ve
 			return 0.3
 		var sum := 0.0
 		for edge_value in own:
-			sum += edge_danger(edge_value, graph_data, continent, settlement_states, faction_world)
+			sum += edge_danger(edge_value, graph_data, continent, settlement_states, faction_world,
+				stronghold_states, stronghold_sites, day)
 		return sum / float(own.size())
 	var legs := path(graph_data, from_id, to_id)
 	if legs.is_empty():
@@ -178,7 +186,8 @@ static func journey_danger(graph_data: Dictionary, from_pos: Vector2, to_pos: Ve
 	var total := 0.0
 	for edge_value in legs:
 		var edge: Dictionary = edge_value
-		weighted += edge_danger(edge, graph_data, continent, settlement_states, faction_world) * float(edge["length"])
+		weighted += edge_danger(edge, graph_data, continent, settlement_states, faction_world,
+			stronghold_states, stronghold_sites, day) * float(edge["length"])
 		total += float(edge["length"])
 	if total <= 0.0:
 		return 0.5

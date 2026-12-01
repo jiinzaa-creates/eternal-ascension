@@ -64,6 +64,9 @@ var den_sites: Array = []
 var _den_node: DenSite = null
 var road_graph: Dictionary = {}
 var travellers_active: Dictionary = {}
+var stronghold_sites: Array = []
+var _stronghold_node: StrongholdSite = null
+var _stronghold_guards: Dictionary = {}
 var founded_sites_active: Dictionary = {}
 var _founding_doctrine := ""
 var _name_edit: LineEdit = null
@@ -447,6 +450,7 @@ func _build_world() -> void:
 	world.add_child(settlement)
 	settlement.build_buildings(world)
 	road_graph = Roads.graph(town_specs, seat_specs, settlement.position_for("plaza"))
+	stronghold_sites = Strongholds.sites(continent, Game.world_seed)
 
 	_spawn_npcs()
 	_spawn_interactables()
@@ -1288,6 +1292,7 @@ func _process(delta: float) -> void:
 	_check_settlement_world()
 	_check_vein_world()
 	_check_ecology()
+	_check_stronghold_world()
 	_check_npc_mortality()
 	_check_npc_progress()
 	_check_stories()
@@ -1303,6 +1308,7 @@ func _process(delta: float) -> void:
 	_update_biome_density()
 	_update_vein_proximity()
 	_update_den_proximity()
+	_update_stronghold_proximity()
 	# The continent map is a reading screen: it freezes play instead of letting
 	# the player walk blind behind an opaque overlay.
 	if (world_map != null and world_map.visible) or shop_open or travel_open or bars_open or gear_open \
@@ -3527,7 +3533,8 @@ func travel_destinations() -> Array:
 			if not (row_id.begins_with("town.") or row_id.begins_with("sect.")) or not row.has("position"):
 				continue
 			var road_danger := Roads.journey_danger(road_graph, player.global_position, row["position"],
-				continent, Game.settlement_states, Game.faction_world)
+				continent, Game.settlement_states, Game.faction_world,
+				Game.stronghold_states, stronghold_sites, Clock.day)
 			if road_danger < 0.25:
 				row["name"] = String(row["name"]) + " · safe road"
 			elif road_danger > 0.6:
@@ -3668,7 +3675,8 @@ func _travel_to(index: int) -> void:
 		roll = Rng.stream("travel_ambush", Clock.day, String(destination.get("id", "")).hash()).randf()
 	# The road itself is rolled now (W6), not just its length.
 	var danger := Roads.journey_danger(road_graph, player.global_position, target,
-		continent, Game.settlement_states, Game.faction_world)
+		continent, Game.settlement_states, Game.faction_world,
+		Game.stronghold_states, stronghold_sites, Clock.day)
 	_resolve_journey(destination, target, hours, roll, danger)
 
 
@@ -6099,6 +6107,154 @@ func _tick_travellers() -> void:
 				body.target = state["heading"]
 
 
+## The Confederation settles too (W7): strength grows, cleared
+## holds are reoccupied in their season, and strong holds raid
+## the towns in reach — the town's safety carries the scar.
+func _check_stronghold_world() -> void:
+	if String(phase) != "play":
+		return
+	if Game.stronghold_states.is_empty():
+		Game.stronghold_states = Strongholds.initial(Clock.day, stronghold_sites, continent)
+		return
+	if not Game.stronghold_states.has("holds"):
+		Game.stronghold_states = Strongholds.sanitize(Game.stronghold_states, Clock.day, stronghold_sites, continent)
+	var result := Strongholds.settle_days(Game.stronghold_states, Clock.day, Game.world_seed, stronghold_sites)
+	Game.stronghold_states = result["state"]
+	for region_value in (result.get("raids", []) as Array):
+		var region := Continent.region_by_index(continent, int(region_value))
+		var record := SettlementState.record_for(Game.settlement_states, SettlementState.id_for_region(region))
+		if not record.is_empty():
+			record["safety"] = clampi(int(record.get("safety", 0)) - 8, -100, 100)
+	for i in mini(2, (result.get("events", []) as Array).size()):
+		Bus.toast.emit("Word from the jianghu — %s" % String((result["events"] as Array)[i]))
+
+
+## The stronghold nearest the player: its palisade on the
+## ground, its pack on guard, its discovery — and its clearing,
+## when the last guard falls.
+func _update_stronghold_proximity() -> void:
+	if player == null or realm_instance != null:
+		_clear_stronghold_stage()
+		return
+	var nearest: Dictionary = {}
+	var nearest_d := 1.0e9
+	for site_value in stronghold_sites:
+		var site: Dictionary = site_value
+		var d := player.global_position.distance_to(site["position"] as Vector2)
+		if d < nearest_d:
+			nearest_d = d
+			nearest = site
+	if nearest.is_empty():
+		_clear_stronghold_stage()
+		return
+	# The palisade marker, drawn whole or broken by the ledger.
+	if nearest_d < 3000.0:
+		var active := Strongholds.is_active(Game.stronghold_states, String(nearest["id"]), Clock.day)
+		if _stronghold_node == null or String(_stronghold_node.get_meta("hold_id", "")) != String(nearest["id"]) \
+				or _stronghold_node.cleared == active:
+			_clear_stronghold_node()
+			_stronghold_node = StrongholdSite.new()
+			_stronghold_node.set_meta("hold_id", String(nearest["id"]))
+			_stronghold_node.cleared = not active
+			_stronghold_node.position = nearest["position"]
+			_stronghold_node.z_index = -14
+			world.add_child(_stronghold_node)
+	else:
+		_clear_stronghold_node()
+	if nearest_d < 320.0 and Game.discover(String(nearest["id"])):
+		Bus.toast.emit("A bandit stronghold — the %s." % String(nearest["name"]))
+	# The pack stands while the hold stands and the player is near.
+	var hold_id := String(nearest["id"])
+	if Strongholds.is_active(Game.stronghold_states, hold_id, Clock.day):
+		if nearest_d < 900.0 and not _stronghold_guards.has(hold_id):
+			_spawn_stronghold_guards(nearest)
+	elif _stronghold_guards.has(hold_id):
+		_despawn_stronghold_guards(hold_id)
+	# Standing packs are watched: a pack left behind disperses,
+	# a pack wiped out means the hold has fallen.
+	for guarded_value in _stronghold_guards.keys():
+		var guarded_id := String(guarded_value)
+		var guarded_site := Strongholds.site_for_region(stronghold_sites,
+			int(guarded_id.trim_prefix("stronghold.")))
+		if guarded_site.is_empty():
+			continue
+		var pack: Array = _stronghold_guards[guarded_id]
+		var living := 0
+		for guard_value in pack:
+			var guard_body := guard_value as Dummy
+			if guard_body != null and is_instance_valid(guard_body) and not guard_body.is_dead():
+				living += 1
+		if living == 0:
+			_stronghold_guards.erase(guarded_id)
+			if Strongholds.is_active(Game.stronghold_states, guarded_id, Clock.day):
+				_clear_stronghold(guarded_site)
+		elif player.global_position.distance_to(guarded_site["position"]) > 1600.0:
+			_despawn_stronghold_guards(guarded_id)
+
+
+func _spawn_stronghold_guards(site: Dictionary) -> void:
+	var region := Continent.region_by_index(continent, int(site["region_index"]))
+	var tier := int(region.get("tier", 3))
+	var count := 3 + tier / 2
+	var entry := {"id": "foe.bandit", "name": "Bandit", "archetype": "brawler",
+		"ilvl_bonus": 0, "hp_mult": 1.0, "damage_mult": 1.0, "speed": 66.0, "color": "#8a6a4a"}
+	var guards: Array = []
+	for i in count + 1:
+		var dummy := Dummy.new()
+		dummy.ilvl = maxi(1, player.cultivation.realm)
+		var angle := TAU * float(i) / float(count + 1)
+		dummy.position = (site["position"] as Vector2) + Vector2(cos(angle), sin(angle)) * 70.0
+		world.add_child(dummy)
+		if i == 0:
+			var chief := entry.duplicate()
+			chief["name"] = "Bandit Chief"
+			dummy.apply_biome_enemy(chief, player.cultivation.realm)
+			dummy.make_elite()
+		else:
+			dummy.apply_biome_enemy(entry, player.cultivation.realm)
+		guards.append(dummy)
+	_stronghold_guards[String(site["id"])] = guards
+
+
+func _despawn_stronghold_guards(hold_id: String) -> void:
+	var pack: Array = _stronghold_guards.get(hold_id, [])
+	for guard_value in pack:
+		var guard_body := guard_value as Dummy
+		if guard_body != null and is_instance_valid(guard_body):
+			guard_body.queue_free()
+	_stronghold_guards.erase(hold_id)
+
+
+## The last guard has fallen: the clearing is written to the
+## ledger (where saves and road danger read it), and the
+## strongbox pays once.
+func _clear_stronghold(site: Dictionary) -> void:
+	if Game.stronghold_states.is_empty():
+		Game.stronghold_states = Strongholds.initial(Clock.day, stronghold_sites, continent)
+	var holds: Dictionary = Game.stronghold_states.get("holds", {})
+	holds[String(site["id"])] = {"cleared_day": Clock.day, "strength": 0}
+	Game.stronghold_states["holds"] = holds
+	var region := Continent.region_by_index(continent, int(site["region_index"]))
+	var spoils := 60 + 20 * int(region.get("tier", 3))
+	Game.spirit_stones += spoils
+	Bus.announce.emit("The %s is cleared — its strongbox holds %d spirit stones." % [String(site["name"]), spoils], "progression")
+	if _stronghold_node != null and String(_stronghold_node.get_meta("hold_id", "")) == String(site["id"]):
+		_stronghold_node.cleared = true
+		_stronghold_node.queue_redraw()
+
+
+func _clear_stronghold_node() -> void:
+	if _stronghold_node != null:
+		_stronghold_node.queue_free()
+		_stronghold_node = null
+
+
+func _clear_stronghold_stage() -> void:
+	_clear_stronghold_node()
+	for guarded_value in _stronghold_guards.keys():
+		_despawn_stronghold_guards(String(guarded_value))
+
+
 func _check_faction_world() -> void:
 	if Game.faction_world.is_empty() or not (Game.faction_world.get("claims", {}) as Dictionary).has(_region_now):
 		Game.faction_world = FactionWorld.sanitize(Game.faction_world, Clock.day, continent)
@@ -7377,6 +7533,14 @@ func journal_rows() -> Array:
 				var den_species := DB.spirit_beast(String(den_site.get("species_id", "")))
 				detail += " · %s den — %s" % [String(den_species.get("name", "beast")),
 					Ecology.band(Game.ecology, int(index_value), String(den_site.get("species_id", "")), Clock.day)]
+			# A discovered stronghold (W7) reports who holds it.
+			var hold_site := Strongholds.site_for_region(stronghold_sites, int(index_value))
+			if not hold_site.is_empty() and Game.discovered.has(String(hold_site.get("id", ""))):
+				if Strongholds.is_active(Game.stronghold_states, String(hold_site["id"]), Clock.day):
+					detail += " · bandit stronghold — the %s stands" % String(hold_site.get("name", "hold"))
+				else:
+					var hold_record := Strongholds.record_for(Game.stronghold_states, String(hold_site["id"]))
+					detail += " · bandit stronghold — cleared on day %d" % int(hold_record.get("cleared_day", 0))
 			region_rows.append({"name": String(region.get("name", "?")), "detail": detail})
 		region_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return String(a["name"]) < String(b["name"]))
@@ -11841,6 +12005,8 @@ func _load_game(slot: int) -> void:
 	den_sites = Ecology.dens(continent, Game.world_seed, DB.biomes, DB.spirit_beasts)
 	_clear_den_node()
 	road_graph = Roads.graph(town_specs, seat_specs, settlement.position_for("plaza"))
+	stronghold_sites = Strongholds.sites(continent, Game.world_seed)
+	_clear_stronghold_stage()
 	_seed_population()
 	# Rebuild the province so loaded deltas decide which resources exist.
 	chunks.today = Clock.day

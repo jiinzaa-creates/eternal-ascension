@@ -74,6 +74,7 @@ func _ready() -> void:
 	_spirit_vein_tests()
 	_ecology_tests()
 	_roads_tests()
+	_strongholds_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -5287,6 +5288,68 @@ func _roads_tests() -> void:
 	var node_b: Dictionary = nodes[String(route["b"])]
 	var walked := (node_a["position"] as Vector2).distance_to(p1["position"]) + (p1["position"] as Vector2).distance_to(node_b["position"])
 	check(absf(walked - float(route["length"])) < 1.0, "the traveller stands on their road")
+
+
+func _strongholds_tests() -> void:
+	print("[strongholds] the Confederation's ledger (W7)")
+	var continent := Continent.generate(4242)
+	var sites := Strongholds.sites(continent, 4242)
+	check(sites == Strongholds.sites(continent, 4242), "the strongholds are derived, not rolled")
+	check(not sites.is_empty(), "deep country grows strongholds (%d)" % sites.size())
+	var tiers_ok := true
+	for site_value in sites:
+		var site_region := Continent.region_by_index(continent, int((site_value as Dictionary)["region_index"]))
+		if int(site_region.get("tier", 1)) < 3 or bool(site_region.get("capital", false)):
+			tiers_ok = false
+	check(tiers_ok, "strongholds stand only in deep country")
+	var state := Strongholds.initial(10, sites, continent)
+	var id0 := String((sites[0] as Dictionary)["id"])
+	check(Strongholds.is_active(state, id0, 10), "a hold stands")
+	(state["holds"] as Dictionary)[id0] = {"cleared_day": 10, "strength": 0}
+	check(not Strongholds.is_active(state, id0, 39), "a cleared hold stays cleared")
+	check(Strongholds.is_active(state, id0, 40), "thirty days on, the ground is reoccupied")
+	var settled := Strongholds.settle_days(state, 40, 4242, sites)
+	check(int(Strongholds.record_for(settled["state"], id0)["cleared_day"]) == -1, "the settle writes the reoccupation")
+	var reoccupied := false
+	for event_value in (settled["events"] as Array):
+		if String(event_value).contains("reoccupy"):
+			reoccupied = true
+	check(reoccupied, "the reoccupation makes the news")
+	var grown := Strongholds.settle_days(Strongholds.initial(10, sites, continent), 200, 4242, sites)
+	check(int(Strongholds.record_for(grown["state"], id0)["strength"]) == 100, "a standing hold grows to full strength")
+	# Strong holds raid: every hold at 90, thirty days of settle.
+	var raid_state := Strongholds.initial(10, sites, continent)
+	for hold_value in (raid_state["holds"] as Dictionary).values():
+		(hold_value as Dictionary)["strength"] = 90
+	var raided := Strongholds.settle_days(raid_state, 40, 4242, sites)
+	check(not (raided["raids"] as Array).is_empty(), "strong holds raid the country around them")
+	# The §11 promise: clearing a hold makes its roads safer.
+	var towns := Towns.specs(continent, 4242)
+	var capital_region: Dictionary = {}
+	for region_value in (continent["regions"] as Array):
+		if bool((region_value as Dictionary).get("capital", false)):
+			capital_region = region_value
+	var capital_pos := Vector2(Continent.chunk_origin(capital_region["coord"])) * Continent.CHUNK_PX + Vector2(512, 512)
+	var g := Roads.graph(towns, SectSeats.specs(continent, 4242, capital_pos), capital_pos)
+	var hold_region := int((sites[0] as Dictionary)["region_index"])
+	var hold_node := "town.%d" % hold_region
+	var hold_edge: Dictionary = {}
+	for edge_value in (g["edges"] as Array):
+		var edge: Dictionary = edge_value
+		if String(edge["a"]) == hold_node or String(edge["b"]) == hold_node:
+			hold_edge = edge
+			break
+	check(not hold_edge.is_empty(), "the hold's town has a road")
+	if not hold_edge.is_empty():
+		var active_state := Strongholds.initial(10, sites, continent)
+		var d_active := Roads.edge_danger(hold_edge, g, continent, {}, {"control": {}}, active_state, sites, 10)
+		var cleared_state := Strongholds.initial(10, sites, continent)
+		(cleared_state["holds"] as Dictionary)[id0] = {"cleared_day": 10, "strength": 0}
+		var d_cleared := Roads.edge_danger(hold_edge, g, continent, {}, {"control": {}}, cleared_state, sites, 10)
+		check(d_active > d_cleared, "clearing the hold makes its roads safer")
+	# Sanitize drops holds that do not exist.
+	var cleaned := Strongholds.sanitize({"day": 5, "holds": {"stronghold.999": {"cleared_day": 1, "strength": 5}}}, 10, sites, continent)
+	check(not (cleaned["holds"] as Dictionary).has("stronghold.999"), "sanitize drops invented holds")
 
 
 # ---------------------------------------------------------------- biomes ----
