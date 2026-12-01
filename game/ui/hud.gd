@@ -94,6 +94,20 @@ static func toast_color(kind: String) -> Color:
 	return Color("#e6eef2")
 
 
+## The modal backdrop's fade (Milestone 24), read from the host;
+## 1.0 with no host, so a detached draw never starts invisible.
+func _backdrop_fade() -> float:
+	if host == null:
+		return 1.0
+	return float(host.modal_fade())
+
+
+## The dialogue cursor's pulse (Milestone 24): a gentle alpha
+## breathing on UiTheme's period.
+func _pulse() -> float:
+	return 0.78 + 0.22 * sin(float(Time.get_ticks_msec()) / 1000.0 * TAU / UiTheme.PULSE_SECONDS)
+
+
 ## The step-back footer for the small panels, spoken for the
 ## device in hand (Milestone 20).
 func _choose_footer() -> String:
@@ -1186,7 +1200,7 @@ func draw_dialogue_panel(player: Player) -> void:
 			label += " (%s)" % String(choice.get("reason", ""))
 		var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 11).x
 		dialogue_rects.append(Rect2(cx - 4.0, cy - 12.0, width + 8.0, 16.0))
-		var color := MUTED if not enabled else (Color("#ffd98a") if ci == selected else ACCENT)
+		var color := MUTED if not enabled else (Color("#ffd98a", _pulse()) if ci == selected else ACCENT)
 		_text(Vector2(cx, cy), label, 11, color)
 		cx += width + 18.0
 
@@ -1199,7 +1213,7 @@ func draw_record_screen(player: Player) -> void:
 	if host == null or not bool(host.record_open):
 		return
 	var view := size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88 * _backdrop_fade()))
 	var tab: int = clampi(int(host.record_tab), 0, 5)
 	var rows: Array = host.record_rows()
 	var frames: Array = [Color("#8fd8c0", 0.4), Color("#d8c878", 0.4), Color("#d8b878", 0.4), Color("#a8c898", 0.4), Color("#c898d8", 0.4), Color("#d8a860", 0.4)]
@@ -1381,7 +1395,7 @@ func draw_cultivation_screen(player: Player) -> void:
 	if host == null or not bool(host.cultivation_open):
 		return
 	var view := size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88 * _backdrop_fade()))
 	var rows: Array = host.cultivation_screen_rows()
 	var cursor := clampi(int(host.cultivation_index), 0, maxi(0, rows.size() - 1))
 	var win := UiFrame.list_window(rows.size(), cursor, 24)
@@ -1391,8 +1405,8 @@ func draw_cultivation_screen(player: Player) -> void:
 	var h := minf(150.0 + shown.size() * 21.0 + 26.0, view.y - 32.0)
 	var x := view.x * 0.5 - w * 0.5
 	var y := minf(64.0, maxf(16.0, view.y - h - 16.0))
-	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), Color("#8fd8c0", 0.4))
-	_text(Vector2(x + 24.0, y + 34.0), "CULTIVATION", 22, Color("#b8e8d8"))
+	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), Color(UiTheme.realm_color(player.cultivation.realm), 0.4))
+	_text(Vector2(x + 24.0, y + 34.0), "CULTIVATION", 22, UiTheme.realm_color(player.cultivation.realm))
 	_text(Vector2(x + 24.0, y + 56.0), "The whole system in one place — arrows walk it; nothing here is spent or risked by reading.", 11, MUTED)
 	var ly := y + 92.0
 	for vi in shown.size():
@@ -1416,7 +1430,7 @@ func draw_save_screen(player: Player) -> void:
 	if host == null or not bool(host.save_open):
 		return
 	var view := size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88 * _backdrop_fade()))
 	var rows: Array = host.save_slot_rows()
 	var cursor := clampi(int(host.save_index), 0, maxi(0, rows.size() - 1))
 	var mode := String(host.save_mode)
@@ -1445,7 +1459,7 @@ func draw_meridian_screen(player: Player) -> void:
 	if host == null or not bool(host.meridian_open):
 		return
 	var view := size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88 * _backdrop_fade()))
 	var rows: Array = host.meridian_rows()
 	var cursor := clampi(int(host.meridian_index), 0, maxi(0, rows.size() - 1))
 	var w := minf(680.0, maxf(320.0, view.x - 32.0))
@@ -1476,7 +1490,7 @@ func draw_method_screen(player: Player) -> void:
 	if host == null or not bool(host.method_open):
 		return
 	var view := size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88 * _backdrop_fade()))
 	var rows: Array = host.method_rows()
 	var cursor := clampi(int(host.method_index), 0, maxi(0, rows.size() - 1))
 	var pairing := String(host.method_mode) == "pairing"
@@ -1506,7 +1520,7 @@ func draw_breakthrough_screen(player: Player) -> void:
 	if host == null or not bool(host.breakthrough_open):
 		return
 	var view := size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88 * _backdrop_fade()))
 	var rows: Array = host.breakthrough_rows()
 	var w := minf(760.0, maxf(320.0, view.x - 32.0))
 	var h := minf(150.0 + rows.size() * 24.0 + 26.0, view.y - 32.0)
@@ -1531,7 +1545,7 @@ func draw_debug_screen(player: Player) -> void:
 	if host == null or not bool(host.debug_open):
 		return
 	var view := size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88))
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.88 * _backdrop_fade()))
 	var rows: Array = host.debug_rows()
 	var actions: Array = host.debug_actions()
 	var selected_id := ""
@@ -1610,7 +1624,7 @@ func draw_endgame(_player: Player) -> void:
 	if host == null or not bool(host.endgame_open):
 		return
 	var view := size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.9))
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.9 * _backdrop_fade()))
 	var _pr := _page_rect(1100.0, 664.0)
 	var w := _pr.size.x
 	var h := _pr.size.y
@@ -1751,7 +1765,7 @@ func draw_character(_player: Player) -> void:
 	if host == null or not bool(host.character_open):
 		return
 	var view := size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.9))
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.9 * _backdrop_fade()))
 	var _pr := _page_rect(1120.0, 664.0)
 	var w := _pr.size.x
 	var h := _pr.size.y
@@ -1820,7 +1834,7 @@ func draw_settings(_player: Player) -> void:
 	if host == null or not bool(host.settings_open):
 		return
 	var view := size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.9))
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.9 * _backdrop_fade()))
 	var _pr := _page_rect(1000.0, 600.0)
 	var w := _pr.size.x
 	var h := _pr.size.y
@@ -1968,7 +1982,7 @@ func draw_gear(player: Player) -> void:
 	if host == null or not bool(host.gear_open):
 		return
 	var view := size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.86))
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.86 * _backdrop_fade()))
 	var panel := Rect2(view * 0.5 - Vector2(440.0, 260.0), Vector2(880.0, 520.0))
 	UiFrame.page(self, panel, Color("#0b1014", 0.97), Color("#7fd3e0", 0.45))
 	var origin := panel.position
@@ -2118,7 +2132,7 @@ func draw_forge(player: Player) -> void:
 	if host == null or not bool(host.forge_open):
 		return
 	var view := size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.86))
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.86 * _backdrop_fade()))
 	var panel := Rect2(view * 0.5 - Vector2(390.0, 240.0), Vector2(780.0, 480.0))
 	UiFrame.page(self, panel, Color("#0b1014", 0.97), Color("#e0a060", 0.45))
 	var origin := panel.position
@@ -2447,7 +2461,7 @@ func draw_alchemy(player: Player) -> void:
 	if host == null or not bool(host.alchemy_open):
 		return
 	var view := size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.86))
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.86 * _backdrop_fade()))
 	var panel := Rect2(view * 0.5 - Vector2(370.0, 215.0), Vector2(740.0, 430.0))
 	UiFrame.page(self, panel, Color("#0b1014", 0.97), Color("#8fd8a0", 0.45))
 	var origin := panel.position
@@ -2532,7 +2546,7 @@ func draw_storage(player: Player) -> void:
 	if host == null or not bool(host.storage_open):
 		return
 	var view := size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.86))
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.86 * _backdrop_fade()))
 	var panel := Rect2(view * 0.5 - Vector2(380.0, 240.0), Vector2(760.0, 480.0))
 	UiFrame.page(self, panel, Color("#0b1014", 0.97), Color("#c8b070", 0.45))
 	var origin := panel.position
@@ -3022,7 +3036,7 @@ func draw_menu_button() -> void:
 ## it directly. The key help lives at its foot, where it is looked for.
 func draw_menu() -> void:
 	var view := size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.9))
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#05080a", 0.9 * _backdrop_fade()))
 	var _pr := _page_rect(720.0, 660.0)
 	var w := _pr.size.x
 	var h := _pr.size.y

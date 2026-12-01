@@ -7337,6 +7337,20 @@ func _run() -> void:
 	main._close_modals("")
 	check(not main.gear_open and player.is_physics_processing(), "and the last close hands the world back")
 
+	# --- UI Milestone 24: the backdrop fade -------------------------------------------------------
+	main._open_menu()
+	check(main.modal_fade() < 0.5, "a screen's backdrop starts its fade as it opens")
+	# The fade runs on the real clock while suite timers run on tree
+	# time, and the two drift apart under load — wait on the
+	# condition itself, capped, rather than on a fixed duration.
+	var m24_waited := 0
+	while main.modal_fade() < 1.0 and m24_waited < 40:
+		await get_tree().create_timer(0.05).timeout
+		m24_waited += 1
+	check(main.modal_fade() == 1.0, "and settles within the token's duration")
+	main._close_modals("")
+	check(main.modal_fade() == 1.0, "with nothing open the fade reads one")
+
 	main.queue_free()
 	await get_tree().process_frame
 

@@ -259,6 +259,9 @@ var menu_index := 0
 ## speak for the device in hand — and creation's attribute cursor.
 var input_device := "keys"
 var creation_cursor := 0
+## Milestone 24: when the current modal set opened (msec), for the
+## backdrop fade; 0 while no modal is up.
+var _modal_since := 0
 ## Milestone 19: the title arm and the save-slot screen's state.
 var title_arm := false
 var save_open := false
@@ -1238,11 +1241,35 @@ func _apply_origin() -> void:
 
 # --------------------------------------------------------------- loop ----
 
+## Whether any modal screen is up (Milestone 24) — the same set the
+## world-input gate below refuses to tick behind.
+func _modal_active() -> bool:
+	return (world_map != null and world_map.visible) or shop_open or travel_open or bars_open or gear_open \
+			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sect_open \
+			or narrative_open or forge_open or storage_open \
+			or _name_edit != null \
+			or endgame_open or record_open or debug_open or dialogue_open or character_open or cultivation_open or meridian_open or method_open or breakthrough_open or save_open or settings_open or menu_open
+
+
+## The modal backdrop's fade (Milestone 24): 0 the moment a screen
+## opens, 1 once UiTheme.FADE_SECONDS has passed, 1 while nothing
+## is open. Fade-in only — screens stop drawing the frame they
+## close, so there is no honest fade-out to be had.
+func modal_fade() -> float:
+	if not _modal_active():
+		return 1.0
+	if _modal_since == 0:
+		return 0.0
+	return clampf(float(Time.get_ticks_msec() - _modal_since) / 1000.0 / UiTheme.FADE_SECONDS, 0.0, 1.0)
+
+
 func _process(delta: float) -> void:
 	if player == null:
 		return
 	if String(phase) == "ended":
 		return
+	if not _modal_active():
+		_modal_since = 0
 	_check_aging()
 	if String(phase) == "ended":
 		return
@@ -1513,6 +1540,9 @@ func _on_window_resized() -> void:
 ## Dialogue and the pause menu are not windows and keep their rules.
 func _close_modals(except: String = "") -> void:
 	overlay_open = false
+	# Every screen change routes through here (Milestone 24): the
+	# backdrop fade restarts from this moment.
+	_modal_since = Time.get_ticks_msec()
 	if except != "dialogue" and dialogue_open:
 		_close_dialogue()
 	if except != "shop" and shop_open:

@@ -49,6 +49,8 @@ const ICON_CELL := 34.0
 
 # ------------------------------------------------------------- durations
 const FADE_SECONDS := 0.15
+## The cursor pulse period (Milestone 24).
+const PULSE_SECONDS := 1.6
 const TOAST_SECONDS := 6.0
 
 # ------------------------------------------------------- realm colours
