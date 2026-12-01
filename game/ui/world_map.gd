@@ -57,6 +57,9 @@ var town_marks: Array = []
 var visited_regions: Array = []
 ## Per-region biome: {index: {id, name}}. Owned by the host.
 var region_biomes: Dictionary = {}
+## Per-region dominant power: {index: faction display name}. Owned by
+## the host (W1); only regions with a controller appear.
+var region_powers: Dictionary = {}
 var _font: Font
 
 
@@ -84,6 +87,7 @@ func setup(data: Dictionary, current: int, marks: Array = [], extras: Dictionary
 	town_marks = (extras.get("towns", []) as Array).duplicate(true)
 	visited_regions = (extras.get("visited", []) as Array).duplicate()
 	region_biomes = (extras.get("biomes", {}) as Dictionary).duplicate(true)
+	region_powers = (extras.get("powers", {}) as Dictionary).duplicate()
 	queue_redraw()
 
 
@@ -164,8 +168,12 @@ func _draw() -> void:
 		if region_revealed(index, visited_regions):
 			var info: Dictionary = region_biomes.get(index, {})
 			_text(Vector2(rect.position.x + 8.0, rect.position.y + 20.0), String(region["name"]))
-			_text(Vector2(rect.position.x + 8.0, rect.position.y + 36.0),
-				"%s · tier %d" % [String(info.get("name", String(region["terrain"]).capitalize())), int(region["tier"])], 10, MUTED)
+			var info_line := "%s · tier %d" % [String(info.get("name", String(region["terrain"]).capitalize())), int(region["tier"])]
+			if region_powers.has(index):
+				info_line += " · held by " + String(region_powers[index])
+			_text(Vector2(rect.position.x + 8.0, rect.position.y + 36.0), info_line, 10, MUTED)
+			_text(Vector2(rect.position.x + 8.0, rect.position.y + 51.0),
+				RegionIdentity.epithet_for(region), 9, MUTED)
 		else:
 			_text(Vector2(rect.position.x + 8.0, rect.position.y + 20.0), "Uncharted", 11, MUTED)
 

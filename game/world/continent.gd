@@ -112,7 +112,7 @@ static func generate(seed_value: int) -> Dictionary:
 		regions.append({
 			"index": i,
 			"coord": cells[i]["coord"],
-			"name": _unique_name(r, used_names),
+			"name": _unique_name(r, used_names, String(cells[i]["terrain"])),
 			"terrain": String(cells[i]["terrain"]),
 			"tier": int(tiers.get(i, 1)),
 			"capital": i == capital_index,
@@ -222,7 +222,14 @@ static func _distances(start: int, cells: Array) -> Dictionary:
 	return tiers
 
 
-static func _unique_name(r: RandomNumberGenerator, used: Dictionary) -> String:
+static func _unique_name(r: RandomNumberGenerator, used: Dictionary, terrain: String = "") -> String:
+	# Region identity (W1): names come from the terrain's own pools, so
+	# a marsh reads as a marsh before its biome is ever seen. The flat
+	# pools below remain the fallback if identity data is unavailable.
+	if terrain != "":
+		var identity_name := RegionIdentity.name_for(r, terrain, used)
+		if identity_name != "":
+			return identity_name
 	for attempt in 60:
 		var candidate := "%s %s" % [
 			String(NAME_A[r.randi_range(0, NAME_A.size() - 1)]),

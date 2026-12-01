@@ -3495,7 +3495,7 @@ func _tick_region() -> void:
 	_region_now = index
 	if Game.visit_region(index) and not first:
 		var region: Dictionary = Continent.region_by_index(continent, index)
-		Bus.toast.emit("Entering %s — %s." % [String(region.get("name", "the wilds")), current_biome_name()])
+		Bus.toast.emit("Entering %s — %s." % [String(region.get("name", "the wilds")), RegionIdentity.epithet_for(region)])
 	if Realms.can_spirit_scan(player.cultivation.realm):
 		var revealed := _spirit_scan_region(index)
 		if revealed > 0 and not first:
@@ -3549,7 +3549,12 @@ func _map_extras() -> Dictionary:
 			"id": biome_id,
 			"name": String(DB.biome(biome_id).get("name", biome_id)),
 		}
-	return {"towns": towns, "visited": Game.visited_regions.duplicate(), "biomes": biomes}
+	var powers := {}
+	for region in continent.get("regions", []):
+		var holder := RegionIdentity.dominant_power(Game.faction_world, int(region["index"]), Factions.factions())
+		if holder != "":
+			powers[int(region["index"])] = holder
+	return {"towns": towns, "visited": Game.visited_regions.duplicate(), "biomes": biomes, "powers": powers}
 
 
 func _open_travel() -> void:
@@ -7090,6 +7095,34 @@ func journal_rows() -> Array:
 		names.sort()
 		for place in names:
 			rows.append({"kind": "done", "label": String(place), "detail": ""})
+	# Regions known (W1): the identity layer speaks — each walked
+	# region with its epithet, its holder, and what its ground is
+	# known for. Regions were invisible to the journal before this.
+	rows.append({"kind": "header", "label": "REGIONS KNOWN (%d)" % Game.visited_regions.size(), "detail": ""})
+	if Game.visited_regions.is_empty():
+		rows.append({"kind": "done", "label": "No region walked yet.", "detail": ""})
+	else:
+		var region_rows: Array = []
+		for index_value in Game.visited_regions:
+			var region: Dictionary = Continent.region_by_index(continent, int(index_value))
+			if region.is_empty():
+				continue
+			var centre_chunk: Vector2i = Continent.chunk_origin(region["coord"]) + Vector2i(6, 6)
+			var biome_id := Biome.for_chunk(centre_chunk, Game.world_seed)
+			var identity := RegionIdentity.identity_for(region, biome_id, DB.biomes)
+			var detail := String(identity.get("epithet", ""))
+			var holder := RegionIdentity.dominant_power(Game.faction_world, int(index_value), Factions.factions())
+			if holder != "":
+				detail += " · held by " + holder
+			var resource: Dictionary = identity.get("resource", {})
+			if not resource.is_empty():
+				detail += " · known for " + String(resource.get("name", ""))
+			region_rows.append({"name": String(region.get("name", "?")), "detail": detail})
+		region_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return String(a["name"]) < String(b["name"]))
+		for row_value in region_rows:
+			var region_row: Dictionary = row_value
+			rows.append({"kind": "done", "label": String(region_row["name"]), "detail": String(region_row["detail"])})
 	# The bestiary (Milestone 14): what has fallen, and how often —
 	# the record holds kill counts only, so the page claims no more.
 	rows.append({"kind": "header", "label": "BESTIARY (%d)" % Game.species_kills.size(), "detail": ""})

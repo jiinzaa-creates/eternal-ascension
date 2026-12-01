@@ -7351,6 +7351,30 @@ func _run() -> void:
 	main._close_modals("")
 	check(main.modal_fade() == 1.0, "with nothing open the fade reads one")
 
+	# --- Open-World W1: region identity -------------------------------------------------------
+	# The journal lists the regions the run has walked, each carrying
+	# its epithet; the world map takes the powers extra and stores it.
+	check(not Game.visited_regions.is_empty(), "the session has walked at least one region")
+	var w1_rows: Array = main.journal_rows()
+	var w1_header := false
+	var w1_epithet_seen := false
+	for w1_value in w1_rows:
+		var w1_row: Dictionary = w1_value
+		if String(w1_row.get("label", "")).begins_with("REGIONS KNOWN"):
+			w1_header = true
+		if w1_header and String(w1_row.get("kind", "")) == "done":
+			for w1_index in Game.visited_regions:
+				var w1_region: Dictionary = Continent.region_by_index(main.continent, int(w1_index))
+				if String(w1_row.get("label", "")) == String(w1_region.get("name", "?")) \
+						and String(w1_row.get("detail", "")).contains(RegionIdentity.epithet_for(w1_region)):
+					w1_epithet_seen = true
+	check(w1_header, "the journal carries a regions-known section")
+	check(w1_epithet_seen, "a walked region's journal row carries its epithet")
+	var w1_extras: Dictionary = main._map_extras()
+	check(w1_extras.has("powers"), "the map extras carry the regions' powers")
+	main.world_map.setup(main.continent, 0, [], w1_extras)
+	check(main.world_map.region_powers == (w1_extras.get("powers", {}) as Dictionary), "the world map stores the powers it is handed")
+
 	main.queue_free()
 	await get_tree().process_frame
 

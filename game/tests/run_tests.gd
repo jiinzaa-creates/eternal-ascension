@@ -68,6 +68,7 @@ func _ready() -> void:
 	_world_tests()
 	_chunk_delta_tests()
 	_continent_tests()
+	_region_identity_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -4916,6 +4917,59 @@ func _continent_tests() -> void:
 	check(east.position.x > first.position.x and south.position.y > first.position.y, "map cells advance east and south")
 	check(not first.intersects(east), "map cells do not overlap")
 	check(Continent.coord_of(Continent.index_of(Vector2i(3, 2))) == Vector2i(3, 2), "cell coordinates round trip")
+
+
+# ------------------------------------------------------- region identity ----
+
+func _region_identity_tests() -> void:
+	print("[region identity] names, epithets, landmarks, powers (W1)")
+	var data := Continent.generate(777)
+	var regions: Array = data["regions"]
+	# Every generated region name comes from its terrain's own pools.
+	var pools: Dictionary = RegionIdentity._data().get("name_pools", {})
+	check(not pools.is_empty(), "the identity data loads")
+	var all_terrain_true := true
+	for region_value in regions:
+		var region: Dictionary = region_value
+		var pool: Dictionary = pools.get(String(region["terrain"]), {})
+		var parts := String(region["name"]).split(" ")
+		if parts.size() != 2 or not (pool.get("a", []) as Array).has(parts[0]) or not (pool.get("b", []) as Array).has(parts[1]):
+			all_terrain_true = false
+	check(all_terrain_true, "region names are drawn from their terrain's pools")
+	# Epithets and landmarks are deterministic and terrain-true.
+	var sample: Dictionary = regions[0]
+	check(RegionIdentity.epithet_for(sample) == RegionIdentity.epithet_for(sample), "an epithet is stable for a region")
+	check(RegionIdentity.epithet_for(sample) != "", "a region has an epithet")
+	var landmark := RegionIdentity.landmark_for(sample)
+	check(String(landmark.get("kind", "")) != "" and String(landmark.get("label", "")) != "", "a region has a named landmark")
+	# Danger bands clamp at both ends.
+	check(RegionIdentity.danger_for({"index": 0, "terrain": "plains", "tier": 1}) != "", "tier 1 has a danger band")
+	check(RegionIdentity.danger_for({"index": 0, "terrain": "plains", "tier": 99}) == RegionIdentity.danger_for({"index": 0, "terrain": "plains", "tier": 5}), "danger clamps at the far band")
+	# Signature resource: the heaviest gatherable of the given biome.
+	var verdant: Dictionary = DB.biome("biome.verdant")
+	var signature := RegionIdentity.signature_resource("biome.verdant", DB.biomes)
+	var heaviest := ""
+	var heaviest_weight := -1
+	for resource_value in (verdant.get("resources", []) as Array):
+		var resource: Dictionary = resource_value
+		if int(resource.get("weight", 0)) > heaviest_weight:
+			heaviest_weight = int(resource.get("weight", 0))
+			heaviest = String(resource.get("id", ""))
+	check(String(signature.get("id", "")) == heaviest and heaviest != "", "the signature resource is the biome's heaviest gatherable")
+	check(RegionIdentity.signature_resource("biome.nope", DB.biomes).is_empty(), "an unknown biome has no signature")
+	# Dominant power reads the living faction state.
+	var fw := FactionWorld.initial(1, data)
+	var held_index := -1
+	for region_value in regions:
+		if FactionWorld.controller_of(fw, int(region_value["index"])) != "":
+			held_index = int(region_value["index"])
+			break
+	check(held_index >= 0, "the initial faction state holds some ground")
+	check(RegionIdentity.dominant_power(fw, held_index, Factions.factions()) != "", "a held region names its power")
+	check(RegionIdentity.dominant_power(fw, held_index, Factions.factions()) == RegionIdentity.dominant_power(fw, held_index, Factions.factions()), "the dominant power is stable")
+	# The bundle carries every facet for a real region.
+	var identity := RegionIdentity.identity_for(sample, "biome.verdant", DB.biomes)
+	check(String(identity.get("epithet", "")) != "" and String(identity.get("danger", "")) != "", "the identity bundle speaks")
 
 
 # ---------------------------------------------------------------- biomes ----
