@@ -82,6 +82,10 @@ static func payload_for(coord: Vector2i, seed_value: int, biome_defs: Dictionary
 		})
 	features.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return float(a["pos"].y) < float(b["pos"].y))
+	# Composition (W2): groves and clearings rearrange the scattered
+	# features in leafy biomes, from their own stream — the count and
+	# the base scatter's stream are untouched.
+	_compose_features(features, biome_id, coord, seed_value)
 
 	# Resources are a separate stream so adding them never reshuffles the
 	# decorations of an existing seed.
@@ -103,12 +107,20 @@ static func payload_for(coord: Vector2i, seed_value: int, biome_defs: Dictionary
 	# Rivers and lakes are world-space features: a herb or site that
 	# lands in one would be unreachable, so they are shifted to the
 	# nearest dry ground (deterministic spiral) before the payload seals.
+	# Cliff tiles (W2) block the same way: nothing gathers on a cliff.
 	var water := water_mask(coord, seed_value)
+	var cliffs := cliff_mask(coord, seed_value, water)
+	var blocked := water
+	if not cliffs.is_empty():
+		blocked = PackedByteArray(water)
+		for i in 1024:
+			if cliffs[i] == 1:
+				blocked[i] = 1
 	for herb in herbs:
-		herb["pos"] = _dry_pos(water, herb["pos"] as Vector2)
+		herb["pos"] = _dry_pos(blocked, herb["pos"] as Vector2)
 	var pois := _pois_for(coord, seed_value)
 	for poi in pois:
-		poi["pos"] = _dry_pos(water, poi["pos"] as Vector2)
+		poi["pos"] = _dry_pos(blocked, poi["pos"] as Vector2)
 
 	return {
 		"coord": coord,
@@ -119,6 +131,8 @@ static func payload_for(coord: Vector2i, seed_value: int, biome_defs: Dictionary
 		"biome": biome_id,
 		"palette": _palette_for(def),
 		"water": water,
+		"cliffs": cliffs,
+		"borders": border_biomes(coord, seed_value),
 	}
 
 
@@ -143,6 +157,102 @@ static func ground_water_at_tile(tile: Vector2i, seed_value: int) -> bool:
 	if Biome.for_chunk(chunk, seed_value) == Biome.OCEAN:
 		return true
 	return water_at_tile(tile, seed_value)
+
+
+## The biome of each neighbouring chunk, for the painter's ecotone
+## dither (W2). Pure in (coord, seed), like everything else here.
+static func border_biomes(coord: Vector2i, seed_value: int) -> Dictionary:
+	return {
+		"n": Biome.for_chunk(coord + Vector2i(0, -1), seed_value),
+		"e": Biome.for_chunk(coord + Vector2i(1, 0), seed_value),
+		"s": Biome.for_chunk(coord + Vector2i(0, 1), seed_value),
+		"w": Biome.for_chunk(coord + Vector2i(-1, 0), seed_value),
+	}
+
+
+## Cliff ridges (W2): in mountain-terrain chunks, a world-space value
+## noise contour ribbon becomes cliff tiles. The noise is continuous
+## across chunk borders, so a ridge runs on through neighbouring
+## mountain chunks instead of stopping at the seam. Home chunks and
+## water are never cliffs. Empty array outside the mountains.
+static func cliff_mask(coord: Vector2i, seed_value: int, water: PackedByteArray) -> PackedByteArray:
+	var mask := PackedByteArray()
+	var continent := Biome.continent_for(seed_value)
+	var cell := Continent.cell_for_chunk(coord)
+	if Continent.terrain_for_cell(continent, cell) != "mountains":
+		return mask
+	if absi(coord.x - Biome.HOME_CHUNK.x) <= 1 and absi(coord.y - Biome.HOME_CHUNK.y) <= 1:
+		return mask
+	mask.resize(1024)
+	var set_tiles := 0
+	for ty in 32:
+		for tx in 32:
+			if water.size() == 1024 and water[ty * 32 + tx] == 1:
+				continue
+			var n := _value_noise(seed_value,
+				float(coord.x * 32 + tx) / 26.0 + 91.7,
+				float(coord.y * 32 + ty) / 26.0 - 43.1)
+			if n > 0.465 and n < 0.535:
+				mask[ty * 32 + tx] = 1
+				set_tiles += 1
+	if set_tiles == 0:
+		return PackedByteArray()
+	return mask
+
+
+## Smoothstep value noise over a hashed lattice, in [0, 1).
+static func _value_noise(seed_value: int, fx: float, fy: float) -> float:
+	var ix := int(floor(fx))
+	var iy := int(floor(fy))
+	var tx := fx - float(ix)
+	var ty := fy - float(iy)
+	var sx := tx * tx * (3.0 - 2.0 * tx)
+	var sy := ty * ty * (3.0 - 2.0 * ty)
+	var a := _hash01(seed_value, ix, iy)
+	var b := _hash01(seed_value, ix + 1, iy)
+	var c := _hash01(seed_value, ix, iy + 1)
+	var d := _hash01(seed_value, ix + 1, iy + 1)
+	return lerpf(lerpf(a, b, sx), lerpf(c, d, sx), sy)
+
+
+static func _hash01(seed_value: int, x: int, y: int) -> float:
+	var h := Rng.mix_values(seed_value, x * 374761393 + y * 668265263)
+	h = (h ^ (h >> 13)) * 1274126177
+	return float(absi(h ^ (h >> 16)) % 10000) / 10000.0
+
+
+## Groves and clearings (W2): composition over the scattered features
+## of leafy biomes. A clearing pushes features out of a meadow circle
+## to its rim; a grove gathers the nearest features onto a ring and
+## makes them trees. The feature count never changes, and the work
+## runs off its own stream so the base scatter is untouched.
+static func _compose_features(features: Array, biome_id: String, coord: Vector2i, seed_value: int) -> void:
+	if biome_id != "biome.forest" and biome_id != "biome.verdant" and biome_id != "biome.valley":
+		return
+	var r := Rng.stream_from(seed_value, "chunk_grove", coord.x * 31 + coord.y, 0)
+	if r.randf() < 0.45:
+		var centre := Vector2(r.randf_range(220.0, 800.0), r.randf_range(220.0, 800.0))
+		var radius := r.randf_range(90.0, 150.0)
+		for feature in features:
+			var pos: Vector2 = feature["pos"]
+			var offset := pos - centre
+			if offset.length() < radius and offset.length() > 0.01:
+				feature["pos"] = centre + offset.normalized() * (radius + 12.0 + r.randf() * 30.0)
+	if r.randf() < 0.5:
+		var centre := Vector2(r.randf_range(200.0, 820.0), r.randf_range(200.0, 820.0))
+		var nearest: Array = []
+		for feature in features:
+			nearest.append(feature)
+		nearest.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return (a["pos"] as Vector2).distance_squared_to(centre) < (b["pos"] as Vector2).distance_squared_to(centre))
+		var ring := mini(5, nearest.size())
+		for i in ring:
+			var feature: Dictionary = nearest[i]
+			var angle := TAU * float(i) / float(maxi(1, ring)) + r.randf_range(-0.2, 0.2)
+			feature["kind"] = "tree"
+			feature["pos"] = centre + Vector2(cos(angle), sin(angle)) * r.randf_range(46.0, 110.0)
+	features.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a["pos"].y) < float(b["pos"].y))
 
 
 ## Rivers and lakes only: one winding river and up to two lakes per

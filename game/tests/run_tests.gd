@@ -69,6 +69,7 @@ func _ready() -> void:
 	_chunk_delta_tests()
 	_continent_tests()
 	_region_identity_tests()
+	_terrain_truth_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -4970,6 +4971,80 @@ func _region_identity_tests() -> void:
 	# The bundle carries every facet for a real region.
 	var identity := RegionIdentity.identity_for(sample, "biome.verdant", DB.biomes)
 	check(String(identity.get("epithet", "")) != "" and String(identity.get("danger", "")) != "", "the identity bundle speaks")
+
+
+func _terrain_truth_tests() -> void:
+	print("[terrain truth] cliffs, borders, groves and clearings (W2)")
+	# Border biomes agree with direct neighbour lookups.
+	var coord := Vector2i(9, 4)
+	var borders := ChunkGen.border_biomes(coord, 4242)
+	check(String(borders["n"]) == Biome.for_chunk(coord + Vector2i(0, -1), 4242), "the north border is the north neighbour's biome")
+	check(String(borders["s"]) == Biome.for_chunk(coord + Vector2i(0, 1), 4242), "the south border is the south neighbour's biome")
+	# Cliff masks: scan mountain regions sparsely across seeds.
+	var found_cliffs := false
+	var deterministic := true
+	var water_free := true
+	var only_mountains := true
+	for seed_try in [4242, 777, 1234, 9001, 31337]:
+		var cont := Continent.generate(seed_try)
+		for region_value in (cont["regions"] as Array):
+			var region: Dictionary = region_value
+			var origin := Continent.chunk_origin(region["coord"])
+			for cx in range(origin.x, origin.x + 12, 3):
+				for cy in range(origin.y, origin.y + 12, 3):
+					var c := Vector2i(cx, cy)
+					var w := ChunkGen.water_mask(c, seed_try)
+					var m := ChunkGen.cliff_mask(c, seed_try, w)
+					if m.is_empty():
+						continue
+					if String(region["terrain"]) != "mountains":
+						only_mountains = false
+					else:
+						found_cliffs = true
+						if ChunkGen.cliff_mask(c, seed_try, w) != m:
+							deterministic = false
+						for i in 1024:
+							if m[i] == 1 and w[i] == 1:
+								water_free = false
+		if found_cliffs:
+			break
+	check(only_mountains, "cliffs grow only in mountain country")
+	check(found_cliffs, "some mountain chunk wears a cliff ridge")
+	check(deterministic, "a cliff mask is deterministic")
+	check(water_free, "cliffs never stand in water")
+	# The market's own chunks never grow cliffs.
+	var home_water := ChunkGen.water_mask(Biome.HOME_CHUNK, 4242)
+	check(ChunkGen.cliff_mask(Biome.HOME_CHUNK, 4242, home_water).is_empty(), "the market chunks stay cliff-free")
+	# Composition: the count never changes; groves and clearings fire.
+	var counts_held := true
+	var grove_found := false
+	for seed_try in range(1, 60):
+		var features: Array = []
+		for i in 36:
+			features.append({"kind": "tuft", "pos": Vector2(140.0 + float(i % 6) * 140.0, 140.0 + float(i / 6) * 140.0), "scale": 1.0})
+		ChunkGen._compose_features(features, "biome.forest", Vector2i(3, 3), seed_try)
+		if features.size() != 36:
+			counts_held = false
+		var trees := 0
+		for f in features:
+			if String(f["kind"]) == "tree":
+				trees += 1
+		if trees >= 5:
+			grove_found = true
+	check(counts_held, "composition never changes the feature count")
+	check(grove_found, "a grove plants its ring of trees")
+	var clearing_found := false
+	for seed_try in range(1, 200):
+		var single: Array = [{"kind": "tuft", "pos": Vector2(512, 512), "scale": 1.0}]
+		ChunkGen._compose_features(single, "biome.forest", Vector2i(3, 3), seed_try)
+		if String(single[0]["kind"]) == "tuft" and not (single[0]["pos"] as Vector2).is_equal_approx(Vector2(512, 512)):
+			clearing_found = true
+			break
+	check(clearing_found, "a clearing pushes growth out of its meadow")
+	# A non-leafy biome is left exactly as scattered.
+	var untouched: Array = [{"kind": "tuft", "pos": Vector2(512, 512), "scale": 1.0}]
+	ChunkGen._compose_features(untouched, "biome.desert", Vector2i(3, 3), 7)
+	check(String(untouched[0]["kind"]) == "tuft" and (untouched[0]["pos"] as Vector2).is_equal_approx(Vector2(512, 512)), "composition leaves dry biomes alone")
 
 
 # ---------------------------------------------------------------- biomes ----

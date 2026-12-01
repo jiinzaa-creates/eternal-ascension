@@ -7375,6 +7375,31 @@ func _run() -> void:
 	main.world_map.setup(main.continent, 0, [], w1_extras)
 	check(main.world_map.region_powers == (w1_extras.get("powers", {}) as Dictionary), "the world map stores the powers it is handed")
 
+	# --- Open-World W2: terrain truth -------------------------------------------------------
+	var w2_has_mountains := false
+	var w2_cliff_chunks := 0
+	var w2_water_free := true
+	for w2_value in (main.continent.get("regions", []) as Array):
+		var w2_region: Dictionary = w2_value
+		if String(w2_region.get("terrain", "")) == "mountains":
+			w2_has_mountains = true
+		if w2_cliff_chunks > 0:
+			continue
+		var w2_origin := Continent.chunk_origin(w2_region["coord"])
+		for w2_cx in range(w2_origin.x, w2_origin.x + 12, 4):
+			for w2_cy in range(w2_origin.y, w2_origin.y + 12, 4):
+				var w2_payload := ChunkGen.payload_for(Vector2i(w2_cx, w2_cy), Game.world_seed)
+				var w2_cliffs: PackedByteArray = w2_payload.get("cliffs", PackedByteArray())
+				if w2_cliffs.is_empty():
+					continue
+				w2_cliff_chunks += 1
+				var w2_water: PackedByteArray = w2_payload.get("water", PackedByteArray())
+				for w2_i in 1024:
+					if w2_cliffs[w2_i] == 1 and w2_water.size() == 1024 and w2_water[w2_i] == 1:
+						w2_water_free = false
+	check(w2_cliff_chunks > 0 or not w2_has_mountains, "the live world's mountains wear cliff ridges (%d chunks found)" % w2_cliff_chunks)
+	check(w2_water_free, "no cliff stands in water in the live world")
+
 	main.queue_free()
 	await get_tree().process_frame
 

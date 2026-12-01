@@ -343,6 +343,8 @@ class ProvinceChunk:
 	var herbs: Array = []
 	var pois: Array = []
 	var water: PackedByteArray = PackedByteArray()
+	var cliffs: PackedByteArray = PackedByteArray()
+	var borders: Dictionary = {}
 	var world_seed: int = 0
 	var props: Array = []
 	var interactables: Array = []
@@ -359,6 +361,8 @@ class ProvinceChunk:
 		herbs = payload.get("herbs", [])
 		pois = payload.get("pois", [])
 		water = payload.get("water", PackedByteArray())
+		cliffs = payload.get("cliffs", PackedByteArray())
+		borders = payload.get("borders", {})
 		_paint_ground()
 
 
@@ -383,16 +387,29 @@ class ProvinceChunk:
 			return
 		for cx in 32:
 			for cy in 32:
+				if _is_cliff(cx, cy):
+					# A cliff whose foot is water is a waterfall; some
+					# biome folders lack the art, and fall back to face.
+					if _is_water(cx, cy + 1) and layer.tile_set.has_source(TerrainTiles.WATERFALL):
+						layer.set_cell(Vector2i(cx, cy), TerrainTiles.WATERFALL, Vector2i.ZERO)
+					elif layer.tile_set.has_source(TerrainTiles.CLIFF):
+						layer.set_cell(Vector2i(cx, cy), TerrainTiles.CLIFF, Vector2i.ZERO)
+					continue
 				if _is_water(cx, cy):
-					layer.set_cell(Vector2i(cx, cy), TerrainTiles.WATER, Vector2i.ZERO)
+					var water_src: int = TerrainTiles.WATER
+					if _is_cliff(cx, cy - 1) and layer.tile_set.has_source(TerrainTiles.FOAM):
+						water_src = TerrainTiles.FOAM
+					layer.set_cell(Vector2i(cx, cy), water_src, Vector2i.ZERO)
 					continue
 				var edge := _water_edge(cx, cy)
 				if edge != "":
-					layer.set_cell(Vector2i(cx, cy), int(TerrainTiles.WATER_EDGE[edge]), Vector2i.ZERO)
-					continue
+					var edge_src: int = int(TerrainTiles.WATER_EDGE.get(edge, TerrainTiles.WATER_EDGE_DIAG.get(edge, -1)))
+					if edge_src >= 0 and layer.tile_set.has_source(edge_src):
+						layer.set_cell(Vector2i(cx, cy), edge_src, Vector2i.ZERO)
+						continue
 				var h := absi((coord.x * 73856093) ^ (coord.y * 19349663) ^ (cx * 83492791) ^ (cy * 297121507) ^ signature)
 				var src: int = TerrainTiles.GRASS[(h / 100) % TerrainTiles.GRASS.size()]
-				if h % 100 < 7:
+				if h % 100 < 7 or float(h % 100) < _seam_dirt_chance(cx, cy) * 100.0:
 					src = TerrainTiles.DIRT[(h / 7) % TerrainTiles.DIRT.size()]
 				layer.set_cell(Vector2i(cx, cy), src, Vector2i.ZERO)
 
@@ -416,7 +433,54 @@ class ProvinceChunk:
 			return "s"
 		if _is_water(cx - 1, cy):
 			return "w"
+		if _is_water(cx + 1, cy - 1):
+			return "ne"
+		if _is_water(cx + 1, cy + 1):
+			return "se"
+		if _is_water(cx - 1, cy + 1):
+			return "sw"
+		if _is_water(cx - 1, cy - 1):
+			return "nw"
 		return ""
+
+
+	## Cliff in this chunk's own mask; cliffs never cross chunks (the
+	## ridge noise is world-space, so the next chunk grows its own
+	## continuation of the same ridge).
+	func _is_cliff(cx: int, cy: int) -> bool:
+		if cx < 0 or cy < 0 or cx >= 32 or cy >= 32:
+			return false
+		return cliffs.size() == 1024 and cliffs[cy * 32 + cx] == 1
+
+
+	## Ecotone dither (W2): near a border with a different land biome,
+	## dirt creeps in toward the seam so the two lands wear into each
+	## other instead of stopping at a line.
+	func _seam_dirt_chance(cx: int, cy: int) -> float:
+		var chance := 0.0
+		if cy < 3:
+			chance = maxf(chance, _seam_side("n", cy))
+		if cy > 28:
+			chance = maxf(chance, _seam_side("s", 31 - cy))
+		if cx < 3:
+			chance = maxf(chance, _seam_side("w", cx))
+		if cx > 28:
+			chance = maxf(chance, _seam_side("e", 31 - cx))
+		return chance
+
+
+	func _seam_side(side: String, dist: int) -> float:
+		var other := String(borders.get(side, biome))
+		if other == biome or other == Biome.OCEAN or other == "":
+			return 0.0
+		match dist:
+			0:
+				return 0.55
+			1:
+				return 0.30
+			2:
+				return 0.12
+		return 0.0
 
 
 	func _draw() -> void:
