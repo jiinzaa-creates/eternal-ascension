@@ -380,6 +380,10 @@ class ProvinceChunk:
 			layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			add_child(layer)
 		layer.tile_set = TerrainTiles.tileset_for(biome)
+		if layer.tile_set == null:
+			# No tileset, no painting — a texture-starved environment
+			# must degrade to the code-drawn ground, not abort mid-paint.
+			return
 		if biome == Biome.OCEAN:
 			for cx in 32:
 				for cy in 32:

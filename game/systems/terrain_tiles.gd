@@ -57,7 +57,11 @@ static func tileset_for(biome_id: String) -> TileSet:
 			# Collision can only be recorded once the source belongs to
 			# the tileset: before that the tile data has no physics
 			# layers to write into, and the polygon is silently lost.
+			# A texture that failed to load leaves no tile data at all:
+			# skip the polygon rather than abort the whole tileset.
 			var data := src.get_tile_data(Vector2i.ZERO, 0)
+			if data == null:
+				continue
 			data.add_collision_polygon(0)
 			data.set_collision_polygon_points(0, 0, PackedVector2Array([
 				Vector2(-16, -16), Vector2(16, -16), Vector2(16, 16), Vector2(-16, 16)]))
