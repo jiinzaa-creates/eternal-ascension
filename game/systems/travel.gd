@@ -31,6 +31,20 @@ static func ambushed(hours: float, roll: float) -> bool:
 	return roll < ambush_chance(hours)
 
 
+## The road's own danger bends the length law (W6): a watched
+## road (danger 0) cuts it to two fifths, a deadly one (danger
+## 1) raises it by three fifths again, and danger 0.5 reproduces
+## the standing law exactly.
+static func ambush_chance_on(hours: float, danger: float) -> float:
+	if hours < AMBUSH_MIN_HOURS:
+		return 0.0
+	return clampf(ambush_chance(hours) * (0.4 + 1.2 * clampf(danger, 0.0, 1.0)), 0.0, 0.85)
+
+
+static func ambushed_on(hours: float, roll: float, danger: float) -> bool:
+	return roll < ambush_chance_on(hours, danger)
+
+
 static func hours_for(distance: float) -> float:
 	return clampf(distance / 1000.0 * HOURS_PER_THOUSAND, MIN_HOURS, MAX_HOURS)
 

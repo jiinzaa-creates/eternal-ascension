@@ -62,6 +62,8 @@ var vein_sites: Array = []
 var _vein_node: VeinSite = null
 var den_sites: Array = []
 var _den_node: DenSite = null
+var road_graph: Dictionary = {}
+var travellers_active: Dictionary = {}
 var founded_sites_active: Dictionary = {}
 var _founding_doctrine := ""
 var _name_edit: LineEdit = null
@@ -444,6 +446,7 @@ func _build_world() -> void:
 	settlement.z_index = -15
 	world.add_child(settlement)
 	settlement.build_buildings(world)
+	road_graph = Roads.graph(town_specs, seat_specs, settlement.position_for("plaza"))
 
 	_spawn_npcs()
 	_spawn_interactables()
@@ -1329,6 +1332,7 @@ func _process(delta: float) -> void:
 			_town_tick = 0.0
 			_tick_towns()
 			_tick_seats()
+			_tick_travellers()
 			_tick_founded_sites()
 			_tick_region()
 	if phase == "creation":
@@ -3514,6 +3518,20 @@ func travel_destinations() -> Array:
 	# one fold away, listed first among the roads.
 	if player != null and Realms.can_fold(player.cultivation.realm):
 		out.push_front({"id": "recall", "name": "Recall — your anchor", "position": player.spawn_point})
+	# The roads carry their reputations (W6): a notably safe or
+	# dangerous road says so in its name.
+	if player != null:
+		for row_value in out:
+			var row: Dictionary = row_value
+			var row_id := String(row.get("id", ""))
+			if not (row_id.begins_with("town.") or row_id.begins_with("sect.")) or not row.has("position"):
+				continue
+			var road_danger := Roads.journey_danger(road_graph, player.global_position, row["position"],
+				continent, Game.settlement_states, Game.faction_world)
+			if road_danger < 0.25:
+				row["name"] = String(row["name"]) + " · safe road"
+			elif road_danger > 0.6:
+				row["name"] = String(row["name"]) + " · dangerous road"
 	return out
 
 
@@ -3648,16 +3666,19 @@ func _travel_to(index: int) -> void:
 	var roll := 1.0
 	if String(destination.get("id", "")) != "recall":
 		roll = Rng.stream("travel_ambush", Clock.day, String(destination.get("id", "")).hash()).randf()
-	_resolve_journey(destination, target, hours, roll)
+	# The road itself is rolled now (W6), not just its length.
+	var danger := Roads.journey_danger(road_graph, player.global_position, target,
+		continent, Game.settlement_states, Game.faction_world)
+	_resolve_journey(destination, target, hours, roll, danger)
 
 
 ## A journey, resolved: either the road is walked whole, or something on
 ## it objects halfway. A waylaid traveller keeps the destination as a
 ## waypoint and does not move their spawn point - the journey never
 ## arrived, and the road still leads on.
-func _resolve_journey(destination: Dictionary, target: Vector2, hours: float, roll: float) -> void:
+func _resolve_journey(destination: Dictionary, target: Vector2, hours: float, roll: float, danger: float = 0.5) -> void:
 	var from := player.global_position
-	if Travel.ambushed(hours, roll):
+	if Travel.ambushed_on(hours, roll, danger):
 		player.global_position = from.lerp(target, 0.5) + Vector2(0, 44)
 		player.reset_physics_interpolation()
 		Clock.advance(hours * 0.5)
@@ -6042,6 +6063,40 @@ func _clear_den_node() -> void:
 	if _den_node != null:
 		_den_node.queue_free()
 		_den_node = null
+
+
+## Travellers walk the roads (W6): a derived position per walker,
+## a real body only while the player is near — the towns' own
+## spawn discipline, on the road graph instead of a plaza.
+func _tick_travellers() -> void:
+	if player == null or road_graph.is_empty():
+		return
+	for i in Travellers.POOL:
+		var edge := Travellers.route_for(road_graph, Game.world_seed, i)
+		if edge.is_empty():
+			continue
+		var state := Travellers.position_on(edge, road_graph, Clock.day, Clock.hour, i)
+		if state.is_empty():
+			continue
+		var derived: Vector2 = state["position"]
+		var dist := player.global_position.distance_to(derived)
+		var id := "traveller.%d" % i
+		var body: Npc = travellers_active.get(id) as Npc
+		if body == null and dist < 2300.0:
+			var archetype_id := "merchant" if i % 2 == 0 else "farmer"
+			var archetype := _archetype(archetype_id)
+			body = _make_npc(id, _random_name(hash(id)), String(archetype.get("role", "Traveller")),
+				String(archetype.get("sect", "")), 1, [], Vector2.ZERO, archetype_id, settlement)
+			body.global_position = derived
+			travellers_active[id] = body
+		if body != null:
+			if dist > 3300.0 and not Game.party_ids.has(id):
+				npcs.erase(body)
+				_npc_names.erase(id)
+				body.queue_free()
+				travellers_active.erase(id)
+			else:
+				body.target = state["heading"]
 
 
 func _check_faction_world() -> void:
@@ -11785,6 +11840,7 @@ func _load_game(slot: int) -> void:
 	_clear_vein_node()
 	den_sites = Ecology.dens(continent, Game.world_seed, DB.biomes, DB.spirit_beasts)
 	_clear_den_node()
+	road_graph = Roads.graph(town_specs, seat_specs, settlement.position_for("plaza"))
 	_seed_population()
 	# Rebuild the province so loaded deltas decide which resources exist.
 	chunks.today = Clock.day

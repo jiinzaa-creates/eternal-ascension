@@ -73,6 +73,7 @@ func _ready() -> void:
 	_settlement_state_tests()
 	_spirit_vein_tests()
 	_ecology_tests()
+	_roads_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -5233,6 +5234,59 @@ func _ecology_tests() -> void:
 	var cleaned := Ecology.sanitize({"day": 5, "pressures": {"1|beast.moonfang": {"k": 5000, "day": 5}, "junk": 7}}, 10)
 	check(int(((cleaned["pressures"] as Dictionary)["1|beast.moonfang"] as Dictionary)["k"]) == 999, "sanitize clamps pressure")
 	check(not (cleaned["pressures"] as Dictionary).has("junk"), "sanitize drops junk records")
+
+
+func _roads_tests() -> void:
+	print("[roads] the graph, its dangers, its walkers (W6)")
+	var continent := Continent.generate(4242)
+	var towns := Towns.specs(continent, 4242)
+	var capital_region: Dictionary = {}
+	for region_value in (continent["regions"] as Array):
+		if bool((region_value as Dictionary).get("capital", false)):
+			capital_region = region_value
+	var capital_pos := Vector2(Continent.chunk_origin(capital_region["coord"])) * Continent.CHUNK_PX + Vector2(512, 512)
+	var seats := SectSeats.specs(continent, 4242, capital_pos)
+	var g := Roads.graph(towns, seats, capital_pos)
+	check((g["nodes"] as Dictionary).size() == 1 + towns.size() + seats.size(), "every place is a node on the roads")
+	check(not (g["edges"] as Array).is_empty(), "the nodes are linked")
+	var town0: Dictionary = towns[0]
+	var legs := Roads.path(g, "capital", "town.%d" % int(town0["region_index"]))
+	check(not legs.is_empty(), "a road joins the capital to its towns")
+	# Danger answers the ground: the Watch makes a road safer, the
+	# Hollow Moon plus a bandit crisis makes it worse.
+	var edge0: Dictionary = (g["edges"] as Array)[0]
+	var nodes: Dictionary = g["nodes"]
+	var region_a := int((nodes[String(edge0["a"])] as Dictionary)["region_index"])
+	var region_b := int((nodes[String(edge0["b"])] as Dictionary)["region_index"])
+	var base := Roads.edge_danger(edge0, g, continent, {}, {"control": {}})
+	var watch_world := {"control": {region_a: "faction.watch", region_b: "faction.watch"}}
+	check(Roads.edge_danger(edge0, g, continent, {}, watch_world) < base, "a watched road is safer")
+	var moon_world := {"control": {region_a: "faction.hollow_moon", region_b: "faction.hollow_moon"}}
+	var troubled := SettlementState.initial(10, continent, 4242)
+	for region_index in [region_a, region_b]:
+		var record := SettlementState.record_for(troubled,
+			SettlementState.id_for_region(Continent.region_by_index(continent, region_index)))
+		if not record.is_empty():
+			record["safety"] = -100
+			record["crisis"] = {"kind": "bandit_pressure", "days_left": 5}
+	check(Roads.edge_danger(edge0, g, continent, troubled, moon_world) > base, "Moon-held, bandit-pressed ground is dangerous")
+	var jd := Roads.journey_danger(g, capital_pos, town0["centre"], continent, {}, {"control": {}})
+	check(jd >= 0.02 and jd <= 0.95, "a journey's danger stays in its range")
+	# The road law brackets the standing law.
+	check(absf(Travel.ambush_chance_on(6.0, 0.5) - Travel.ambush_chance(6.0)) < 0.001, "danger one-half is the standing law")
+	check(Travel.ambush_chance_on(6.0, 0.0) < Travel.ambush_chance(6.0), "a safe road cuts the chance")
+	check(Travel.ambush_chance_on(6.0, 1.0) > Travel.ambush_chance(6.0), "a deadly road raises it")
+	check(Travel.ambush_chance_on(1.0, 1.0) == 0.0, "short roads stay safe on any ground")
+	# Travellers derive their place on the road.
+	var route := Travellers.route_for(g, 4242, 0)
+	check(not route.is_empty(), "a traveller has a road")
+	var p1 := Travellers.position_on(route, g, 10, 8.0, 0)
+	var p2 := Travellers.position_on(route, g, 10, 8.0, 0)
+	check(p1 == p2, "a traveller's place is derived, not rolled")
+	var node_a: Dictionary = nodes[String(route["a"])]
+	var node_b: Dictionary = nodes[String(route["b"])]
+	var walked := (node_a["position"] as Vector2).distance_to(p1["position"]) + (p1["position"] as Vector2).distance_to(node_b["position"])
+	check(absf(walked - float(route["length"])) < 1.0, "the traveller stands on their road")
 
 
 # ---------------------------------------------------------------- biomes ----

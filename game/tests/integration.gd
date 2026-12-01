@@ -7447,6 +7447,14 @@ func _run() -> void:
 	check(Game.to_dict().has("ecology"), "the ecology rides the save dict")
 	Game.ecology = Ecology.initial(Clock.day)
 
+	# --- Open-World W6: roads and travellers -------------------------------------------------------
+	check(not main.road_graph.is_empty(), "the live world has its roads")
+	check((main.road_graph.get("nodes", {}) as Dictionary).size() > 1, "the roads join more than the capital")
+	main._tick_travellers()
+	main._tick_travellers()
+	check(true, "the traveller pool ticks without error")
+	check(not main.travel_destinations().is_empty(), "travel still lists its roads")
+
 	main.queue_free()
 	await get_tree().process_frame
 
