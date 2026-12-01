@@ -60,6 +60,8 @@ var seat_specs: Array = []
 var seats_active: Dictionary = {}
 var vein_sites: Array = []
 var _vein_node: VeinSite = null
+var den_sites: Array = []
+var _den_node: DenSite = null
 var founded_sites_active: Dictionary = {}
 var _founding_doctrine := ""
 var _name_edit: LineEdit = null
@@ -434,6 +436,7 @@ func _build_world() -> void:
 	town_specs = Towns.specs(continent, Game.world_seed)
 	seat_specs = SectSeats.specs(continent, Game.world_seed, SPAWN)
 	vein_sites = SpiritVeins.sites(continent, Game.world_seed, DB.biomes)
+	den_sites = Ecology.dens(continent, Game.world_seed, DB.biomes, DB.spirit_beasts)
 	_seed_population()
 	settlement = Settlement.new()
 	settlement.name = "AzureCloudMarket"
@@ -1281,6 +1284,7 @@ func _process(delta: float) -> void:
 	_check_sect_world()
 	_check_settlement_world()
 	_check_vein_world()
+	_check_ecology()
 	_check_npc_mortality()
 	_check_npc_progress()
 	_check_stories()
@@ -1295,6 +1299,7 @@ func _process(delta: float) -> void:
 	_check_realm_access()
 	_update_biome_density()
 	_update_vein_proximity()
+	_update_den_proximity()
 	# The continent map is a reading screen: it freezes play instead of letting
 	# the player walk blind behind an opaque overlay.
 	if (world_map != null and world_map.visible) or shop_open or travel_open or bars_open or gear_open \
@@ -1492,6 +1497,7 @@ func _spawn_wild_dummy() -> void:
 	var dummy := Dummy.new()
 	dummy.ilvl = maxi(1, player.cultivation.realm)
 	dummy.position = spawn
+	dummy.wild_body = true
 	world.add_child(dummy)
 	# The biome at the spawn point decides which creature turns up, not a global table.
 	var biome: Dictionary = DB.biome(Biome.for_chunk(chunks.world_to_chunk(spawn), Game.world_seed))
@@ -1503,11 +1509,29 @@ func _spawn_wild_dummy() -> void:
 	var forced_species := Occurrences.incursion_species(Game.occurrence, _region_now)
 	if forced_species != "" and not DB.spirit_beast(forced_species).is_empty():
 		species = DB.spirit_beast(forced_species)
+	# The ecology speaks (W5): a beast hunted out of this region does
+	# not turn up, and a scarce one turns up only half the time. An
+	# incursion's forced species is an invasion, not a population.
+	var spawn_region := Ecology.region_at(spawn, Game.world_seed)
+	if forced_species == "" and not species.is_empty():
+		var beast_band := Ecology.band(Game.ecology, spawn_region, String(species.get("id", "")), Clock.day)
+		if beast_band == "gone" or (beast_band == "scarce" and r.randf() < 0.5):
+			species = {}
 	if not species.is_empty() and share.randf() < (0.85 if forced_species != "" else BEAST_SHARE):
 		var rank := Beasts.rank_roll(r, maxi(1, player.cultivation.realm))
 		dummy.become_beast(species, player.cultivation.realm, rank, Beasts.bloodline_roll(r))
 	else:
 		var enemy := Biome.pick_enemy(biome, r)
+		# A foe hunted out of the region gives way to the biome's
+		# other resident, when that one still lives here (W5).
+		var foe_band := Ecology.band(Game.ecology, spawn_region, "foe." + String(enemy.get("id", "")), Clock.day)
+		if foe_band == "gone" or (foe_band == "scarce" and r.randf() < 0.5):
+			for foe_value in (biome.get("enemies", []) as Array):
+				var foe: Dictionary = foe_value
+				if String(foe.get("id", "")) != String(enemy.get("id", "")) \
+						and Ecology.band(Game.ecology, spawn_region, "foe." + String(foe.get("id", "")), Clock.day) != "gone":
+					enemy = foe
+					break
 		dummy.apply_biome_enemy(enemy, player.cultivation.realm)
 		# Rank is decided after the species roll so a beast never takes a
 		# humanoid tier: beasts report on their own death channel and keep
@@ -3672,6 +3696,7 @@ func _spawn_ambush(count: int) -> void:
 		var dummy := Dummy.new()
 		dummy.ilvl = maxi(1, player.cultivation.realm)
 		dummy.position = spawn
+		dummy.wild_body = true
 		world.add_child(dummy)
 		var biome: Dictionary = DB.biome(Biome.for_chunk(chunks.world_to_chunk(spawn), Game.world_seed))
 		var species := Beasts.roll_on(DB.spirit_beasts, String(biome.get("id", "")), r, Clock.day)
@@ -5961,6 +5986,64 @@ func _clear_vein_node() -> void:
 		_vein_node = null
 
 
+## The wilds settle too (W5): gone species drift back from
+## thriving neighbours, and the return makes the news.
+func _check_ecology() -> void:
+	if String(phase) != "play":
+		return
+	if Game.ecology.is_empty():
+		Game.ecology = Ecology.initial(Clock.day)
+		return
+	if not Game.ecology.has("pressures"):
+		Game.ecology = Ecology.sanitize(Game.ecology, Clock.day)
+	var beast_names: Dictionary = {}
+	for beast_value in DB.spirit_beasts:
+		var beast: Dictionary = beast_value
+		beast_names[String(beast.get("id", ""))] = String(beast.get("name", ""))
+	var result := Ecology.settle_days(Game.ecology, Clock.day, Game.world_seed, continent, beast_names)
+	Game.ecology = result["state"]
+	for i in mini(2, (result.get("events", []) as Array).size()):
+		Bus.toast.emit("Word from the jianghu — %s" % String((result["events"] as Array)[i]))
+
+
+## The den nearest the player: its marker on the ground and its
+## discovery, in the vein marker's pattern.
+func _update_den_proximity() -> void:
+	if player == null or realm_instance != null:
+		_clear_den_node()
+		return
+	var nearest: Dictionary = {}
+	var nearest_d := 1.0e9
+	for site_value in den_sites:
+		var site: Dictionary = site_value
+		var d := player.global_position.distance_to(site["position"] as Vector2)
+		if d < nearest_d:
+			nearest_d = d
+			nearest = site
+	if nearest.is_empty():
+		_clear_den_node()
+		return
+	if nearest_d < 3000.0:
+		if _den_node == null or String(_den_node.get_meta("den_id", "")) != String(nearest["id"]):
+			_clear_den_node()
+			_den_node = DenSite.new()
+			_den_node.set_meta("den_id", String(nearest["id"]))
+			_den_node.position = nearest["position"]
+			_den_node.z_index = -14
+			world.add_child(_den_node)
+	else:
+		_clear_den_node()
+	if nearest_d < 320.0 and Game.discover(String(nearest["id"])):
+		var den_species := DB.spirit_beast(String(nearest.get("species_id", "")))
+		Bus.toast.emit("A beast den — %s ground." % String(den_species.get("name", "wild")))
+
+
+func _clear_den_node() -> void:
+	if _den_node != null:
+		_den_node.queue_free()
+		_den_node = null
+
+
 func _check_faction_world() -> void:
 	if Game.faction_world.is_empty() or not (Game.faction_world.get("claims", {}) as Dictionary).has(_region_now):
 		Game.faction_world = FactionWorld.sanitize(Game.faction_world, Clock.day, continent)
@@ -7229,6 +7312,16 @@ func journal_rows() -> Array:
 					detail += " · held by " + String(Sects.sect(vein_holder).get("name", vein_holder))
 				else:
 					detail += " · unclaimed"
+			# A discovered den (W5) reports its population's band.
+			for den_value in den_sites:
+				var den_site: Dictionary = den_value
+				if int(den_site.get("region_index", -1)) != int(index_value):
+					continue
+				if not Game.discovered.has(String(den_site.get("id", ""))):
+					continue
+				var den_species := DB.spirit_beast(String(den_site.get("species_id", "")))
+				detail += " · %s den — %s" % [String(den_species.get("name", "beast")),
+					Ecology.band(Game.ecology, int(index_value), String(den_site.get("species_id", "")), Clock.day)]
 			region_rows.append({"name": String(region.get("name", "?")), "detail": detail})
 		region_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return String(a["name"]) < String(b["name"]))
@@ -10529,6 +10622,10 @@ func _on_beast_slain(at: Vector2, species_id: String, ilvl: int, rank: int = 1, 
 		return
 	var species := Beasts.profile(entry)
 	var bonus := int(Beasts.rank_of(rank).get("core_bonus", 0)) + (1 if bloodline else 0)
+	# A scarce beast leaves a richer core (W5): its kind is rare on
+	# this ground precisely because it has been hunted.
+	if Ecology.band(Game.ecology, Ecology.region_at(at, Game.world_seed), species_id, Clock.day) == "scarce":
+		bonus += 1
 	var core := Beasts.core_item(species, ilvl, Game.next_loot_counter("beast.core"), bonus)
 	core["source"] = "beast." + species_id
 	_lay_on_ground(core, at, at.x - 18.0, at.y + 10.0)
@@ -11686,6 +11783,8 @@ func _load_game(slot: int) -> void:
 	seat_specs = SectSeats.specs(continent, Game.world_seed, SPAWN)
 	vein_sites = SpiritVeins.sites(continent, Game.world_seed, DB.biomes)
 	_clear_vein_node()
+	den_sites = Ecology.dens(continent, Game.world_seed, DB.biomes, DB.spirit_beasts)
+	_clear_den_node()
 	_seed_population()
 	# Rebuild the province so loaded deltas decide which resources exist.
 	chunks.today = Clock.day

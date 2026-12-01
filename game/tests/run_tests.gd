@@ -72,6 +72,7 @@ func _ready() -> void:
 	_terrain_truth_tests()
 	_settlement_state_tests()
 	_spirit_vein_tests()
+	_ecology_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -5177,6 +5178,61 @@ func _spirit_vein_tests() -> void:
 	check(absf(SpiritVeins.meditation_factor({"flow": "contested"}, 2) - 1.20) < 0.001, "a contested vein deepens it less")
 	check(SpiritVeins.meditation_factor({"flow": "drained"}, 3) == 1.0, "a drained vein deepens nothing")
 	check(SpiritVeins.meditation_factor({}, 3) == 1.0, "no vein, no deepening")
+
+
+func _ecology_tests() -> void:
+	print("[ecology] populations under pressure (W5)")
+	var continent := Continent.generate(4242)
+	# region_at resolves the capital's own ground.
+	var capital_region: Dictionary = {}
+	for region_value in (continent["regions"] as Array):
+		if bool((region_value as Dictionary).get("capital", false)):
+			capital_region = region_value
+	var capital_centre := Vector2(Continent.chunk_origin(capital_region["coord"])) * Continent.CHUNK_PX + Vector2(512, 512)
+	check(Ecology.region_at(capital_centre, 4242) == int(capital_region["index"]), "a position knows its region")
+	# Pressure accumulates, grades, and decays.
+	var state := Ecology.initial(10)
+	for i in 5:
+		Ecology.record_kill(state, 3, "beast.moonfang", 10)
+	check(Ecology.pressure_at(state, 3, "beast.moonfang", 10) == 5, "five kills press a population by five")
+	check(Ecology.band(state, 3, "beast.moonfang", 10) == "pressed", "five is pressed")
+	check(Ecology.pressure_at(state, 3, "beast.moonfang", 20) == 0, "ten idle days forgive five pressure")
+	for i in 17:
+		Ecology.record_kill(state, 3, "beast.moonfang", 20)
+	check(Ecology.band(state, 3, "beast.moonfang", 20) == "gone", "seventeen is gone")
+	# Dens derive from resident species, deterministically.
+	var dens := Ecology.dens(continent, 4242, DB.biomes, DB.spirit_beasts)
+	check(dens == Ecology.dens(continent, 4242, DB.biomes, DB.spirit_beasts), "the dens are derived, not rolled")
+	check(not dens.is_empty(), "the world grows dens (%d)" % dens.size())
+	var dens_right := true
+	for den_value in dens:
+		var den: Dictionary = den_value
+		var den_region := Continent.region_by_index(continent, int(den["region_index"]))
+		var den_chunk: Vector2i = Continent.chunk_origin(den_region["coord"]) + Vector2i(6, 6)
+		var den_biome := Biome.for_chunk(den_chunk, 4242)
+		var den_species := DB.spirit_beast(String(den["species_id"]))
+		if int((den_species.get("biomes", {}) as Dictionary).get(den_biome, 0)) <= 0:
+			dens_right = false
+	check(dens_right, "every den's species lives on its region's ground")
+	# Migration: a gone species drifts back from a thriving neighbour.
+	var gone_region: Dictionary = {}
+	for region_value in (continent["regions"] as Array):
+		var candidate_region: Dictionary = region_value
+		if not (candidate_region.get("neighbours", []) as Array).is_empty():
+			gone_region = candidate_region
+			break
+	var gone_index := int(gone_region["index"])
+	var wild_state := Ecology.initial(10)
+	for i in 40:
+		Ecology.record_kill(wild_state, gone_index, "beast.moonfang", 10)
+	check(Ecology.band(wild_state, gone_index, "beast.moonfang", 10) == "gone", "the hunted-out region starts gone")
+	var migrated := Ecology.settle_days(wild_state, 50, 4242, continent, {"beast.moonfang": "Moonfang Wolf"})
+	check(not (migrated["events"] as Array).is_empty(), "the return makes the news")
+	check(Ecology.band(migrated["state"], gone_index, "beast.moonfang", 50) != "gone", "the species drifts back")
+	# Sanitize keeps honest records and drops junk.
+	var cleaned := Ecology.sanitize({"day": 5, "pressures": {"1|beast.moonfang": {"k": 5000, "day": 5}, "junk": 7}}, 10)
+	check(int(((cleaned["pressures"] as Dictionary)["1|beast.moonfang"] as Dictionary)["k"]) == 999, "sanitize clamps pressure")
+	check(not (cleaned["pressures"] as Dictionary).has("junk"), "sanitize drops junk records")
 
 
 # ---------------------------------------------------------------- biomes ----

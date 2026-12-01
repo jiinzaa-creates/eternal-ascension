@@ -7434,6 +7434,19 @@ func _run() -> void:
 	check(absf(player.environment_bonus() - w4_base * 2.0) < 0.001, "a vein underfoot deepens the environment's gift")
 	Game.vein_factor = 1.0
 
+	# --- Open-World W5: beast territories and ecology -------------------------------------------------------
+	main._check_ecology()
+	check(Game.ecology.has("pressures"), "the live world keeps an ecology")
+	check(not Dummy.new().wild_body, "a body is not wild until a wild spawner raises it")
+	if not main.den_sites.is_empty():
+		var w5_den: Dictionary = main.den_sites[0]
+		check(String(w5_den.get("species_id", "")) != "", "a placed den names its species")
+	var w5_region := Ecology.region_at(player.global_position, Game.world_seed)
+	Game.record_ecology_kill(w5_region, "beast.moonfang")
+	check(Ecology.pressure_at(Game.ecology, w5_region, "beast.moonfang", Clock.day) >= 1, "a wild kill presses its region's population")
+	check(Game.to_dict().has("ecology"), "the ecology rides the save dict")
+	Game.ecology = Ecology.initial(Clock.day)
+
 	main.queue_free()
 	await get_tree().process_frame
 

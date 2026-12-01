@@ -156,6 +156,9 @@ var faction_world: Dictionary = {}
 var settlement_states: Dictionary = {}
 ## Every spirit vein's living state (W4): holder, flow, richness.
 var vein_states: Dictionary = {}
+## Wild populations under pressure (W5): per (region, species) kill
+## pressure, from which Ecology derives the bands.
+var ecology: Dictionary = {}
 ## The occurrence running in the world right now, if any.
 var occurrence: Dictionary = {}
 var sect_lobbies: Dictionary = {}
@@ -239,6 +242,7 @@ func new_run(seed_value: int = 0) -> void:
 	faction_world = {}
 	settlement_states = {}
 	vein_states = {}
+	ecology = {}
 	occurrence = {}
 	sect_lobbies = {}
 	sect_seat_won = {}
@@ -288,6 +292,15 @@ var species_kills: Dictionary = {}
 ## a preset id plus the player's custom rules, sanitized on load by
 ## LootFilter. Presentation only — it never touches generation.
 var loot_filter: Dictionary = LootFilter.default_settings()
+
+
+## Counts a wild kill against its region's population (W5). Only
+## bodies Main flags as wild report here — a region's beasts are
+## a population, and hunting them has a cost the world remembers.
+func record_ecology_kill(region_index: int, key: String) -> void:
+	if ecology.is_empty():
+		ecology = Ecology.initial(Clock.day)
+	Ecology.record_kill(ecology, region_index, key, Clock.day)
 
 
 ## Counts a kill against its species; returns true only for the first.
@@ -370,6 +383,7 @@ func to_dict() -> Dictionary:
 		"faction_world": faction_world.duplicate(true),
 		"settlement_states": settlement_states.duplicate(true),
 		"vein_states": vein_states.duplicate(true),
+		"ecology": ecology.duplicate(true),
 		"occurrence": occurrence.duplicate(true),
 		"sect_lobbies": sect_lobbies.duplicate(true),
 		"sect_seat_won": sect_seat_won.duplicate(true),
@@ -476,6 +490,8 @@ func from_dict(data: Dictionary) -> void:
 	settlement_states = (settlement_value as Dictionary).duplicate(true) if typeof(settlement_value) == TYPE_DICTIONARY else {}
 	var vein_value: Variant = data.get("vein_states", {})
 	vein_states = (vein_value as Dictionary).duplicate(true) if typeof(vein_value) == TYPE_DICTIONARY else {}
+	var ecology_value: Variant = data.get("ecology", {})
+	ecology = (ecology_value as Dictionary).duplicate(true) if typeof(ecology_value) == TYPE_DICTIONARY else {}
 	occurrence = Occurrences.sanitize(data.get("occurrence", {}))
 	sect_lobbies = {}
 	var raw_lobbies: Dictionary = data.get("sect_lobbies", {})

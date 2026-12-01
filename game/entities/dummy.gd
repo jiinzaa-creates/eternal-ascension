@@ -43,6 +43,9 @@ var profile: Dictionary = {}
 ## True for a spirit beast. The species id names the core it leaves behind.
 var is_beast := false
 var species_id := ""
+## True only for bodies the overworld's wild spawners raised (W5):
+## their deaths press the region's population in the ecology.
+var wild_body := false
 ## True for a boss: phases, a wider body and a reward paid once.
 var is_boss := false
 var boss_id := ""
@@ -885,6 +888,8 @@ func _die() -> void:
 	var key := species_key()
 	if key != "" and Game.record_species_kill(key):
 		Bus.first_kill.emit(global_position, ilvl, key, display_name)
+	if wild_body and key != "":
+		Game.record_ecology_kill(Ecology.region_at(global_position, Game.world_seed), key)
 	# Exactly one generic channel pays for the fall, chosen by tier: the
 	# scene pays that tier's table and never the wild one as well, so
 	# rank can never roll twice. A beast's channel is chosen by the
