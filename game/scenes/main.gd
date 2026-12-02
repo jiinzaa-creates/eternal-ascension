@@ -3632,7 +3632,7 @@ func _map_extras() -> Dictionary:
 		}
 	var powers := {}
 	for region in continent.get("regions", []):
-		var holder := RegionIdentity.dominant_power(Game.faction_world, int(region["index"]), Factions.factions())
+		var holder := RegionIdentity.dominant_power(Game.faction_world, int(region["index"]), _power_directory())
 		if holder != "":
 			powers[int(region["index"])] = holder
 	return {"towns": towns, "visited": Game.visited_regions.duplicate(), "biomes": biomes, "powers": powers}
@@ -5317,6 +5317,22 @@ func sect_seat_rows() -> Array:
 		rows.append({"kind": "info", "enabled": false,
 			"label": works_line,
 			"detail": "What a house builds with its surplus, it keeps."})
+	# The house has a face and a temper (W10): its master by
+	# name, and its standing toward your gate and your hall.
+	var master_name := String(sect.get("master", ""))
+	if master_name != "":
+		var standing_detail := ""
+		if Game.player_sect_id != "" and Game.player_sect_id != current_sect_id:
+			standing_detail = "Toward your gate: %s." % SectWorld.relation_words(
+				SectWorld.relation_of(Game.sect_world, current_sect_id, Game.player_sect_id))
+		if not Game.player_sect.is_empty():
+			if standing_detail != "":
+				standing_detail += " "
+			standing_detail += "Toward %s: %s." % [String(Game.player_sect.get("name", "your hall")),
+				SectWorld.relation_words(SectWorld.relation_of(Game.sect_world, current_sect_id, SectWorld.PLAYER_ID))]
+		rows.append({"kind": "info", "enabled": false,
+			"label": "Master %s leads this house." % master_name,
+			"detail": standing_detail if standing_detail != "" else "The house keeps its own counsel."})
 	var member := Game.player_sect_id == current_sect_id
 	if member:
 		var rank := Hierarchy.rank(_sect_rank_id(current_sect_id))
@@ -5937,12 +5953,36 @@ func _mortal_check(npc_id: String, realm: int, role: String, authored_name: Stri
 			_despawn_town(index, true)
 
 
+## Every power a region line can name (W10): the four
+## factions and the twelve houses, one directory.
+func _power_directory() -> Array:
+	var out: Array = Factions.factions().duplicate()
+	for value in Sects.sects():
+		var sect: Dictionary = value
+		out.append({"id": String(sect.get("id", "")), "name": String(sect.get("name", ""))})
+	return out
+
+
 func _check_sect_world() -> void:
 	if String(phase) != "play":
 		return
 	if Game.sect_world.is_empty():
 		Game.sect_world = SectWorld.initial(Clock.day)
 		return
+	# The founder's hall sits at the table (W10): registered
+	# once, its strength and rolls synced from the real hall.
+	if not Game.player_sect.is_empty():
+		var world_sects: Dictionary = Game.sect_world.get("sects", {})
+		if not world_sects.has(SectWorld.PLAYER_ID):
+			Game.sect_world = SectWorld.register_player_sect(Game.sect_world,
+				String(Game.player_sect.get("name", "Your sect")), Game.player_sect_id)
+			world_sects = Game.sect_world.get("sects", {})
+		var record: Dictionary = world_sects.get(SectWorld.PLAYER_ID, {})
+		if not record.is_empty():
+			record["members"] = maxi(1, (Game.player_sect.get("members", []) as Array).size())
+			record["strength"] = clampi(15 + int(record["members"]) * 3 + player.cultivation.realm * 2, 10, 120)
+			world_sects[SectWorld.PLAYER_ID] = record
+			Game.sect_world["sects"] = world_sects
 	var result := SectWorld.settle_days(Game.sect_world, Clock.day, Game.world_seed)
 	Game.sect_world = result["state"]
 	var events: Array = result.get("events", [])
@@ -6914,6 +6954,12 @@ func _found_player_sect(doctrine_id: String, sect_name: String = "") -> void:
 	Game.player_sect["site"] = {"region": _region_now, "x": anchor.x, "y": anchor.y}
 	player_sect_index = 0
 	Bus.toast.emit("%s is founded. The hall is yours." % String(Game.player_sect.get("name", "Your sect")))
+	# The great houses take note (W10).
+	if Game.sect_world.is_empty():
+		Game.sect_world = SectWorld.initial(Clock.day)
+	Game.sect_world = SectWorld.register_player_sect(Game.sect_world,
+		String(Game.player_sect.get("name", "Your sect")), Game.player_sect_id)
+	Bus.toast.emit("Word spreads — the great houses take note of %s." % String(Game.player_sect.get("name", "your hall")))
 	Bus.player_stats_changed.emit()
 
 
@@ -7720,7 +7766,7 @@ func journal_rows() -> Array:
 			var biome_id := Biome.for_chunk(centre_chunk, Game.world_seed)
 			var identity := RegionIdentity.identity_for(region, biome_id, DB.biomes)
 			var detail := String(identity.get("epithet", ""))
-			var holder := RegionIdentity.dominant_power(Game.faction_world, int(index_value), Factions.factions())
+			var holder := RegionIdentity.dominant_power(Game.faction_world, int(index_value), _power_directory())
 			if holder != "":
 				detail += " · held by " + holder
 			var resource: Dictionary = identity.get("resource", {})

@@ -77,6 +77,7 @@ func _ready() -> void:
 	_strongholds_tests()
 	_physical_occurrence_tests()
 	_dungeon_tests()
+	_politics_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -5429,6 +5430,49 @@ func _dungeon_tests() -> void:
 		probe.free()
 	check(vent_found, "poison vents breathe in the dungeons")
 	realm.free()
+
+
+func _politics_tests() -> void:
+	print("[politics] one world of powers (W10)")
+	# The authored web is nested in the data; the sim reads it.
+	check(SectWorld._rivals_of(Sects.sect("sect.heavenly_sword")).has("sect.blood_moon"),
+		"the sim reads the nested rival web")
+	var world := SectWorld.initial(1)
+	check(SectWorld.relation_of(world, "sect.heavenly_sword", "sect.blood_moon") == -35,
+		"authored rivals seed cold")
+	check(SectWorld.relation_of(world, "sect.heavenly_sword", "sect.celestial_formation") == 35,
+		"authored allies seed warm")
+	# The founder's hall joins, tilted by its home house's web.
+	var joined := SectWorld.register_player_sect(world, "Test Hall", "sect.azure_cloud")
+	check((joined["sects"] as Dictionary).has(SectWorld.PLAYER_ID), "the founder's hall takes its seat")
+	check(SectWorld.relation_of(joined, SectWorld.PLAYER_ID, "sect.blood_moon") == -20,
+		"the home house's rivals start cold toward the hall")
+	check(SectWorld.relation_of(joined, SectWorld.PLAYER_ID, "sect.eternal_medicine") == 20,
+		"its allies start warm")
+	var washed := SectWorld.sanitize(joined, 1)
+	check((washed["sects"] as Dictionary).has(SectWorld.PLAYER_ID), "sanitize keeps the founder's hall")
+	check(SectWorld.relation_of(washed, SectWorld.PLAYER_ID, "sect.blood_moon") == -20,
+		"and its relations survive the wash")
+	# A lost war does not absorb the founder's hall.
+	var war_state := SectWorld.register_player_sect(SectWorld.initial(1), "Test Hall", "sect.azure_cloud")
+	((war_state["sects"] as Dictionary)[SectWorld.PLAYER_ID] as Dictionary)["strength"] = 20
+	((war_state["sects"] as Dictionary)["sect.blood_moon"] as Dictionary)["strength"] = 100
+	war_state["wars"] = [["sect.blood_moon", SectWorld.PLAYER_ID]]
+	var after_war: Dictionary = SectWorld.settle_days(war_state, 2, 777)["state"]
+	check(not SectWorld.is_fallen(after_war, SectWorld.PLAYER_ID), "the founder's gate does not fall")
+	check((after_war["wars"] as Array).is_empty(), "the lost war ends at its walls")
+	# The houses claim their seats in the faction war.
+	var continent := Continent.generate(777)
+	var assignments := SectSeats.assignments(continent)
+	var seat_sect := String(assignments.keys()[0])
+	var seat_region: Dictionary = assignments[seat_sect]
+	check(FactionWorld.claims_for(seat_region, continent).has(seat_sect),
+		"the seated house claims its seat region")
+	var faction_state := FactionWorld.initial(1, continent)
+	(faction_state["control"] as Dictionary)[int(seat_region["index"])] = seat_sect
+	var washed_factions := FactionWorld.sanitize(faction_state, 1, continent)
+	check(FactionWorld.controller_of(washed_factions, int(seat_region["index"])) == seat_sect,
+		"a sect can hold ground through the wash")
 
 
 # ---------------------------------------------------------------- biomes ----

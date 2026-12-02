@@ -32,6 +32,92 @@ const FACILITIES := [
 ]
 const BUILD_TREASURY := 550
 const BUILD_CHANCE := 0.08
+## The founder's own hall, seated at the table (W10).
+const PLAYER_ID := "sect.player"
+
+
+## The authored web lives nested in the data (W10): every
+## reader goes through these two, never the top level.
+static func _rivals_of(sect: Dictionary) -> Array:
+	return (sect.get("relations", {}) as Dictionary).get("rivals", [])
+
+
+static func _allies_of(sect: Dictionary) -> Array:
+	return (sect.get("relations", {}) as Dictionary).get("allies", [])
+
+
+static func relation_key(a: String, b: String) -> String:
+	return (a + "|" + b) if a < b else (b + "|" + a)
+
+
+static func relation_of(state: Dictionary, a: String, b: String) -> int:
+	if a == b:
+		return 0
+	return int((state.get("relations", {}) as Dictionary).get(relation_key(a, b), 0))
+
+
+static func _set_relation(store: Dictionary, a: String, b: String, score: int) -> void:
+	if a == "" or b == "" or a == b:
+		return
+	var key := relation_key(a, b)
+	if absi(score) > absi(int(store.get(key, 0))):
+		store[key] = clampi(score, -100, 100)
+
+
+static func seed_relations() -> Dictionary:
+	var out: Dictionary = {}
+	for value in Sects.sects():
+		var sect: Dictionary = value
+		var a := String(sect.get("id", ""))
+		for rival in _rivals_of(sect):
+			_set_relation(out, a, String(rival), -35)
+		for ally in _allies_of(sect):
+			_set_relation(out, a, String(ally), 35)
+	return out
+
+
+static func relation_words(score: int) -> String:
+	if score >= 40:
+		return "fast allies"
+	if score >= 15:
+		return "warm"
+	if score <= -40:
+		return "sworn rivals"
+	if score <= -15:
+		return "cold"
+	return "no strong history"
+
+
+static func display_name(state: Dictionary, id: String) -> String:
+	if id == PLAYER_ID:
+		return String(state.get("player_sect_name", "Your sect"))
+	return String(Sects.sect(id).get("name", id))
+
+
+## The founder's hall joins the world (W10): a record in the
+## standing shape, its relations tilted by the founder's own
+## house web — its rivals start cold, its allies warm.
+static func register_player_sect(state: Dictionary, sect_name: String, home_house_id: String) -> Dictionary:
+	var next := state.duplicate(true)
+	var sects: Dictionary = next.get("sects", {})
+	if not sects.has(PLAYER_ID):
+		sects[PLAYER_ID] = {"strength": 30, "treasury": 100, "members": 1,
+			"facilities": [], "fallen": false}
+		next["sects"] = sects
+	next["player_sect_name"] = sect_name
+	var relations: Dictionary = next.get("relations", seed_relations())
+	var home := Sects.sect(home_house_id)
+	for value in Sects.sects():
+		var other := String((value as Dictionary).get("id", ""))
+		var tilt := 0
+		if (_rivals_of(home) as Array).has(other):
+			tilt = -20
+		elif (_allies_of(home) as Array).has(other):
+			tilt = 20
+		if tilt != 0:
+			_set_relation(relations, PLAYER_ID, other, tilt)
+	next["relations"] = relations
+	return next
 
 
 static func facility_name(id: String) -> String:
@@ -65,7 +151,8 @@ static func initial(day: int) -> Dictionary:
 			"members": int(base["members"]),
 			"facilities": [], "fallen": false,
 		}
-	return {"day": day, "sects": sects, "feuds": [], "wars": [], "pacts": [], "feud_days": {}}
+	return {"day": day, "sects": sects, "feuds": [], "wars": [], "pacts": [], "feud_days": {},
+		"relations": seed_relations()}
 
 
 static func sanitize(raw: Variant, day: int) -> Dictionary:
@@ -90,12 +177,25 @@ static func sanitize(raw: Variant, day: int) -> Dictionary:
 				"facilities": works,
 				"fallen": bool(entry.get("fallen", false)),
 			}
+	# The founder's hall survives the wash too (W10).
+	if raw_sects.has(PLAYER_ID):
+		var player_entry: Dictionary = raw_sects[PLAYER_ID]
+		(out["sects"] as Dictionary)[PLAYER_ID] = {
+			"strength": clampi(int(player_entry.get("strength", 30)), 0, 130),
+			"treasury": clampi(int(player_entry.get("treasury", 100)), -100, 2000),
+			"members": clampi(int(player_entry.get("members", 1)), 0, 600),
+			"facilities": [],
+			"fallen": false,
+		}
+	var saved_name: Variant = source.get("player_sect_name", "")
+	if typeof(saved_name) == TYPE_STRING and String(saved_name) != "":
+		out["player_sect_name"] = String(saved_name)
 	var feuds: Array = []
 	for pair in source.get("feuds", []):
 		if typeof(pair) == TYPE_ARRAY and (pair as Array).size() == 2:
 			var a := String(pair[0])
 			var b := String(pair[1])
-			if not Sects.sect(a).is_empty() and not Sects.sect(b).is_empty() and a != b:
+			if _known(a) and _known(b) and a != b:
 				feuds.append([a, b] if a < b else [b, a])
 	out["feuds"] = feuds
 	for key in ["wars", "pacts"]:
@@ -104,13 +204,24 @@ static func sanitize(raw: Variant, day: int) -> Dictionary:
 			if typeof(pair) == TYPE_ARRAY and (pair as Array).size() == 2:
 				var a := String(pair[0])
 				var b := String(pair[1])
-				if not Sects.sect(a).is_empty() and not Sects.sect(b).is_empty() and a != b:
+				if _known(a) and _known(b) and a != b:
 					pairs.append([a, b] if a < b else [b, a])
 		out[key] = pairs
 	var days_in: Dictionary = source.get("feud_days", {})
 	for key in days_in.keys():
 		out["feud_days"][String(key)] = clampi(int(days_in[key]), 0, 9999)
+	var relations: Dictionary = seed_relations()
+	var raw_relations: Dictionary = source.get("relations", {})
+	for key in raw_relations.keys():
+		var parts := String(key).split("|")
+		if parts.size() == 2 and _known(parts[0]) and _known(parts[1]):
+			relations[String(key)] = clampi(int(raw_relations[key]), -100, 100)
+	out["relations"] = relations
 	return out
+
+
+static func _known(id: String) -> bool:
+	return id == PLAYER_ID or not Sects.sect(id).is_empty()
 
 
 static func _pairs_with(state: Dictionary, key: String, sect_id: String) -> Array:
@@ -212,7 +323,7 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 	for value in Sects.sects():
 		var sect: Dictionary = value
 		var a := String(sect.get("id", ""))
-		for rival in sect.get("rivals", []):
+		for rival in _rivals_of(sect):
 			var b := String(rival)
 			if a >= b:
 				continue
@@ -243,12 +354,51 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 					(state["feud_days"] as Dictionary).erase(a + "|" + b)
 					events.append("%s and %s call a truce; the feud cools." % [
 						String(Sects.sect(a).get("name", a)), String(Sects.sect(b).get("name", b))])
-			elif r.randf() < FEUD_IGNITE:
+			elif r.randf() < FEUD_IGNITE * _ignite_scale(state, a, b):
 				if not bool((sects[a] as Dictionary).get("fallen", false)) and not bool((sects[b] as Dictionary).get("fallen", false)):
 					feuds.append(pair)
 					events.append("%s and %s are at feud — old rivalry, new blood." % [
 						String(Sects.sect(a).get("name", a)), String(Sects.sect(b).get("name", b))])
 	state["feuds"] = feuds
+	# The founder's hall keeps its own quarrels (W10): houses
+	# whose relations freeze past the line can feud with it,
+	# under the same bleed, truce and escalation law.
+	if sects.has(PLAYER_ID) and not bool((sects[PLAYER_ID] as Dictionary).get("fallen", false)):
+		var player_feuds: Array = state.get("feuds", [])
+		for value in Sects.sects():
+			var other := String((value as Dictionary).get("id", ""))
+			if other == "" or not sects.has(other):
+				continue
+			if bool((sects[other] as Dictionary).get("fallen", false)):
+				continue
+			var pair: Array = [PLAYER_ID, other] if PLAYER_ID < other else [other, PLAYER_ID]
+			var r := Rng.stream_from(world_seed, "sect_feud", day * 17 + (String(pair[0]) + String(pair[1])).hash())
+			if player_feuds.has(pair):
+				var feud_key := String(pair[0]) + "|" + String(pair[1])
+				var feud_age := int((state.get("feud_days", {}) as Dictionary).get(feud_key, 0)) + 1
+				(state["feud_days"] as Dictionary)[feud_key] = feud_age
+				if feud_age >= 15 and r.randf() < 0.03:
+					player_feuds.erase(pair)
+					(state["wars"] as Array).append(pair)
+					(state["feud_days"] as Dictionary).erase(feud_key)
+					events.append("%s and %s pass from feud to open war." % [
+						display_name(state, String(pair[0])), display_name(state, String(pair[1]))])
+					continue
+				for id in pair:
+					var entry: Dictionary = sects[id]
+					entry["strength"] = maxi(0, int(entry["strength"]) - r.randi_range(1, 2))
+					entry["members"] = maxi(0, int(entry["members"]) - r.randi_range(0, 1))
+					sects[id] = entry
+				if r.randf() < FEUD_TRUCE:
+					player_feuds.erase(pair)
+					(state["feud_days"] as Dictionary).erase(feud_key)
+					events.append("%s and %s call a truce; the feud cools." % [
+						display_name(state, String(pair[0])), display_name(state, String(pair[1]))])
+			elif relation_of(state, PLAYER_ID, other) <= -40 and r.randf() < FEUD_IGNITE:
+				player_feuds.append(pair)
+				events.append("%s and %s are at feud — the new hall is tested." % [
+					display_name(state, other), display_name(state, PLAYER_ID)])
+		state["feuds"] = player_feuds
 	# Wars: heavier bleeding, rare truces, and decision - a
 	# broken house is absorbed by the one still standing.
 	var wars: Array = state.get("wars", [])
@@ -277,19 +427,29 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 			loser = b
 			winner = a
 		if loser != "":
-			var lost: Dictionary = sects[loser]
-			var won: Dictionary = sects[winner]
-			won["members"] = mini(600, int(won["members"]) + int(lost["members"]) / 3)
-			won["treasury"] = mini(2000, int(won["treasury"]) + maxi(0, int(lost["treasury"])) / 4)
-			sects[winner] = won
-			lost["fallen"] = true
-			lost["members"] = int(lost["members"]) / 10
-			lost["strength"] = 5
-			lost["treasury"] = 0
-			sects[loser] = lost
-			ended_wars.append(pair)
-			events.append("%s is broken and absorbed by %s. Its gate stands empty." % [
-				String(Sects.sect(loser).get("name", loser)), String(Sects.sect(winner).get("name", winner))])
+			if loser == PLAYER_ID:
+				# The founder's gate does not fall (W10): a lost
+				# war ends at its walls, strength floored.
+				var held: Dictionary = sects[loser]
+				held["strength"] = 15
+				sects[loser] = held
+				ended_wars.append(pair)
+				events.append("%s breaks against the walls of %s and withdraws. The gate stands." % [
+					display_name(state, winner), display_name(state, loser)])
+			else:
+				var lost: Dictionary = sects[loser]
+				var won: Dictionary = sects[winner]
+				won["members"] = mini(600, int(won["members"]) + int(lost["members"]) / 3)
+				won["treasury"] = mini(2000, int(won["treasury"]) + maxi(0, int(lost["treasury"])) / 4)
+				sects[winner] = won
+				lost["fallen"] = true
+				lost["members"] = int(lost["members"]) / 10
+				lost["strength"] = 5
+				lost["treasury"] = 0
+				sects[loser] = lost
+				ended_wars.append(pair)
+				events.append("%s is broken and absorbed by %s. Its gate stands empty." % [
+					String(Sects.sect(loser).get("name", loser)), String(Sects.sect(winner).get("name", winner))])
 		elif r.randf() < 0.02:
 			ended_wars.append(pair)
 			events.append("%s and %s lay down their arms, both too bled to go on." % [
@@ -312,7 +472,7 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 	for value in Sects.sects():
 		var sect: Dictionary = value
 		var a := String(sect.get("id", ""))
-		for rival in sect.get("rivals", []):
+		for rival in _rivals_of(sect):
 			var b := String(rival)
 			if a >= b or not sects.has(a) or not sects.has(b):
 				continue
@@ -333,7 +493,7 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 	for value in Sects.sects():
 		var sect: Dictionary = value
 		var a := String(sect.get("id", ""))
-		for ally in sect.get("allies", []):
+		for ally in _allies_of(sect):
 			var b := String(ally)
 			if a >= b or not sects.has(a) or not sects.has(b):
 				continue
@@ -347,7 +507,7 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 	for value in Sects.sects():
 		var sect: Dictionary = value
 		var a := String(sect.get("id", ""))
-		for ally in sect.get("allies", []):
+		for ally in _allies_of(sect):
 			var b := String(ally)
 			if a >= b or not sects.has(a) or not sects.has(b):
 				continue
@@ -387,3 +547,38 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 		sects[id] = entry
 		events.append("%s raises a %s." % [String(sect.get("name", id)), String(next_work["name"])])
 	state["sects"] = sects
+	# Relations breathe (W10): quarrels cool the blood, wars
+	# cool it faster, pacts warm it, and old history pulls
+	# everyone back toward the authored web.
+	var relations: Dictionary = state.get("relations", seed_relations())
+	for pair in (state.get("feuds", []) as Array):
+		_drift_relation(relations, String(pair[0]), String(pair[1]), -1)
+	for pair in (state.get("wars", []) as Array):
+		_drift_relation(relations, String(pair[0]), String(pair[1]), -2)
+	for pair in (state.get("pacts", []) as Array):
+		_drift_relation(relations, String(pair[0]), String(pair[1]), 1)
+	if day % 5 == 0:
+		var seeds := seed_relations()
+		for key in relations.keys():
+			if seeds.has(key):
+				var current := int(relations[key])
+				var seed_value := int(seeds[key])
+				if current < seed_value:
+					relations[key] = current + 1
+				elif current > seed_value:
+					relations[key] = current - 1
+	state["relations"] = relations
+
+
+static func _drift_relation(store: Dictionary, a: String, b: String, delta: int) -> void:
+	var key := relation_key(a, b)
+	store[key] = clampi(int(store.get(key, 0)) + delta, -100, 100)
+
+
+static func _ignite_scale(state: Dictionary, a: String, b: String) -> float:
+	var score := relation_of(state, a, b)
+	if score <= -30:
+		return 1.5
+	if score >= 30:
+		return 0.4
+	return 1.0

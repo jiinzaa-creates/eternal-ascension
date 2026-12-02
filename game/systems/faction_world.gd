@@ -37,7 +37,25 @@ static func claims_for(region: Dictionary, continent: Dictionary) -> Array:
 		out.append("faction.watch")
 	if tier >= 4 or terrain == "marsh":
 		out.append("faction.hollow_moon")
+	# The seated house claims its own ground (W10): the twelve
+	# enter the claim war at their seats, pressing with the
+	# standing law — but initial control stays with the four,
+	# so a sect must win its seat, not inherit it.
+	var assignments := SectSeats.assignments(continent)
+	for sect_id in assignments.keys():
+		if int((assignments[sect_id] as Dictionary).get("index", -1)) == index:
+			out.append(String(sect_id))
 	return out
+
+
+## A claimant's weight in the press: the four carry ledgers;
+## a seated house presses with the strength of its seat.
+static func _power_of(powers: Dictionary, id: String) -> int:
+	if powers.has(id):
+		return int((powers[id] as Dictionary).get("power", 0))
+	if id.begins_with("sect."):
+		return 55
+	return 0
 
 
 static func initial(day: int, continent: Dictionary) -> Dictionary:
@@ -69,7 +87,8 @@ static func sanitize(raw: Variant, day: int, continent: Dictionary) -> Dictionar
 	for key in (out["control"] as Dictionary).keys():
 		var raw_key: Variant = key if raw_control.has(key) else str(key)
 		var raw_value: Variant = raw_control.get(raw_key, "")
-		if typeof(raw_value) == TYPE_STRING and ORDER.has(raw_value):
+		if typeof(raw_value) == TYPE_STRING and (ORDER.has(raw_value) \
+				or (String(raw_value).begins_with("sect.") and not Sects.sect(String(raw_value)).is_empty())):
 			(out["control"] as Dictionary)[key] = raw_value
 	var raw_powers: Dictionary = source.get("powers", {})
 	for faction_id in ORDER:
@@ -164,7 +183,7 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, continent:
 		for faction_id in claimed:
 			if String(faction_id) == holder:
 				continue
-			var p := int((powers[String(faction_id)] as Dictionary).get("power", 0))
+			var p := _power_of(powers, String(faction_id))
 			if p > best_power:
 				best_power = p
 				challenger = String(faction_id)
@@ -172,7 +191,7 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, continent:
 			continue
 		var r := Rng.stream_from(world_seed, "faction_press", day * 13 + int(key))
 		var attack := best_power + r.randi_range(0, 20)
-		var defense := int((powers[holder] as Dictionary).get("power", 0)) + 10 + r.randi_range(0, 20)
+		var defense := _power_of(powers, holder) + 10 + r.randi_range(0, 20)
 		var press_key := "%d|%s" % [int(key), challenger]
 		if attack > defense:
 			press[press_key] = int(press.get(press_key, 0)) + 1
@@ -220,6 +239,8 @@ static func _share_contested(state: Dictionary, a: String, b: String) -> bool:
 
 
 static func _faction_name(faction_id: String) -> String:
+	if faction_id.begins_with("sect."):
+		return String(Sects.sect(faction_id).get("name", faction_id))
 	return String(Factions.faction(faction_id).get("name", faction_id))
 
 

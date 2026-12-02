@@ -7514,6 +7514,17 @@ func _run() -> void:
 	check(main.realm_instance == null and main.phase == "play", "the portal returns the walker to the world")
 	w9_node.queue_free()
 
+	# --- Open-World W10: political unification -------------------------------------------------------
+	if Game.faction_world.is_empty():
+		Game.faction_world = FactionWorld.initial(Clock.day, main.continent)
+	var w10_sect_claim := false
+	for claims_value in (Game.faction_world.get("claims", {}) as Dictionary).values():
+		for claim_value in (claims_value as Array):
+			if String(claim_value).begins_with("sect."):
+				w10_sect_claim = true
+	check(w10_sect_claim, "the houses claim their seats in the living world")
+	check(not SectWorld.seed_relations().is_empty(), "the houses carry their history with them")
+
 	main.queue_free()
 	await get_tree().process_frame
 
