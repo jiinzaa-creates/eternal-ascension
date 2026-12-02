@@ -9,6 +9,7 @@ extends Control
 ## and it sits under the HUD in the scene's canvas layer.
 
 var _time := 0.0
+var _redraw_acc := 0.0
 
 
 static func mode_for(kind: String) -> String:
@@ -38,7 +39,14 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if mode_for(Weather.kind()) != "":
+	if mode_for(Weather.kind()) == "":
+		return
+	# Fifteen redraws a second is weather enough; a redraw
+	# every frame starves the very frames it falls through
+	# (Phase F found the cascade the hard way).
+	_redraw_acc += delta
+	if _redraw_acc >= 1.0 / 15.0:
+		_redraw_acc = 0.0
 		queue_redraw()
 
 

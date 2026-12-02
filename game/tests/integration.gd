@@ -7636,6 +7636,7 @@ func _run() -> void:
 	main._tick_region()
 	check(Game.visited_regions.size() >= f_visited_before, "F2 transitions: a walk across regions registers cleanly")
 	var f_day := Clock.day
+	var f_snap := Game.to_dict()
 	var f_t0 := Time.get_ticks_msec()
 	Clock.day = f_day + 30
 	main._check_sect_world()
@@ -7646,6 +7647,7 @@ func _run() -> void:
 	print("  [phase F] thirty days of world settling: %d ms" % f_ms)
 	check(f_ms < 5000, "F10 performance: thirty days settle inside budget (%d ms)" % f_ms)
 	Clock.day = f_day
+	Game.from_dict(f_snap)
 	Game.deed_memory = DeedMemory.record(Game.deed_memory, "capital", Clock.day, "relief", "blight")
 	Save.delete_slot(98)
 	main._save(98)
