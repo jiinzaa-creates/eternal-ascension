@@ -83,6 +83,7 @@ func _ready() -> void:
 	_npc_depth_tests()
 	_presentation_tests()
 	_phase_f_tests()
+	_living_towns_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -6110,7 +6111,7 @@ func _simulation_tests() -> void:
 	check(npc.current_activity == String(npc.resolve_schedule(19).get("activity", "")),
 		"a woken NPC picks up the current activity")
 	check(npc.current_location == String(npc.resolve_schedule(19).get("location", "")), "a woken NPC moves to the current location")
-	check(npc.global_position.distance_to(settlement.position_for(npc.current_location)) < 0.01, "a woken NPC stands where the schedule puts them")
+	check(npc.global_position.distance_to(settlement.anchor_for(npc.current_location, npc.npc_id)) < 0.01, "a woken NPC stands where the schedule puts them — at their own anchor (W16)")
 	check(npc.target == npc.global_position, "a woken NPC has nothing left to walk")
 
 	Clock.hour = 23.0
@@ -12003,3 +12004,87 @@ func _ui_tooltip_tests() -> void:
 	var rune_item := Items.normalize_item({"id": "item.tip.3", "base": "base.rune.ember", "slot": "rune", "name": "Ember Rune"})
 	check("\n".join(gen.describe_lines(rune_item)).contains("Seats in a socket"),
 		"a rune's tooltip says where it goes")
+
+
+func _living_towns_tests() -> void:
+	print("[living towns] street plans, anchors and working doors (W16)")
+	# Streets: on three seeds, every town's web reaches every place.
+	for lt_seed in [4242, 8814237719, 7]:
+		var lt_continent := Continent.generate(lt_seed)
+		var lt_connected := true
+		var lt_spaced := true
+		for lt_spec_value in Towns.specs(lt_continent, lt_seed):
+			var lt_spec: Dictionary = lt_spec_value
+			var lt_node := Settlement.new()
+			lt_node.configure(lt_spec)
+			for lt_key in (lt_spec["locations"] as Dictionary).keys():
+				if lt_node.route_from("plaza", String(lt_key)).is_empty():
+					lt_connected = false
+			var lt_lots: Array = []
+			for lt_b in (lt_spec["buildings"] as Array):
+				lt_lots.append((lt_spec["locations"] as Dictionary)[String((lt_b as Dictionary)["location"])])
+			for lt_i in lt_lots.size():
+				for lt_j in range(lt_i + 1, lt_lots.size()):
+					if (lt_lots[lt_i] as Vector2).distance_to(lt_lots[lt_j] as Vector2) < 100.0:
+						lt_spaced = false
+			lt_node.free()
+		check(lt_connected, "W16 streets: seed %d's towns reach every place on foot" % lt_seed)
+		check(lt_spaced, "W16 layout: seed %d's buildings never crowd a lot" % lt_seed)
+	# Shape variety: some town somewhere runs its main street north-south.
+	var lt_vertical := false
+	var lt_gates: Dictionary = {}
+	for lt_seed in [4242, 8814237719, 7]:
+		var lt_c2 := Continent.generate(lt_seed)
+		for lt_spec_value in Towns.specs(lt_c2, lt_seed):
+			var lt_spec2: Dictionary = lt_spec_value
+			var lt_gate: Vector2 = (lt_spec2["locations"] as Dictionary)["gate"]
+			lt_gates[int(lt_spec2["region_index"])] = lt_gate
+			if absf(lt_gate.y) > absf(lt_gate.x) * 2.0:
+				lt_vertical = true
+	check(lt_vertical, "W16 layout: some towns run north-south, not every street east-west")
+	check(lt_gates.size() >= 10, "W16 layout: the continent raises its towns (%d)" % lt_gates.size())
+	# The gate is a street end, and the shrine walk crosses town.
+	var lt_spec3: Dictionary = Towns.specs(Continent.generate(4242), 4242)[0]
+	var lt_node3 := Settlement.new()
+	lt_node3.configure(lt_spec3)
+	var lt_degree := 0
+	for lt_edge in (lt_spec3["streets"] as Array):
+		if String((lt_edge as Array)[0]) == "gate" or String((lt_edge as Array)[1]) == "gate":
+			lt_degree += 1
+	check(lt_degree == 1, "W16 streets: the gate ends the main street")
+	var lt_walk := lt_node3.route_from("shrine", "gate")
+	check(lt_walk.size() >= 4 and String(lt_walk[0]) == "plaza",
+		"W16 streets: shrine to gate walks the town (%s)" % "|".join(lt_walk))
+	lt_node3.free()
+	# Anchors: stable per person, spread across people, sized by place.
+	var lt_a := Settlement.anchor_offset("market", "npc.town.0.merchant.0")
+	check(lt_a == Settlement.anchor_offset("market", "npc.town.0.merchant.0"),
+		"W16 anchors: a person stands in the same spot every day")
+	var lt_min := 999.0
+	var lt_points: Array = []
+	for lt_i in 8:
+		lt_points.append(Settlement.anchor_offset("market", "npc.test.%d" % lt_i))
+	for lt_i in lt_points.size():
+		check((lt_points[lt_i] as Vector2).length() <= 58.01, "W16 anchors: market anchors stay in the market")
+		for lt_j in range(lt_i + 1, lt_points.size()):
+			lt_min = minf(lt_min, (lt_points[lt_i] as Vector2).distance_to(lt_points[lt_j] as Vector2))
+	check(lt_min > 10.0, "W16 anchors: eight merchants never stack (min %.1f px)" % lt_min)
+	var lt_field_max := 0.0
+	var lt_gate_max := 0.0
+	for lt_i in 8:
+		lt_field_max = maxf(lt_field_max, Settlement.anchor_offset("fields", "npc.test.%d" % lt_i).length())
+		lt_gate_max = maxf(lt_gate_max, Settlement.anchor_offset("gate", "npc.test.%d" % lt_i).length())
+	check(lt_field_max > lt_gate_max, "W16 anchors: the fields spread wider than the gate")
+	# Palettes: two terrains colour their towns differently.
+	var lt_walls: Dictionary = {}
+	for lt_region_value in (Continent.generate(4242).get("regions", []) as Array):
+		var lt_region: Dictionary = lt_region_value
+		if bool(lt_region.get("capital", false)):
+			continue
+		var lt_spec4 := Towns.spec_for(lt_region, 4242)
+		if not (lt_spec4["buildings"] as Array).is_empty():
+			lt_walls[String(lt_region.get("terrain", ""))] = String(((lt_spec4["buildings"] as Array)[0] as Dictionary)["wall"])
+	var lt_distinct := {}
+	for lt_w in lt_walls.values():
+		lt_distinct[String(lt_w)] = true
+	check(lt_distinct.size() >= 3, "W16 palettes: the land colours its towns (%d tints)" % lt_distinct.size())

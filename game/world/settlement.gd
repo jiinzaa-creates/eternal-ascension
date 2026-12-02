@@ -31,6 +31,30 @@ const BUILDINGS := [
 	{"location": "forge", "size": Vector2(120, 90), "wall": "#3a2e28", "roof": "#5a3a2a"},
 ]
 
+## The street web of a settlement whose spec does not carry its
+## own: pairs of location keys joined by a walked street. Towns
+## generate their own (a main street and a lane); the capital,
+## the sect seats and founded sects walk this web. Routing is a
+## search over these edges, never a beeline and never a hub —
+## a body crosses town the way the streets run (W16).
+const DEFAULT_STREETS: Array = [
+	["gate", "training"], ["training", "forge"], ["forge", "sect_hall"],
+	["plaza", "tavern"], ["plaza", "market"], ["plaza", "shrine"],
+	["plaza", "forge"], ["market", "herb_garden"], ["market", "sect_hall"],
+	["tavern", "dorms"], ["tavern", "fields"], ["shrine", "herb_garden"],
+	["dorms", "fields"],
+]
+
+## How wide a body may stand from a location's centre and still
+## be *at* it. Every resident owns a personal anchor inside this
+## radius, hashed from their id, so a crowd at the market is a
+## scatter of people and not a stack on one pixel (W16).
+const ANCHOR_RADII := {
+	"plaza": 64.0, "market": 58.0, "tavern": 44.0, "dorms": 40.0,
+	"sect_hall": 52.0, "shrine": 46.0, "training": 78.0,
+	"fields": 110.0, "gate": 30.0, "herb_garden": 60.0, "forge": 40.0,
+}
+
 
 var buildings: Array = []
 ## Instance data: the market uses the constants above; towns are
@@ -39,12 +63,18 @@ var buildings: Array = []
 var display_name := SETTLEMENT_NAME
 var locations: Dictionary = LOCATIONS
 var buildings_spec: Array = BUILDINGS
+var streets: Array = DEFAULT_STREETS
+## Scales personal anchors to the settlement's size, so a
+## village's tight lots do not push neighbours into each other.
+var anchor_scale := 1.0
 
 
 func configure(spec: Dictionary) -> void:
 	display_name = String(spec.get("name", SETTLEMENT_NAME))
 	locations = spec.get("locations", LOCATIONS)
 	buildings_spec = spec.get("buildings", BUILDINGS)
+	streets = spec.get("streets", DEFAULT_STREETS)
+	anchor_scale = float(spec.get("anchor_scale", 1.0))
 
 
 func position_for(location: String) -> Vector2:
@@ -56,20 +86,60 @@ func has_location(location: String) -> bool:
 	return locations.has(location)
 
 
-## Every path in the market radiates from the plaza, so a body walking from one
-## named place to another goes through it rather than through a wall. Pure: it
-## reads the location graph and returns location ids, never positions.
+## A body walking from one named place to another follows the
+## streets: a breadth-first walk over the street web, so the
+## route is the town's own shape — down the main street, up the
+## shrine lane — never a beeline through a wall and never a
+## forced march through the plaza. Pure: it reads the street
+## graph and returns location ids, never positions.
 func route_from(from_location: String, to_location: String) -> Array:
-	var out: Array = []
-	if to_location == "":
-		return out
-	if from_location == "" or from_location == to_location or from_location == "plaza" \
-			or to_location == "plaza" or not locations.has(from_location) or not locations.has(to_location):
-		out.append(to_location)
-		return out
-	out.append("plaza")
-	out.append(to_location)
-	return out
+	if to_location == "" or not locations.has(to_location):
+		return []
+	if from_location == "" or from_location == to_location or not locations.has(from_location):
+		return [to_location]
+	var prev: Dictionary = {from_location: ""}
+	var frontier: Array = [from_location]
+	while not frontier.is_empty():
+		var cur := String(frontier.pop_front())
+		if cur == to_location:
+			break
+		for edge in streets:
+			var a := String((edge as Array)[0])
+			var b := String((edge as Array)[1])
+			var next := ""
+			if a == cur:
+				next = b
+			elif b == cur:
+				next = a
+			if next != "" and not prev.has(next) and locations.has(next):
+				prev[next] = cur
+				frontier.append(next)
+	if not prev.has(to_location):
+		return [to_location]
+	var route: Array = []
+	var at := to_location
+	while at != from_location and at != "":
+		route.push_front(at)
+		at = String(prev.get(at, ""))
+	return route
+
+
+## Where one named person stands at a location: a personal
+## anchor, hashed from their id and the place, inside the
+## place's standing radius. The same person stands in the same
+## spot every day; two people at the market stand apart (W16).
+static func anchor_offset(location: String, npc_id: String, scale: float = 1.0) -> Vector2:
+	var radius := float(ANCHOR_RADII.get(location, 36.0)) * scale
+	var h1 := Rng.mix_values(hash(npc_id), hash(location))
+	var h2 := Rng.mix_values(h1, 0x51ab27)
+	var angle := float(absi(h1) % 6283) / 1000.0
+	var frac := float(absi(h2) % 1000) / 1000.0
+	return Vector2(cos(angle), sin(angle)) * radius * (0.25 + 0.75 * frac)
+
+
+## A person's standing point at a location, anchor included.
+func anchor_for(location: String, npc_id: String) -> Vector2:
+	return position_for(location) + anchor_offset(location, npc_id, anchor_scale)
 
 
 ## Buildings become their own nodes in the Y-sorted world layer, so they can
@@ -79,7 +149,7 @@ func build_buildings(parent: Node) -> void:
 	for spec in buildings_spec:
 		var building := Building.new()
 		building.setup(
-			global_position + (LOCATIONS[String(spec["location"])] as Vector2),
+			global_position + (locations.get(String(spec["location"]), Vector2.ZERO) as Vector2),
 			spec["size"] as Vector2,
 			Color(String(spec["wall"])),
 			Color(String(spec["roof"])),
@@ -104,18 +174,22 @@ func building_for(location_id: String) -> Building:
 
 
 func _draw() -> void:
-	# Ground apron
-	draw_circle(Vector2.ZERO, 560.0, Color("#1d2a20", 0.55))
-
-	# Paths radiate from the plaza to every named location.
+	# The ground a town stands on (W16): no apron disc, no ring.
+	# Dirt lives where feet go — along the streets, in a worn
+	# ellipse at the plaza, and in a swept apron at every door.
+	for edge in streets:
+		var a: Vector2 = locations.get(String((edge as Array)[0]), Vector2.ZERO)
+		var b: Vector2 = locations.get(String((edge as Array)[1]), Vector2.ZERO)
+		draw_line(a, b, Color("#333f30", 0.85), 34.0)
+		draw_line(a, b, Color("#414f3a", 0.9), 22.0)
 	for key in locations.keys():
-		var offset: Vector2 = locations[key]
-		if offset == Vector2.ZERO:
-			continue
-		draw_line(Vector2.ZERO, offset, Color("#3a4536"), 24.0)
-	draw_circle(Vector2.ZERO, 150.0, Color("#2b362b"))
-	draw_arc(Vector2.ZERO, 150.0, 0.0, TAU, 48, Color("#45543f"), 3.0)
-	draw_circle(Vector2.ZERO, 18.0, Color("#4a5c46"))
+		var at: Vector2 = locations[key]
+		draw_circle(at, 44.0, Color("#2c382a", 0.5))
+	var plaza: Vector2 = locations.get("plaza", Vector2.ZERO)
+	draw_set_transform(plaza, 0.0, Vector2(1.35, 1.0))
+	draw_circle(Vector2.ZERO, 105.0, Color("#2e3d2c"))
+	draw_circle(Vector2.ZERO, 16.0, Color("#4a5c46"))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	# Buildings are drawn by Building nodes in the Y-sorted layer, not here.
 

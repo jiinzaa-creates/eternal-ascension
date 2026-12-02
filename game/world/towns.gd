@@ -10,6 +10,15 @@ extends RefCounted
 ## location graph so resident NPC routines resolve exactly as they do
 ## at the Azure Cloud Market; only the buildings and services differ.
 
+## Terrain tints for town buildings (W16), keyed by the region's
+## terrain name; unknown country keeps the capital's colours.
+const TINTS := {
+	"frost": "#b8c8d8", "snow": "#b8c8d8", "desert": "#d8b878",
+	"marsh": "#5a7050", "swamp": "#5a7050", "forest": "#4a6a42",
+	"mountains": "#8a8f9a", "highlands": "#9aa08e", "coast": "#7aa0a8",
+	"shore": "#7aa0a8", "plains": "#a89878", "steppe": "#b0a068",
+}
+
 const SIZES := {
 	"village": {"scale": 0.72, "buildings": ["tavern", "market", "dorms"],
 		"services": ["merchant"],
@@ -62,25 +71,65 @@ static func spec_for(region: Dictionary, seed_value: int) -> Dictionary:
 			break
 	var centre := Vector2(origin + local) * Continent.CHUNK_PX + Vector2(512, 512)
 
+	# The street plan (W16): a main street and a shrine lane in a
+	# seeded frame. Orientation and two mirror flips give eight
+	# town shapes before jitter, and the lots sit ON the street —
+	# the gate at its end, the hall at the far lot, trade and
+	# lodging as frontage, the fields beyond the built edge. No
+	# two towns share the capital's ring, or each other's.
+	var along := Vector2(1, 0)
+	var perp := Vector2(0, 1)
+	if r.randi_range(0, 1) == 1:
+		along = Vector2(0, 1)
+		perp = Vector2(1, 0)
+	var flip_a := 1.0 if r.randi_range(0, 1) == 0 else -1.0
+	var flip_p := 1.0 if r.randi_range(0, 1) == 0 else -1.0
+	var lots := {
+		"plaza": Vector2(0, 0),
+		"market": Vector2(-120, -100),
+		"tavern": Vector2(150, 100),
+		"forge": Vector2(300, -100),
+		"dorms": Vector2(-300, 100),
+		"sect_hall": Vector2(470, -120),
+		"fields": Vector2(-450, -210),
+		"shrine": Vector2(90, -310),
+		"training": Vector2(250, 215),
+		"herb_garden": Vector2(-215, -290),
+		"gate": Vector2(620, 0),
+	}
 	var locations: Dictionary = {}
-	for key in Settlement.LOCATIONS.keys():
-		var base: Vector2 = Settlement.LOCATIONS[key]
-		var jitter := Vector2(r.randf_range(-26.0, 26.0), r.randf_range(-26.0, 26.0))
-		locations[key] = base * scale + (jitter if key != "plaza" else Vector2.ZERO)
+	for key in lots.keys():
+		var lot: Vector2 = lots[key]
+		var point := along * (lot.x * flip_a) + perp * (lot.y * flip_p)
+		var jitter := Vector2(r.randf_range(-14.0, 14.0), r.randf_range(-14.0, 14.0))
+		locations[key] = point * scale + (jitter if key != "plaza" else Vector2.ZERO)
+	var streets: Array = [
+		["fields", "dorms"], ["dorms", "market"], ["market", "plaza"],
+		["plaza", "tavern"], ["tavern", "forge"], ["forge", "sect_hall"],
+		["sect_hall", "gate"], ["plaza", "shrine"], ["shrine", "herb_garden"],
+		["market", "herb_garden"], ["tavern", "training"], ["forge", "training"],
+	]
 
+	var terrain := String(region.get("terrain", ""))
 	var buildings: Array = []
 	for building in Settlement.BUILDINGS:
 		if not (size_def["buildings"] as Array).has(String(building["location"])):
 			continue
 		var copy: Dictionary = building.duplicate()
 		copy["size"] = (building["size"] as Vector2) * scale
+		# The land colours its town (W16): every wall and roof is
+		# pulled toward the terrain's tint, so a frost town reads
+		# pale and a marsh town moss-dark at a glance.
+		if TINTS.has(terrain):
+			var tint := Color(String(TINTS[terrain]))
+			copy["wall"] = "#" + Color(String(copy["wall"])).lerp(tint, 0.30).to_html(false)
+			copy["roof"] = "#" + Color(String(copy["roof"])).lerp(tint, 0.42).to_html(false)
 		buildings.append(copy)
 
 	# Lawless country keeps a second market: marsh and desert
 	# towns, and any town on the far rim, run a black stall
 	# beside the honest one.
 	var services: Array = (size_def["services"] as Array).duplicate()
-	var terrain := String(region.get("terrain", ""))
 	if (terrain == "marsh" or terrain == "desert" or int(region.get("tier", 1)) >= 4) \
 			and not services.has("black_market"):
 		services.append("black_market")
@@ -91,6 +140,8 @@ static func spec_for(region: Dictionary, seed_value: int) -> Dictionary:
 		"size": size,
 		"centre": centre,
 		"locations": locations,
+		"streets": streets,
+		"anchor_scale": scale,
 		"buildings": buildings,
 		"services": services,
 		"residents": (size_def["residents"] as Array).duplicate(),

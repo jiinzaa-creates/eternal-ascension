@@ -122,6 +122,8 @@ var storage_index := 0
 ## Forge screen: recipes, refinement and breaking gear down. Three modes, one
 ## cursor, frozen play so a swing never falls on the anvil.
 var crafting: Crafting
+## Fields give once a day per settlement (W16): site id -> day.
+var field_gather_day: Dictionary = {}
 var forge_open := false
 var forge_mode := 0
 var forge_enchant_item := ""
@@ -492,19 +494,11 @@ func _spawn_town(spec: Dictionary) -> void:
 	var owned: Dictionary = {"node": node, "npcs": [], "items": []}
 	towns_active[index] = owned
 
-	# A door for every building, as at the market.
+	# A working door for every building, as at the market (W16).
 	for building_spec in spec["buildings"]:
-		var location := String(building_spec["location"])
-		var building := node.building_for(location)
-		if building == null:
-			continue
-		var door := Interactable.new()
-		door.setup_door("door.town.%d.%s" % [index, location],
-			"%s door" % location.capitalize(), building)
-		door.position = building.global_position + Vector2(0, (building_spec["size"] as Vector2).y * 0.5 + 8.0)
-		world.add_child(door)
-		interactables.append(door)
-		(owned["items"] as Array).append(door)
+		_add_building_door(node, building_spec,
+			"door.town.%d.%s" % [index, String(building_spec["location"])],
+			"town.%d" % index, owned["items"])
 
 	if (spec["services"] as Array).has("forge"):
 		var forge := Interactable.new()
@@ -607,17 +601,9 @@ func _spawn_seat(spec: Dictionary) -> void:
 	seats_active[sect_id] = owned
 
 	for building_spec in spec["buildings"]:
-		var location := String(building_spec["location"])
-		var building := node.building_for(location)
-		if building == null:
-			continue
-		var door := Interactable.new()
-		door.setup_door("door.sect.%s.%s" % [sect_id.trim_prefix("sect."), location],
-			"%s door" % location.capitalize(), building)
-		door.position = building.global_position + Vector2(0, (building_spec["size"] as Vector2).y * 0.5 + 8.0)
-		world.add_child(door)
-		interactables.append(door)
-		(owned["items"] as Array).append(door)
+		_add_building_door(node, building_spec,
+			"door.sect.%s.%s" % [sect_id.trim_prefix("sect."), String(building_spec["location"])],
+			sect_id, owned["items"])
 
 	# The gate board: who holds this seat, what they believe, who stands
 	# with them and who stands against. Holders are read from the living
@@ -847,6 +833,9 @@ func _make_npc(id: String, display: String, role: String, sect: String, realm: i
 	npc.apply_ai(archetype.get("ai", {}))
 	world.add_child(npc)
 	npc.global_position = home_settlement.position_for("plaza") + offset
+	# A body starts where its day says it should be, at its own
+	# anchor — not in a pile on the plaza (W16).
+	npc.snap_to_schedule()
 	npcs.append(npc)
 	_npc_names[id] = display
 	_npc_index += 1
@@ -976,17 +965,10 @@ func _spawn_interactables() -> void:
 	# Night lighting: the shrine and the rifts stay readable after dusk.
 	lighting.add_light(world, shrine.position, Color("#ffd9a0"), 220.0, 0.9)
 
-	# A door for every building, at the doorway the building draws.
+	# A working door for every building, at the doorway the
+	# building draws (W16).
 	for spec in Settlement.BUILDINGS:
-		var location := String(spec["location"])
-		var building := settlement.building_for(location)
-		if building == null:
-			continue
-		var door := Interactable.new()
-		door.setup_door("door.%s" % location, "%s door" % location.capitalize(), building)
-		door.position = building.global_position + Vector2(0, (spec["size"] as Vector2).y * 0.5 + 8.0)
-		world.add_child(door)
-		interactables.append(door)
+		_add_building_door(settlement, spec, "door.%s" % String(spec["location"]), "capital")
 
 	# Containers: one-shot loot, deterministic from their stable id.
 	var crate_spots := [
@@ -2153,6 +2135,118 @@ func _auction_bid(index: int) -> void:
 
 ## The inn restores the body and, if the purse allows, mends worn gear too. A
 ## rest the player cannot afford is refused whole: no partial healing.
+## What a building's door does (W16), by location and settlement:
+## [service, site, label]. A serviced door works — the market
+## trades, the tavern beds you down, the dorms sleep you free,
+## the forge fires, the fields give, the hall reports. A
+## building with no service keeps the open/close toggle.
+func _door_plan(location: String, site_prefix: String) -> Array:
+	match location:
+		"market":
+			if site_prefix == "capital":
+				return ["shop", "shop.market", "Market — trade"]
+			if site_prefix.begins_with("town."):
+				return ["shop", "shop." + site_prefix, "Market — trade"]
+		"tavern":
+			return ["inn", "", "Tavern — rest at the inn"]
+		"dorms":
+			return ["rest", "", "Dorms — sleep"]
+		"forge":
+			return ["forge", "", "Forge — craft or refine"]
+		"fields":
+			return ["gather", "fields." + site_prefix, "Fields — gather the day's herbs"]
+		"sect_hall":
+			return ["hall", site_prefix, "Hall — enter"]
+	return ["", "", "%s door" % location.capitalize()]
+
+
+## One door on one building, serviced per the plan above.
+func _add_building_door(node: Settlement, building_spec: Dictionary,
+		door_id: String, site_prefix: String, owned_items: Array = []) -> void:
+	var location := String(building_spec["location"])
+	var building := node.building_for(location)
+	if building == null:
+		return
+	var plan := _door_plan(location, site_prefix)
+	var door := Interactable.new()
+	door.setup_door(door_id, String(plan[2]), building, String(plan[0]), String(plan[1]))
+	door.position = building.global_position + Vector2(0, (building_spec["size"] as Vector2).y * 0.5 + 8.0)
+	world.add_child(door)
+	interactables.append(door)
+	owned_items.append(door)
+
+
+## A serviced door is used, not toggled (W16).
+func _use_building_door(node: Interactable) -> void:
+	match node.door_service:
+		"shop":
+			_open_shop(node.door_site)
+		"inn":
+			_rest_at_inn()
+		"rest":
+			_rest_at_dorms()
+		"forge":
+			_open_forge()
+		"gather":
+			_gather_fields(node.door_site)
+		"hall":
+			Bus.toast.emit(_hall_line(node.door_site))
+
+
+## The dorms' bargain: sleep is free, but nobody mends your gear.
+func _rest_at_dorms() -> void:
+	player.hp = player.hp_max
+	cultivation_restore()
+	Clock.advance(8.0)
+	Bus.player_stats_changed.emit()
+	Bus.toast.emit("You sleep in the dorms for eight hours and wake restored.")
+
+
+## The fields give once a day: two herbs and the herbalist's practice.
+func _gather_fields(site: String) -> void:
+	if int(field_gather_day.get(site, -1)) == Clock.day:
+		Bus.toast.emit("The fields have given what they can today.")
+		return
+	field_gather_day[site] = Clock.day
+	for i in 2:
+		var herb := _make_herb()
+		player.inventory = Items.add_to_inventory(player.inventory, herb)
+		Bus.item_picked.emit(herb)
+	Bus.toast.emit("You gather two spirit herbs from the fields.")
+	_report_quests("collect", "spirit_herb", 2)
+	var practice := Professions.award(Game.professions, "profession.herbalist")
+	if bool(practice.get("leveled", false)):
+		Bus.toast.emit("Herbalist rank: %s." % Professions.rank_name(int(practice.get("level", 0))))
+
+
+## What the hall has to say for itself: a town reports its living
+## state, a sect seat its master and creed, the capital its market.
+func _hall_line(site: String) -> String:
+	if site == "capital":
+		var line := SettlementState.state_line(
+			SettlementState.record_for(Game.settlement_states, "capital"))
+		return "Azure Cloud Market — %s." % (line if line != "" else "steady · orderly")
+	if site.begins_with("town."):
+		var index := int(site.get_slice(".", 1))
+		for spec in town_specs:
+			if int(spec.get("region_index", -1)) == index:
+				var region := Continent.region_by_index(continent, index)
+				var line := SettlementState.state_line(SettlementState.record_for(
+					Game.settlement_states, SettlementState.id_for_region(region)))
+				return "%s — %s." % [String(spec.get("name", "Town")),
+					line if line != "" else "a quiet town"]
+		return "The hall is quiet."
+	if site.begins_with("sect."):
+		var sect := Sects.sect(site)
+		var lead: Dictionary = Game.sect_leadership.get(site, {})
+		var master := String(lead.get("master_name", ""))
+		if master == "":
+			master = String(sect.get("master", ""))
+		return "%s — Master %s. %s" % [String(sect.get("name", site)), master,
+			String(sect.get("philosophy", ""))]
+	return "The hall is quiet."
+
+
 func _rest_at_inn() -> void:
 	var cost := Economy.rest_cost()
 	if not Economy.can_afford(Game.spirit_stones, cost):
@@ -7105,16 +7199,9 @@ func _spawn_founded_site(key: String, site: Dictionary) -> void:
 	var owned: Dictionary = {"node": node, "items": []}
 	founded_sites_active[key] = owned
 	for building_spec in buildings:
-		var location := String(building_spec["location"])
-		var building := node.building_for(location)
-		if building == null:
-			continue
-		var door := Interactable.new()
-		door.setup_door("door.founded.%s.%s" % [key, location], "%s door" % location.capitalize(), building)
-		door.position = building.global_position + Vector2(0, (building_spec["size"] as Vector2).y * 0.5 + 8.0)
-		world.add_child(door)
-		interactables.append(door)
-		(owned["items"] as Array).append(door)
+		_add_building_door(node, building_spec,
+			"door.founded.%s.%s" % [key, String(building_spec["location"])],
+			"founded." + key, owned["items"])
 	var doctrine := PlayerSect.doctrine(String(sect.get("doctrine", "")))
 	var gate := Interactable.new()
 	gate.setup_examine("founded.gate." + key, "%s — gate board" % String(sect.get("name", "Your sect")),
@@ -10414,6 +10501,9 @@ func _use_interactable(node: Interactable) -> void:
 		Interactable.Kind.ALTAR:
 			_claim_inheritance()
 		Interactable.Kind.DOOR:
+			if node.door_service != "":
+				_use_building_door(node)
+				return
 			node.open = not node.open
 			if node.building != null:
 				node.building.set_interior_open(node.open)

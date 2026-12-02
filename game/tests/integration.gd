@@ -1563,13 +1563,19 @@ func _run() -> void:
 	check(player.technique_ids.has("tech.blood.crimson_moon"), "reading a manual teaches its technique")
 	check(manual_node.used and not manual_node.can_interact(), "a studied manual is spent")
 
-	check(not door.open, "doors start closed")
+	check(door.door_service != "", "the settlement's doors work (W16)")
+	# The capital's own doors are all serviced now; the open/close
+	# toggle survives on unserviced doors — prove it on one.
+	var plain_door := Interactable.new()
 	var door_building: Building = door.building
-	main._use_interactable(door)
-	check(door.open, "a door opens")
+	plain_door.setup_door("door.test.plain", "Plain door", door_building)
+	check(not plain_door.open, "doors start closed")
+	main._use_interactable(plain_door)
+	check(plain_door.open, "a door opens")
 	check(door_building.interior_open, "an open door exposes the interior")
-	main._use_interactable(door)
-	check(not door.open and not door_building.interior_open, "a door closes again")
+	main._use_interactable(plain_door)
+	check(not plain_door.open and not door_building.interior_open, "a door closes again")
+	plain_door.free()
 
 	var toasts_before: int = _toasts.size()
 	main._use_interactable(inspectable)
@@ -1778,8 +1784,8 @@ func _run() -> void:
 	check(some_npc.simulated, "NPCs wake when the player returns")
 	var expected_activity := String(some_npc.resolve_schedule(int(Clock.hour)).get("activity", ""))
 	check(some_npc.current_activity == expected_activity, "a woken NPC is doing what the schedule says now")
-	check(some_npc.global_position.distance_to(main.settlement.position_for(some_npc.current_location)) < 40.0,
-		"a woken NPC stands where the schedule puts them")
+	check(some_npc.global_position.distance_to(main.settlement.anchor_for(some_npc.current_location, some_npc.npc_id)) < 40.0,
+		"a woken NPC stands where the schedule puts them — at their own anchor (W16)")
 
 	# Resources regrow while their chunk is unloaded, and the player hears about it.
 	var herb: Interactable = null
@@ -7656,6 +7662,40 @@ func _run() -> void:
 	check(String(DeedMemory.latest(Game.deed_memory, "capital").get("kind", "")) == "relief",
 		"F11 save/load: the town's memory of you survives the round trip")
 	Save.delete_slot(98)
+
+	# --- W16: living towns ------------------------------------------------
+	# Stand in a town and look at it: streets in the spec, doors
+	# that work, and residents who are not standing on each other.
+	var w16_spec: Dictionary = main.town_specs[0]
+	var w16_index := int(w16_spec["region_index"])
+	var w16_hour := Clock.hour
+	Clock.hour = 10.0
+	player.global_position = w16_spec["centre"]
+	main._tick_towns()
+	check(main.towns_active.has(w16_index), "W16: the town streams in around the player")
+	if main.towns_active.has(w16_index):
+		var w16_owned: Dictionary = main.towns_active[w16_index]
+		var w16_node: Settlement = w16_owned["node"]
+		check(not w16_node.streets.is_empty(), "W16: the town is laid out on streets")
+		var w16_services: Dictionary = {}
+		for w16_item in (w16_owned["items"] as Array):
+			var w16_door := w16_item as Interactable
+			if w16_door != null and w16_door.kind == Interactable.Kind.DOOR and w16_door.door_service != "":
+				w16_services[w16_door.door_service] = w16_door.door_site
+		check(String(w16_services.get("shop", "")) == "shop.town.%d" % w16_index,
+			"W16: the market door trades with the town's own shop")
+		check(w16_services.has("inn") and w16_services.has("rest"),
+			"W16: the tavern beds and the dorms sleep")
+		var w16_min := 9999.0
+		var w16_bodies: Array = w16_owned["npcs"]
+		for w16_i in w16_bodies.size():
+			for w16_j in range(w16_i + 1, w16_bodies.size()):
+				w16_min = minf(w16_min, (w16_bodies[w16_i] as Npc).global_position.distance_to(
+					(w16_bodies[w16_j] as Npc).global_position))
+		check(w16_bodies.size() >= 4 and w16_min > 10.0,
+			"W16: %d residents, none standing on another (min %.1f px)" % [w16_bodies.size(), w16_min])
+		main._despawn_town(w16_index, true)
+	Clock.hour = w16_hour
 
 	main.queue_free()
 	await get_tree().process_frame

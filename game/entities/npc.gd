@@ -691,7 +691,17 @@ func _set_destination(location: String) -> void:
 	_route_index = 0
 	if route.is_empty():
 		route = [location]
-	target = settlement.position_for(String(route[0]))
+	target = _point_for(0, location)
+
+
+## A route point: street nodes are walked through at their
+## centre, but the final point is the person's own anchor at
+## the destination — nobody's day ends standing on the exact
+## same pixel as everyone else with their job (W16).
+func _point_for(route_index: int, final_location: String) -> Vector2:
+	if route_index >= route.size() - 1:
+		return settlement.anchor_for(final_location, npc_id)
+	return settlement.position_for(String(route[route_index]))
 
 
 func _advance_route() -> void:
@@ -700,7 +710,7 @@ func _advance_route() -> void:
 	if global_position.distance_to(target) > 14.0:
 		return
 	_route_index += 1
-	target = settlement.position_for(String(route[_route_index]))
+	target = _point_for(_route_index, current_location)
 
 
 func sleep() -> void:
@@ -736,7 +746,7 @@ func snap_to_schedule() -> void:
 	current_location = String(entry.get("location", "plaza"))
 	current_activity = String(entry.get("activity", "idle"))
 	route = []
-	target = settlement.position_for(current_location)
+	target = settlement.anchor_for(current_location, npc_id)
 	global_position = target
 	_last_hour = int(Clock.hour)
 	_last_weekday = Clock.weekday()

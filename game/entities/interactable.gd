@@ -19,6 +19,12 @@ var item_seed: int = 0
 ## Doors only: whether the door is currently open, and the building it belongs to.
 var open := false
 var building: Building = null
+## Doors only (W16): the service this building actually offers —
+## "shop", "inn", "rest", "forge", "gather" or "hall" — and the
+## site id the service acts on. A serviced door *works*; an
+## unserviced one keeps the open/close toggle.
+var door_service := ""
+var door_site := ""
 ## Manuals only: the technique the manual teaches, or the passive it awakens.
 var manual_technique := ""
 var manual_passive := ""
@@ -42,9 +48,12 @@ func setup(kind_value: int, id_value: String, label_value: String) -> void:
 	add_to_group("interactable")
 
 
-func setup_door(id_value: String, label_value: String, door_building: Building) -> void:
+func setup_door(id_value: String, label_value: String, door_building: Building,
+		service: String = "", site: String = "") -> void:
 	setup(Kind.DOOR, id_value, label_value)
 	building = door_building
+	door_service = service
+	door_site = site
 
 
 func setup_container(id_value: String, label_value: String, seed_value: int) -> void:
@@ -184,6 +193,8 @@ func display_label() -> String:
 	if kind == Kind.HERB and used:
 		return "Picked clean"
 	if kind == Kind.DOOR:
+		if door_service != "":
+			return label
 		return "%s — close" % label if open else "%s — open" % label
 	if kind == Kind.CONTAINER and used:
 		return "Searched %s" % label
