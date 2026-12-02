@@ -62,6 +62,44 @@ static func graph(town_specs: Array, seat_specs: Array, capital_pos: Vector2) ->
 				continue
 			seen[key] = true
 			edges.append({"a": id, "b": other, "length": float(others[i]["d"])})
+	# A two-nearest web can strand whole corners of the
+	# continent — Phase F (W15) found eight places no road
+	# reached on the live seed. Bridge the components: the
+	# capital's country absorbs the nearest outsider by one
+	# road at a time until the map is one country.
+	while true:
+		var component: Dictionary = {"capital": true}
+		var frontier: Array = ["capital"]
+		while not frontier.is_empty():
+			var cur := String(frontier.pop_front())
+			for edge_value in edges:
+				var edge: Dictionary = edge_value
+				var next := ""
+				if String(edge["a"]) == cur:
+					next = String(edge["b"])
+				elif String(edge["b"]) == cur:
+					next = String(edge["a"])
+				if next != "" and not component.has(next):
+					component[next] = true
+					frontier.append(next)
+		if component.size() >= nodes.size():
+			break
+		var best_a := ""
+		var best_b := ""
+		var best_d := INF
+		for a_value in component:
+			for b_value in nodes:
+				if component.has(String(b_value)):
+					continue
+				var d := (nodes[String(a_value)]["position"] as Vector2).distance_to(
+					nodes[String(b_value)]["position"] as Vector2)
+				if d < best_d:
+					best_d = d
+					best_a = String(a_value)
+					best_b = String(b_value)
+		if best_a == "":
+			break
+		edges.append({"a": best_a, "b": best_b, "length": best_d})
 	return {"nodes": nodes, "edges": edges}
 
 

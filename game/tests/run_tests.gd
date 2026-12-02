@@ -5627,6 +5627,22 @@ func _phase_f_tests() -> void:
 				seen[int(n_value)] = true
 				queue.append(int(n_value))
 	check(seen.size() == regions.size(), "F1 connectivity: every region is reachable from the capital (%d/%d)" % [seen.size(), regions.size()])
+	# F1 roads: on three worlds, every place paths to the capital.
+	for f1_seed in [4242, 8814237719, 7]:
+		var f1_continent := Continent.generate(f1_seed)
+		var f1_towns := Towns.specs(f1_continent, f1_seed)
+		var f1_capital_region: Dictionary = {}
+		for f1_r_value in f1_continent.get("regions", []):
+			if bool((f1_r_value as Dictionary).get("capital", false)):
+				f1_capital_region = f1_r_value
+		var f1_capital_pos := Vector2(Continent.chunk_origin(f1_capital_region["coord"])) * Continent.CHUNK_PX + Vector2(512, 512)
+		var f1_graph := Roads.graph(f1_towns, SectSeats.specs(f1_continent, f1_seed, f1_capital_pos), f1_capital_pos)
+		var f1_all := true
+		for f1_id_value in (f1_graph["nodes"] as Dictionary):
+			var f1_id := String(f1_id_value)
+			if f1_id != "capital" and Roads.path(f1_graph, "capital", f1_id).is_empty():
+				f1_all = false
+		check(f1_all, "F1 connectivity: seed %d's roads reach every place" % f1_seed)
 	# F2 — identity: every region of three worlds is fully named.
 	for seed_try in [1, 7, 42]:
 		var c2 := Continent.generate(seed_try)
