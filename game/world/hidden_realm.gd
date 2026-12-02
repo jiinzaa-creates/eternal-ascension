@@ -51,6 +51,24 @@ var spawn_points: Array = []
 var entry_cell := Vector2i(0, 3)
 var altar_cell := Vector2i(4, 0)
 var cleared := false
+## Dungeon mode (W9): an overworld cave or ruin, not a rift —
+## no altar, no warden gate, a secret room and an optional boss.
+var dungeon_kind := ""
+var dungeon_boss_species := ""
+var secret_cell := Vector2i(-1, -1)
+var secret_found := false
+const DUNGEON_LORE := {
+	"cave": [
+		"Claw marks score the stone at shoulder height — something laired here long before the beasts outside were born.",
+		"A pilgrim's tally, cut and cut again: forty-one notches, then the knife marks stop mid-stroke.",
+		"Bones, sorted. Whoever denned here ate with more order than most men keep.",
+	],
+	"ruin": [
+		"The inscription names a sect that no living roll remembers. The last character is a warning, worn smooth by thumbs.",
+		"A mural of a market day: stalls, scales, a child stealing plums. The paint survived what the people did not.",
+		"Someone stacked these stones again after the fall, course by course, and stopped one course from the top.",
+	],
+}
 ## Whether this visit puts the tomb's warden on guard. The scene root clears it
 ## when the warden is already dead in this save.
 var spawn_warden := true
@@ -63,10 +81,13 @@ var entity_parent: Node = null
 var detached: Array = []
 
 
-func generate(seed_value: int, wanted_template: String = "", wanted_family: String = "", realm_instance_id: String = "") -> void:
+func generate(seed_value: int, wanted_template: String = "", wanted_family: String = "", realm_instance_id: String = "", wanted_dungeon: String = "") -> void:
 	realm_seed = seed_value
 	instance_id = realm_instance_id
 	family_id = wanted_family
+	dungeon_kind = wanted_dungeon
+	secret_cell = Vector2i(-1, -1)
+	secret_found = false
 	family = HiddenRealms.family(family_id) if family_id != "" else {}
 	if not family.is_empty() and wanted_template == "":
 		wanted_template = String(family.get("template", ""))
@@ -100,6 +121,12 @@ func generate(seed_value: int, wanted_template: String = "", wanted_family: Stri
 		enemies_per_room = clampi(int(family.get("enemies_per_room", enemies_per_room)), 1, 6)
 		enemy_roster = (family.get("enemy_roster", enemy_roster) as Array).duplicate()
 		warden_id = String(family.get("warden", warden_id))
+	if dungeon_kind != "":
+		# A dungeon is a place, not a trial: no altar, its own
+		# table, a lower scorch.
+		altar_enabled = false
+		loot_table = "chest.cave" if dungeon_kind == "cave" else "chest.ruin"
+		hazard_dps = 5.0
 	_biome_id = String(FAMILY_BIOMES.get(family_id, "biome.ashen"))
 	_floor_tex = null
 	_floor_tex2 = null
@@ -127,13 +154,58 @@ func generate(seed_value: int, wanted_template: String = "", wanted_family: Stri
 		altar_cell = Vector2i(cols - 1, 0)
 
 	_assign_kinds(r)
+	if dungeon_kind != "":
+		_mark_dungeon_rooms()
 	_build_links(r)
 	_build_hazards(r)
 	_build_interactables()
 	_spawn_enemies(r)
 	_spawn_warden()
+	_spawn_dungeon_boss()
 	_dress_rooms(r)
 	queue_redraw()
+
+
+## The dungeon's shape (W9): the far room becomes the boss's
+## treasure room, and the combat cell farthest from the entry
+## becomes the secret room — reachable like every room, but
+## its corridors are never drawn.
+func _mark_dungeon_rooms() -> void:
+	kinds[altar_cell] = "treasure"
+	var best := Vector2i(-1, -1)
+	var best_distance := -1
+	for cell in cells:
+		if cell == entry_cell or cell == altar_cell:
+			continue
+		if String(kinds[cell]) != "combat":
+			continue
+		var distance := absi(cell.x - entry_cell.x) + absi(cell.y - entry_cell.y)
+		if distance > best_distance:
+			best_distance = distance
+			best = cell
+	if best != Vector2i(-1, -1):
+		secret_cell = best
+		kinds[best] = "secret"
+
+
+## The boss is optional by construction (W9): he stands over
+## the far room's chest, and the exit is behind the player.
+func _spawn_dungeon_boss() -> void:
+	if dungeon_kind == "":
+		return
+	var at := cell_center(altar_cell) + Vector2(0, 60)
+	if dungeon_boss_species != "":
+		var boss := spawn_beast(dungeon_boss_species, at, enemy_ilvl)
+		if boss != null:
+			boss.make_elite()
+			return
+	var body := Dummy.new()
+	body.ilvl = enemy_ilvl + 1
+	body.position = at
+	_attach(body)
+	body.set_archetype("brawler")
+	body.display_name = "Ruin Revenant" if dungeon_kind == "ruin" else "Cave Horror"
+	body.make_elite(1.8, 1.18, 1.35)
 
 
 func _assign_kinds(r: RandomNumberGenerator) -> void:
@@ -271,9 +343,15 @@ func _build_hazards(r: RandomNumberGenerator) -> void:
 			continue
 		var center := cell_center(cell)
 		var offset := Vector2(r.randf_range(-90.0, 90.0), r.randf_range(-70.0, 70.0))
+		# Dungeons breathe poison as well as scorch (W9): every
+		# second vent works the status in instead of burning.
+		var hazard_kind := "dps"
+		if dungeon_kind != "" and hazards.size() % 2 == 1:
+			hazard_kind = "poison"
 		hazards.append({
 			"rect": Rect2(center + offset - Vector2(48, 48), Vector2(96, 96)),
-			"dps": hazard_dps,
+			"dps": 3.0 if hazard_kind == "poison" else hazard_dps,
+			"kind": hazard_kind,
 		})
 
 
@@ -301,6 +379,34 @@ func _build_interactables() -> void:
 			chest.position = cell_center(cell) + Vector2(0, -40)
 			_attach(chest)
 			interactables.append(chest)
+
+	if dungeon_kind != "":
+		# The secret room's prize (W9).
+		if secret_cell != Vector2i(-1, -1):
+			var secret_chest := Interactable.new()
+			var secret_id := "realm.chest.%d.%d" % [secret_cell.x, secret_cell.y]
+			if instance_id != "":
+				secret_id = "%s.chest.%d.%d" % [instance_id, secret_cell.x, secret_cell.y]
+			secret_chest.setup(Interactable.Kind.CHEST, secret_id, "Hidden Chest")
+			secret_chest.position = cell_center(secret_cell) + Vector2(0, -40)
+			_attach(secret_chest)
+			interactables.append(secret_chest)
+		# Lore: two rooms carry the place's memory, readable
+		# through the standing examine path.
+		var lore: Array = DUNGEON_LORE.get(dungeon_kind, [])
+		var placed := 0
+		for cell in cells:
+			if placed >= 2 or lore.is_empty():
+				break
+			if String(kinds[cell]) != "combat":
+				continue
+			var examine := Interactable.new()
+			examine.setup(Interactable.Kind.EXAMINE, "%s.lore.%d.%d" % [instance_id, cell.x, cell.y], "Weathered Markings")
+			examine.examine_text = String(lore[(absi(cell.x) * 7 + absi(cell.y) * 3 + placed) % lore.size()])
+			examine.position = cell_center(cell) + Vector2(60, 30)
+			_attach(examine)
+			interactables.append(examine)
+			placed += 1
 
 
 ## The realm's guards are not one uniform body: the roster is fixed, so the mix
@@ -427,10 +533,24 @@ func mark_cleared() -> void:
 ## Total damage per second from hazards covering a world position.
 func hazard_dps_at(world_position: Vector2) -> float:
 	for hazard in hazards:
-		var rect: Rect2 = hazard["rect"]
+		var entry: Dictionary = hazard
+		if String(entry.get("kind", "dps")) != "dps":
+			continue
+		var rect: Rect2 = entry["rect"]
 		if rect.has_point(world_position):
-			return float(hazard["dps"])
+			return float(entry["dps"])
 	return 0.0
+
+
+## The status a hazard at a position works into the body, if
+## it is a vent rather than a scorch (W9). "" for clean air.
+func hazard_status_at(world_position: Vector2) -> String:
+	for hazard in hazards:
+		var entry: Dictionary = hazard
+		if String(entry.get("kind", "dps")) == "poison" \
+				and (entry["rect"] as Rect2).has_point(world_position):
+			return "poison"
+	return ""
 
 
 ## Rubble and growth, seeded like everything else in the realm: two
@@ -463,6 +583,10 @@ func _draw() -> void:
 	# Corridors first, rooms on top: openings read as doorways.
 	var border := Color(String(palette.get("border", "#3b3350")))
 	for link in links:
+		# The secret room's passages are not drawn (W9): the
+		# chamber reads as sealed until walked into.
+		if secret_cell != Vector2i(-1, -1) and (link[0] == secret_cell or link[1] == secret_cell):
+			continue
 		var a: Vector2 = cell_center(link[0])
 		var b: Vector2 = cell_center(link[1])
 		draw_line(a, b, border.darkened(0.25), 56.0)

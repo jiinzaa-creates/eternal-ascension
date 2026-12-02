@@ -76,6 +76,7 @@ func _ready() -> void:
 	_roads_tests()
 	_strongholds_tests()
 	_physical_occurrence_tests()
+	_dungeon_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -5388,6 +5389,48 @@ func _physical_occurrence_tests() -> void:
 	check(not region5.is_empty(), "the test region exists")
 
 
+func _dungeon_tests() -> void:
+	print("[dungeons] caves and ruins with insides (W9)")
+	check(not HiddenRealms.template("template.dungeon_cave").is_empty(), "the cave template loads")
+	check(not HiddenRealms.template("template.dungeon_ruin").is_empty(), "the ruin template loads")
+	var realm := HiddenRealm.new()
+	realm.generate(4242, "template.dungeon_cave", "", "site.test_cave", "cave")
+	check(realm.all_rooms_reachable(), "every dungeon room is reachable")
+	check(realm.secret_cell != Vector2i(-1, -1), "the dungeon keeps a secret room")
+	check(String(realm.kinds[realm.secret_cell]) == "secret", "the secret room is marked")
+	var linked := false
+	for link_value in realm.links:
+		var link: Array = link_value
+		if link[0] == realm.secret_cell or link[1] == realm.secret_cell:
+			linked = true
+	check(linked, "the secret room is linked — hidden, not sealed off")
+	check(not realm.altar_enabled, "a dungeon has no inheritance altar")
+	var has_altar := false
+	var has_examine := false
+	var chest_count := 0
+	for node_value in realm.interactables:
+		var node := node_value as Interactable
+		if node.kind == Interactable.Kind.ALTAR:
+			has_altar = true
+		if node.kind == Interactable.Kind.EXAMINE:
+			has_examine = true
+		if node.kind == Interactable.Kind.CHEST:
+			chest_count += 1
+	check(not has_altar, "no altar stands in a dungeon")
+	check(has_examine, "the dungeon carries lore to read")
+	check(chest_count >= 2, "treasure and secret chests both stand (%d)" % chest_count)
+	var vent_found := false
+	for seed_try in [4242, 777, 99, 5150, 31415]:
+		var probe := HiddenRealm.new()
+		probe.generate(seed_try, "template.dungeon_cave", "", "site.test_cave", "cave")
+		for hazard_value in probe.hazards:
+			if String((hazard_value as Dictionary).get("kind", "")) == "poison":
+				vent_found = true
+		probe.free()
+	check(vent_found, "poison vents breathe in the dungeons")
+	realm.free()
+
+
 # ---------------------------------------------------------------- biomes ----
 
 func _biome_tests() -> void:
@@ -9312,7 +9355,7 @@ func _hidden_realm_tests() -> void:
 	add_child(realm)
 	realm.generate(4242)
 
-	check(HiddenRealms.templates().size() == 9, "the registry holds nine layouts")
+	check(HiddenRealms.templates().size() == 11, "the registry holds eleven layouts (nine realms, two dungeons)")
 	check(HiddenRealms.default_id() == "template.tomb", "the tomb remains the default")
 	check(String(HiddenRealms.default_template().get("name", "")) == "Tomb of the Hollow Moon",
 		"the default template resolves")

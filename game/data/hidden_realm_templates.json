@@ -135,6 +135,36 @@
       "enemies_per_room": 2,
       "enemy_roster": ["brawler", "sentinel", "skirmisher"],
       "warden": "boss.forbidden_domain"
+    },
+    {
+      "id": "template.dungeon_cave",
+      "name": "Hollow Cave",
+      "cols": 3,
+      "rows": 3,
+      "entry": "southwest",
+      "altar": "northeast",
+      "loops": 2,
+      "treasures": 1,
+      "hazard_chance": 0.7,
+      "enemy_ilvl": 2,
+      "enemies_per_room": 2,
+      "enemy_roster": ["brawler", "skirmisher", "archer", "sentinel"],
+      "warden": ""
+    },
+    {
+      "id": "template.dungeon_ruin",
+      "name": "Sunken Ruin",
+      "cols": 4,
+      "rows": 3,
+      "entry": "southwest",
+      "altar": "northeast",
+      "loops": 3,
+      "treasures": 2,
+      "hazard_chance": 0.5,
+      "enemy_ilvl": 3,
+      "enemies_per_room": 2,
+      "enemy_roster": ["sentinel", "brawler", "archer", "skirmisher"],
+      "warden": ""
     }
   ]
 }

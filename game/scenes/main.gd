@@ -360,6 +360,7 @@ var _used_names: Dictionary = {}
 var _spawn_timer := 0.0
 var _help_visible := true
 var _hazard_accum := 0.0
+var _poison_accum := 0.0
 var _npc_index := 0
 var _root_rolls := 0
 var _physique_rolls := 0
@@ -1404,6 +1405,22 @@ func _process(delta: float) -> void:
 					# Floor hazards are not dodgeable: evasion is for attacks.
 					player.take_hit(_hazard_accum, player.global_position, false)
 					_hazard_accum = 0.0
+			# Poison vents (W9) work the status in by the second.
+			var vent_status := realm_instance.hazard_status_at(player.global_position)
+			if vent_status != "":
+				_poison_accum += delta
+				if _poison_accum >= 1.0:
+					_poison_accum = 0.0
+					player.statuses = Status.apply(player.statuses,
+						{"id": "poison", "duration": 3.0, "magnitude": 2.0})
+			else:
+				_poison_accum = 0.0
+			# The secret room speaks once, when first entered.
+			if realm_instance.dungeon_kind != "" and not realm_instance.secret_found \
+					and realm_instance.secret_cell != Vector2i(-1, -1) \
+					and player.global_position.distance_to(realm_instance.cell_center(realm_instance.secret_cell)) < 150.0:
+				realm_instance.secret_found = true
+				Bus.toast.emit("A hidden chamber — the passage was in the wall all along.")
 		# No return here: the input polls below are the only path to the
 		# interact key, and a realm's chests, altar, and exit portal all
 		# answer to it. This branch once returned early, and E was dead
@@ -10210,13 +10227,8 @@ func _use_interactable(node: Interactable) -> void:
 		Interactable.Kind.ALCHEMY:
 			_open_alchemy()
 		Interactable.Kind.RUIN:
-			if node.used:
-				return
-			_loot(node, 5, "ruin cache", "chest.ruin")
-			if Roots.marrow_found(node.chunk_coord, "ruin"):
-				player.pick_up(_make_marrow())
-				Bus.toast.emit("Among the rubble: a knot of root marrow.")
-			_award_discovery(node, 40)
+			# A ruin has an inside now (W9).
+			_enter_dungeon(node)
 		Interactable.Kind.MINE:
 			if node.used:
 				return
@@ -10242,13 +10254,8 @@ func _use_interactable(node: Interactable) -> void:
 			Bus.toast.emit("Gathered 25 spirit stones from the deposit.")
 			_award_discovery(node, 15)
 		Interactable.Kind.CAVE:
-			if node.used:
-				return
-			_loot(node, 5, "cave cache", "chest.cave")
-			if Roots.marrow_found(node.chunk_coord, "cave"):
-				player.pick_up(_make_marrow())
-				Bus.toast.emit("Deep in the cave: a knot of root marrow.")
-			_award_discovery(node, 30)
+			# A cave leads somewhere now (W9).
+			_enter_dungeon(node)
 		Interactable.Kind.BATTLEFIELD:
 			if node.used:
 				return
@@ -10973,6 +10980,46 @@ func _enter_realm(site_id: String = "") -> void:
 	if realm_instance.has_warden():
 		var ward: Dictionary = Boss.profile(DB.boss(realm_instance.warden_id))
 		Bus.toast.emit(String(ward.get("intro", "Something old rises in the dark.")))
+
+
+## Down into a cave or ruin (W9): the rift machinery without
+## the rift — no calendar, no gate, the same place on every
+## visit because its seed derives from the world's seed and
+## the POI's own id. Staged exactly like a realm entry so the
+## whole realm contract (hazards, chests, exit portal) holds.
+func _enter_dungeon(node: Interactable) -> void:
+	if realm_instance != null:
+		return
+	var dungeon_kind := "cave" if node.kind == Interactable.Kind.CAVE else "ruin"
+	_award_discovery(node, 30 if dungeon_kind == "cave" else 40)
+	portal_position = node.global_position
+	active_realm_id = node.id
+	_set_overworld_active(false)
+	if companion_beast != null and is_instance_valid(companion_beast):
+		companion_beast.queue_free()
+		companion_beast = null
+	realm_instance = HiddenRealm.new()
+	realm_instance.name = "Dungeon"
+	realm_instance.entity_parent = world
+	world.add_child(realm_instance)
+	# A cave's boss is one of its own biome's residents, grown great.
+	if dungeon_kind == "cave":
+		var poi_biome := Biome.for_chunk(node.chunk_coord, Game.world_seed)
+		var residents := Beasts.residents_on(DB.spirit_beasts, poi_biome, Clock.day)
+		if not residents.is_empty():
+			realm_instance.dungeon_boss_species = String((residents[0] as Dictionary).get("id", ""))
+	var dungeon_seed := Rng.stream("dungeon_seed", Game.world_seed, node.id.hash()).randi()
+	realm_instance.generate(dungeon_seed,
+		"template.dungeon_cave" if dungeon_kind == "cave" else "template.dungeon_ruin",
+		"", node.id, dungeon_kind)
+	player.global_position = realm_instance.entry_position() + Vector2(0, 60)
+	player.reset_physics_interpolation()
+	_realm_floor = player.global_position
+	player.spawn_point = player.global_position
+	phase = "realm"
+	camera_rig.set_bounds(realm_instance.world_bounds())
+	camera_rig.reset_smoothing()
+	Bus.toast.emit("You step inside. The dark down here has its own weather.")
 
 
 func _exit_realm() -> void:

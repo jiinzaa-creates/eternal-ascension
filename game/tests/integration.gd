@@ -7499,6 +7499,21 @@ func _run() -> void:
 	w8_stranger.queue_free()
 	Game.occurrence = w8_saved_occurrence
 
+	# --- Open-World W9: overworld dungeons -------------------------------------------------------
+	var w9_node := Interactable.new()
+	w9_node.setup(Interactable.Kind.CAVE, "site.test_hollow", "Hollow Cave")
+	w9_node.chunk_coord = Vector2i(30, 24)
+	main.world.add_child(w9_node)
+	w9_node.global_position = main.player.global_position + Vector2(120, 0)
+	main._enter_dungeon(w9_node)
+	check(main.realm_instance != null and main.phase == "realm", "the cave mouth leads inside")
+	if main.realm_instance != null:
+		check(main.realm_instance.dungeon_kind == "cave", "the instance is a cave")
+		check(main.realm_instance.all_rooms_reachable(), "the cave's rooms all connect")
+	main._exit_realm()
+	check(main.realm_instance == null and main.phase == "play", "the portal returns the walker to the world")
+	w9_node.queue_free()
+
 	main.queue_free()
 	await get_tree().process_frame
 
