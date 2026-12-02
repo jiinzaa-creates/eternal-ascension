@@ -16,7 +16,7 @@ const SIZES := {
 		"residents": [["farmer", 2], ["merchant", 1], ["guard", 1]]},
 	"town": {"scale": 0.88, "buildings": ["tavern", "market", "dorms", "forge", "fields"],
 		"services": ["merchant", "forge"],
-		"residents": [["farmer", 2], ["merchant", 1], ["guard", 2], ["outer_disciple", 1]]},
+		"residents": [["farmer", 2], ["merchant", 1], ["guard", 2], ["elder", 1], ["outer_disciple", 1]]},
 	"city": {"scale": 1.0, "buildings": ["sect_hall", "tavern", "market", "dorms", "fields", "forge"],
 		"services": ["merchant", "forge", "shrine"],
 		"residents": [["farmer", 2], ["merchant", 2], ["guard", 2], ["elder", 1], ["outer_disciple", 2]]},

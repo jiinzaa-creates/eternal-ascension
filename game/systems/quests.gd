@@ -17,7 +17,7 @@ const PRIMARY_ID := "quest.azure_cloud.initiation"
 const SAVE_VERSION := 2
 ## Every gameplay event a step may listen for. Adding a kind here is the one
 ## place that decides what content may ask the scene to report.
-const KINDS: Array[String] = ["talk", "return", "kill", "collect", "channel", "craft", "trade", "realm", "inheritance"]
+const KINDS: Array[String] = ["talk", "return", "kill", "collect", "channel", "craft", "trade", "realm", "inheritance", "visit", "deliver", "clear"]
 const MAX_COUNT := 99
 
 ## id -> {step_index, counters, completed, rewarded, accepted}
@@ -102,13 +102,16 @@ func definition(id: String) -> Dictionary:
 
 
 ## Takes a generated quest into the log. The definition must
-## carry an id under quest.bounty. or quest.companion. and at
-## least one step; the board, the tracker and the reward path
-## treat it from here as an ordinary quest, with an expiry
-## day when it carries one.
+## carry an id under one of the generated families (bounty,
+## companion, and the W11 discovery / relief / war lines)
+## and at least one step; the board, the tracker and the
+## reward path treat it from here as an ordinary quest,
+## with an expiry day when it carries one.
 func register_dynamic(entry: Dictionary) -> bool:
 	var id := String(entry.get("id", ""))
-	if not (id.begins_with("quest.bounty.") or id.begins_with("quest.companion.")) or states.has(id):
+	if not (id.begins_with("quest.bounty.") or id.begins_with("quest.companion.") \
+			or id.begins_with("quest.discovery.") or id.begins_with("quest.relief.") \
+			or id.begins_with("quest.war.")) or states.has(id):
 		return false
 	var steps: Array = entry.get("steps", [])
 	if steps.is_empty():
@@ -469,7 +472,9 @@ func from_dict(data: Dictionary) -> void:
 	if typeof(saved_dynamic) == TYPE_DICTIONARY:
 		for key in (saved_dynamic as Dictionary).keys():
 			var entry: Variant = (saved_dynamic as Dictionary)[key]
-			if typeof(entry) == TYPE_DICTIONARY and (String(key).begins_with("quest.bounty.") or String(key).begins_with("quest.companion.")):
+			if typeof(entry) == TYPE_DICTIONARY and (String(key).begins_with("quest.bounty.") or String(key).begins_with("quest.companion.") \
+					or String(key).begins_with("quest.discovery.") or String(key).begins_with("quest.relief.") \
+					or String(key).begins_with("quest.war.")):
 				dynamic[String(key)] = (entry as Dictionary).duplicate(true)
 	reset()
 	if data.is_empty():

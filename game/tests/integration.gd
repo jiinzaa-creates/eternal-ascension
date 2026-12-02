@@ -7525,6 +7525,21 @@ func _run() -> void:
 	check(w10_sect_claim, "the houses claim their seats in the living world")
 	check(not SectWorld.seed_relations().is_empty(), "the houses carry their history with them")
 
+	# --- Open-World W11: the quest ecosystem ---------------------------------------------------------
+	var w11_states: Dictionary = Game.settlement_states.duplicate(true)
+	var w11_record := SettlementState.record_for(Game.settlement_states, "capital")
+	w11_record["crisis"] = {"kind": "blight", "days_left": 4}
+	(Game.settlement_states["settlements"] as Dictionary)["capital"] = w11_record
+	main._post_world_quests()
+	check(main.quests.is_accepted("quest.relief.capital"), "a town in crisis posts its relief")
+	var w11_before := int(SettlementState.record_for(Game.settlement_states, "capital").get("prosperity", 0))
+	main._apply_relief("quest.relief.capital")
+	var w11_after := SettlementState.record_for(Game.settlement_states, "capital")
+	check((w11_after.get("crisis", {}) as Dictionary).is_empty(), "relief lifts the crisis")
+	check(int(w11_after.get("prosperity", 0)) == w11_before + 6, "and the town steadies")
+	Game.settlement_states = w11_states
+	main.quests.unregister_dynamic("quest.relief.capital")
+
 	main.queue_free()
 	await get_tree().process_frame
 

@@ -74,6 +74,636 @@
         {"kind": "talk", "target": "instructor_rui", "text": "Report your descent to Instructor Rui"}
       ],
       "reward": {"spirit_stones": 200, "contribution": 15}
+    },
+    {
+          "id": "quest.chain.plains.1",
+          "title": "The Elder's Roads",
+          "summary": "The plains elders keep the roads walked and the fields guarded.",
+          "sect": "",
+          "giver": "elder.plains",
+          "auto": false,
+          "requires": {
+                "min_realm": 1
+          },
+          "completion": "The elder marks your name in the town's book.",
+          "steps": [
+                {
+                      "kind": "visit",
+                      "target": "terrain.plains",
+                      "text": "Walk the plains country"
+                },
+                {
+                      "kind": "kill",
+                      "target": "beast",
+                      "count": 3,
+                      "text": "Slay 3 spirit beasts on the plains"
+                }
+          ],
+          "reward": {
+                "spirit_stones": 80,
+                "contribution": 10
+          }
+    },
+    {
+          "id": "quest.chain.plains.2",
+          "title": "Bread and Teeth",
+          "summary": "The plains elders keep the roads walked and the fields guarded.",
+          "sect": "",
+          "giver": "elder.plains",
+          "auto": false,
+          "requires": {
+                "quests": [
+                      "quest.chain.plains.1"
+                ],
+                "min_realm": 2
+          },
+          "completion": "Word of your work travels the plains roads.",
+          "steps": [
+                {
+                      "text": "Provide for the town \u2014 gather herbs or thin the beasts",
+                      "mode": "any",
+                      "objectives": [
+                            {
+                                  "kind": "collect",
+                                  "target": "spirit_herb",
+                                  "count": 4,
+                                  "short": "herbs"
+                            },
+                            {
+                                  "kind": "kill",
+                                  "target": "beast",
+                                  "count": 5,
+                                  "short": "beasts"
+                            }
+                      ]
+                },
+                {
+                      "kind": "deliver",
+                      "target": "elder.plains",
+                      "text": "Carry word to an elder of the plains"
+                }
+          ],
+          "reward": {
+                "spirit_stones": 140,
+                "contribution": 20
+          }
+    },
+    {
+          "id": "quest.chain.plains.3",
+          "title": "Quiet Fields",
+          "summary": "The plains elders keep the roads walked and the fields guarded.",
+          "sect": "",
+          "giver": "elder.plains",
+          "auto": false,
+          "requires": {
+                "quests": [
+                      "quest.chain.plains.2"
+                ],
+                "min_realm": 3
+          },
+          "completion": "The plains elders will speak your name kindly.",
+          "steps": [
+                {
+                      "kind": "kill",
+                      "target": "beast",
+                      "count": 8,
+                      "text": "Slay 8 spirit beasts \u2014 a true proving"
+                },
+                {
+                      "kind": "channel",
+                      "target": "shrine",
+                      "text": "Attune at a shrine and seal the work"
+                }
+          ],
+          "reward": {
+                "spirit_stones": 220,
+                "contribution": 35
+          }
+    },
+    {
+          "id": "quest.chain.forest.1",
+          "title": "Under the Canopy",
+          "summary": "The forest elders bargain with the green in herbs and quiet.",
+          "sect": "",
+          "giver": "elder.forest",
+          "auto": false,
+          "requires": {
+                "min_realm": 1
+          },
+          "completion": "The elder marks your name in the town's book.",
+          "steps": [
+                {
+                      "kind": "visit",
+                      "target": "terrain.forest",
+                      "text": "Walk the forest country"
+                },
+                {
+                      "kind": "collect",
+                      "target": "spirit_herb",
+                      "count": 3,
+                      "text": "Gather 3 spirit herbs under the canopy"
+                }
+          ],
+          "reward": {
+                "spirit_stones": 80,
+                "contribution": 10
+          }
+    },
+    {
+          "id": "quest.chain.forest.2",
+          "title": "What the Forest Keeps",
+          "summary": "The forest elders bargain with the green in herbs and quiet.",
+          "sect": "",
+          "giver": "elder.forest",
+          "auto": false,
+          "requires": {
+                "quests": [
+                      "quest.chain.forest.1"
+                ],
+                "min_realm": 2
+          },
+          "completion": "Word of your work travels the forest roads.",
+          "steps": [
+                {
+                      "text": "Answer the forest's tithe \u2014 cull beasts or gather herbs",
+                      "mode": "any",
+                      "objectives": [
+                            {
+                                  "kind": "kill",
+                                  "target": "beast",
+                                  "count": 4,
+                                  "short": "beasts"
+                            },
+                            {
+                                  "kind": "collect",
+                                  "target": "spirit_herb",
+                                  "count": 5,
+                                  "short": "herbs"
+                            }
+                      ]
+                },
+                {
+                      "kind": "deliver",
+                      "target": "elder.forest",
+                      "text": "Carry word to an elder of the forest"
+                }
+          ],
+          "reward": {
+                "spirit_stones": 140,
+                "contribution": 20
+          }
+    },
+    {
+          "id": "quest.chain.forest.3",
+          "title": "The Deep Green",
+          "summary": "The forest elders bargain with the green in herbs and quiet.",
+          "sect": "",
+          "giver": "elder.forest",
+          "auto": false,
+          "requires": {
+                "quests": [
+                      "quest.chain.forest.2"
+                ],
+                "min_realm": 3
+          },
+          "completion": "The forest elders will speak your name kindly.",
+          "steps": [
+                {
+                      "kind": "kill",
+                      "target": "beast",
+                      "count": 8,
+                      "text": "Slay 8 spirit beasts \u2014 a true proving"
+                },
+                {
+                      "kind": "channel",
+                      "target": "shrine",
+                      "text": "Attune at a shrine and seal the work"
+                }
+          ],
+          "reward": {
+                "spirit_stones": 220,
+                "contribution": 35
+          }
+    },
+    {
+          "id": "quest.chain.mountains.1",
+          "title": "The High Ledger",
+          "summary": "The mountain elders count every path and every debt in stone.",
+          "sect": "",
+          "giver": "elder.mountains",
+          "auto": false,
+          "requires": {
+                "min_realm": 1
+          },
+          "completion": "The elder marks your name in the town's book.",
+          "steps": [
+                {
+                      "kind": "visit",
+                      "target": "terrain.mountains",
+                      "text": "Walk the mountains country"
+                },
+                {
+                      "kind": "kill",
+                      "target": "beast",
+                      "count": 3,
+                      "text": "Slay 3 spirit beasts in the high country"
+                }
+          ],
+          "reward": {
+                "spirit_stones": 80,
+                "contribution": 10
+          }
+    },
+    {
+          "id": "quest.chain.mountains.2",
+          "title": "Stone Tithe",
+          "summary": "The mountain elders count every path and every debt in stone.",
+          "sect": "",
+          "giver": "elder.mountains",
+          "auto": false,
+          "requires": {
+                "quests": [
+                      "quest.chain.mountains.1"
+                ],
+                "min_realm": 2
+          },
+          "completion": "Word of your work travels the mountains roads.",
+          "steps": [
+                {
+                      "text": "Pay the stone tithe \u2014 gather herbs or thin the high beasts",
+                      "mode": "any",
+                      "objectives": [
+                            {
+                                  "kind": "collect",
+                                  "target": "spirit_herb",
+                                  "count": 4,
+                                  "short": "herbs"
+                            },
+                            {
+                                  "kind": "kill",
+                                  "target": "beast",
+                                  "count": 5,
+                                  "short": "beasts"
+                            }
+                      ]
+                },
+                {
+                      "kind": "deliver",
+                      "target": "elder.mountains",
+                      "text": "Carry word to an elder of the mountains"
+                }
+          ],
+          "reward": {
+                "spirit_stones": 140,
+                "contribution": 20
+          }
+    },
+    {
+          "id": "quest.chain.mountains.3",
+          "title": "Above the Clouds",
+          "summary": "The mountain elders count every path and every debt in stone.",
+          "sect": "",
+          "giver": "elder.mountains",
+          "auto": false,
+          "requires": {
+                "quests": [
+                      "quest.chain.mountains.2"
+                ],
+                "min_realm": 3
+          },
+          "completion": "The mountains elders will speak your name kindly.",
+          "steps": [
+                {
+                      "kind": "kill",
+                      "target": "beast",
+                      "count": 8,
+                      "text": "Slay 8 spirit beasts \u2014 a true proving"
+                },
+                {
+                      "kind": "channel",
+                      "target": "shrine",
+                      "text": "Attune at a shrine and seal the work"
+                }
+          ],
+          "reward": {
+                "spirit_stones": 220,
+                "contribution": 35
+          }
+    },
+    {
+          "id": "quest.chain.marsh.1",
+          "title": "The Sinking Paths",
+          "summary": "The marsh elders know which paths sink and which debts float.",
+          "sect": "",
+          "giver": "elder.marsh",
+          "auto": false,
+          "requires": {
+                "min_realm": 1
+          },
+          "completion": "The elder marks your name in the town's book.",
+          "steps": [
+                {
+                      "kind": "visit",
+                      "target": "terrain.marsh",
+                      "text": "Walk the marsh country"
+                },
+                {
+                      "kind": "kill",
+                      "target": "beast",
+                      "count": 3,
+                      "text": "Slay 3 spirit beasts in the mire"
+                }
+          ],
+          "reward": {
+                "spirit_stones": 80,
+                "contribution": 10
+          }
+    },
+    {
+          "id": "quest.chain.marsh.2",
+          "title": "What the Mire Owes",
+          "summary": "The marsh elders know which paths sink and which debts float.",
+          "sect": "",
+          "giver": "elder.marsh",
+          "auto": false,
+          "requires": {
+                "quests": [
+                      "quest.chain.marsh.1"
+                ],
+                "min_realm": 2
+          },
+          "completion": "Word of your work travels the marsh roads.",
+          "steps": [
+                {
+                      "text": "Settle the mire's account \u2014 gather herbs or cull its beasts",
+                      "mode": "any",
+                      "objectives": [
+                            {
+                                  "kind": "collect",
+                                  "target": "spirit_herb",
+                                  "count": 5,
+                                  "short": "herbs"
+                            },
+                            {
+                                  "kind": "kill",
+                                  "target": "beast",
+                                  "count": 4,
+                                  "short": "beasts"
+                            }
+                      ]
+                },
+                {
+                      "kind": "deliver",
+                      "target": "elder.marsh",
+                      "text": "Carry word to an elder of the marsh"
+                }
+          ],
+          "reward": {
+                "spirit_stones": 140,
+                "contribution": 20
+          }
+    },
+    {
+          "id": "quest.chain.marsh.3",
+          "title": "Lights on the Water",
+          "summary": "The marsh elders know which paths sink and which debts float.",
+          "sect": "",
+          "giver": "elder.marsh",
+          "auto": false,
+          "requires": {
+                "quests": [
+                      "quest.chain.marsh.2"
+                ],
+                "min_realm": 3
+          },
+          "completion": "The marsh elders will speak your name kindly.",
+          "steps": [
+                {
+                      "kind": "kill",
+                      "target": "beast",
+                      "count": 8,
+                      "text": "Slay 8 spirit beasts \u2014 a true proving"
+                },
+                {
+                      "kind": "channel",
+                      "target": "shrine",
+                      "text": "Attune at a shrine and seal the work"
+                }
+          ],
+          "reward": {
+                "spirit_stones": 220,
+                "contribution": 35
+          }
+    },
+    {
+          "id": "quest.chain.desert.1",
+          "title": "The Dry Accord",
+          "summary": "The desert elders weigh water, shade and blood in one scale.",
+          "sect": "",
+          "giver": "elder.desert",
+          "auto": false,
+          "requires": {
+                "min_realm": 1
+          },
+          "completion": "The elder marks your name in the town's book.",
+          "steps": [
+                {
+                      "kind": "visit",
+                      "target": "terrain.desert",
+                      "text": "Walk the desert country"
+                },
+                {
+                      "kind": "kill",
+                      "target": "beast",
+                      "count": 3,
+                      "text": "Slay 3 spirit beasts in the dry country"
+                }
+          ],
+          "reward": {
+                "spirit_stones": 80,
+                "contribution": 10
+          }
+    },
+    {
+          "id": "quest.chain.desert.2",
+          "title": "Water Is a Promise",
+          "summary": "The desert elders weigh water, shade and blood in one scale.",
+          "sect": "",
+          "giver": "elder.desert",
+          "auto": false,
+          "requires": {
+                "quests": [
+                      "quest.chain.desert.1"
+                ],
+                "min_realm": 2
+          },
+          "completion": "Word of your work travels the desert roads.",
+          "steps": [
+                {
+                      "text": "Keep the dry accord \u2014 gather herbs or thin the beasts",
+                      "mode": "any",
+                      "objectives": [
+                            {
+                                  "kind": "collect",
+                                  "target": "spirit_herb",
+                                  "count": 4,
+                                  "short": "herbs"
+                            },
+                            {
+                                  "kind": "kill",
+                                  "target": "beast",
+                                  "count": 5,
+                                  "short": "beasts"
+                            }
+                      ]
+                },
+                {
+                      "kind": "deliver",
+                      "target": "elder.desert",
+                      "text": "Carry word to an elder of the desert"
+                }
+          ],
+          "reward": {
+                "spirit_stones": 140,
+                "contribution": 20
+          }
+    },
+    {
+          "id": "quest.chain.desert.3",
+          "title": "The Sun's Tithe",
+          "summary": "The desert elders weigh water, shade and blood in one scale.",
+          "sect": "",
+          "giver": "elder.desert",
+          "auto": false,
+          "requires": {
+                "quests": [
+                      "quest.chain.desert.2"
+                ],
+                "min_realm": 3
+          },
+          "completion": "The desert elders will speak your name kindly.",
+          "steps": [
+                {
+                      "kind": "kill",
+                      "target": "beast",
+                      "count": 8,
+                      "text": "Slay 8 spirit beasts \u2014 a true proving"
+                },
+                {
+                      "kind": "channel",
+                      "target": "shrine",
+                      "text": "Attune at a shrine and seal the work"
+                }
+          ],
+          "reward": {
+                "spirit_stones": 220,
+                "contribution": 35
+          }
+    },
+    {
+          "id": "quest.chain.coast.1",
+          "title": "The Salt Road",
+          "summary": "The coast elders reckon in tides, cargo and safe harbours.",
+          "sect": "",
+          "giver": "elder.coast",
+          "auto": false,
+          "requires": {
+                "min_realm": 1
+          },
+          "completion": "The elder marks your name in the town's book.",
+          "steps": [
+                {
+                      "kind": "visit",
+                      "target": "terrain.coast",
+                      "text": "Walk the coast country"
+                },
+                {
+                      "kind": "trade",
+                      "target": "market",
+                      "count": 2,
+                      "text": "Trade at the market twice \u2014 coast goods must move"
+                }
+          ],
+          "reward": {
+                "spirit_stones": 80,
+                "contribution": 10
+          }
+    },
+    {
+          "id": "quest.chain.coast.2",
+          "title": "Tide Debts",
+          "summary": "The coast elders reckon in tides, cargo and safe harbours.",
+          "sect": "",
+          "giver": "elder.coast",
+          "auto": false,
+          "requires": {
+                "quests": [
+                      "quest.chain.coast.1"
+                ],
+                "min_realm": 2
+          },
+          "completion": "Word of your work travels the coast roads.",
+          "steps": [
+                {
+                      "text": "Settle the tide debts \u2014 cull beasts or gather herbs",
+                      "mode": "any",
+                      "objectives": [
+                            {
+                                  "kind": "kill",
+                                  "target": "beast",
+                                  "count": 5,
+                                  "short": "beasts"
+                            },
+                            {
+                                  "kind": "collect",
+                                  "target": "spirit_herb",
+                                  "count": 4,
+                                  "short": "herbs"
+                            }
+                      ]
+                },
+                {
+                      "kind": "deliver",
+                      "target": "elder.coast",
+                      "text": "Carry word to an elder of the coast"
+                }
+          ],
+          "reward": {
+                "spirit_stones": 140,
+                "contribution": 20
+          }
+    },
+    {
+          "id": "quest.chain.coast.3",
+          "title": "Where the Land Ends",
+          "summary": "The coast elders reckon in tides, cargo and safe harbours.",
+          "sect": "",
+          "giver": "elder.coast",
+          "auto": false,
+          "requires": {
+                "quests": [
+                      "quest.chain.coast.2"
+                ],
+                "min_realm": 3
+          },
+          "completion": "The coast elders will speak your name kindly.",
+          "steps": [
+                {
+                      "kind": "kill",
+                      "target": "beast",
+                      "count": 8,
+                      "text": "Slay 8 spirit beasts \u2014 a true proving"
+                },
+                {
+                      "kind": "channel",
+                      "target": "shrine",
+                      "text": "Attune at a shrine and seal the work"
+                }
+          ],
+          "reward": {
+                "spirit_stones": 220,
+                "contribution": 35
+          }
     }
   ]
 }

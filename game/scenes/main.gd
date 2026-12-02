@@ -60,6 +60,7 @@ var seat_specs: Array = []
 var seats_active: Dictionary = {}
 var vein_sites: Array = []
 var _vein_node: VeinSite = null
+var _vein_visit_id := ""
 var den_sites: Array = []
 var _den_node: DenSite = null
 var road_graph: Dictionary = {}
@@ -3577,6 +3578,12 @@ func _tick_region() -> void:
 	if Game.visit_region(index) and not first:
 		var region: Dictionary = Continent.region_by_index(continent, index)
 		Bus.toast.emit("Entering %s — %s." % [String(region.get("name", "the wilds")), RegionIdentity.epithet_for(region)])
+	if not first:
+		# Arrival is a quest act now (W11): the country walked,
+		# the relief delivered.
+		var w11_region: Dictionary = Continent.region_by_index(continent, index)
+		_report_quests("visit", "terrain." + String(w11_region.get("terrain", "")))
+		_report_quests("deliver", SettlementState.id_for_region(w11_region))
 	if Realms.can_spirit_scan(player.cultivation.realm):
 		var revealed := _spirit_scan_region(index)
 		if revealed > 0 and not first:
@@ -4870,8 +4877,41 @@ func _story_suffix(npc: Npc) -> String:
 	var rumor := Stories.rumor_for(npc.npc_id, Game.chronicle, Clock.day,
 		int(Stories.rules().get("rumor_days", 4)))
 	if rumor.is_empty():
-		return ""
+		return _lead_line(npc)
 	return " \"%s\"" % String(rumor.get("headline", ""))
+
+
+## When the chronicle is quiet, a mouth still carries a lead
+## (W11): live trouble and live opportunity, named by region,
+## picked the same way for the same speaker on the same day.
+func _lead_line(npc: Npc) -> String:
+	var leads: Array = []
+	var settlements: Dictionary = Game.settlement_states.get("settlements", {})
+	for id_value in settlements.keys():
+		var record: Dictionary = settlements[id_value]
+		var crisis: Dictionary = record.get("crisis", {})
+		if not crisis.is_empty():
+			leads.append("Word is %s suffers %s — relief would be remembered." % [
+				String(record.get("name", "a town")),
+				String(SettlementState.KIND_SHORT.get(String(crisis.get("kind", "")), "trouble"))])
+	for pair_value in (Game.sect_world.get("wars", []) as Array):
+		var pair: Array = pair_value
+		leads.append("%s and %s are at war — the roads feel it." % [
+			SectWorld.display_name(Game.sect_world, String(pair[0])),
+			SectWorld.display_name(Game.sect_world, String(pair[1]))])
+	for site in vein_sites:
+		if not Game.discovered.has(String((site as Dictionary).get("id", ""))):
+			leads.append("They say the qi runs thick in %s — a vein no one has claimed." % String((site as Dictionary).get("region_name", "the wilds")))
+	for site in stronghold_sites:
+		var site_id := String((site as Dictionary).get("id", ""))
+		if not Game.discovered.has(site_id) and Strongholds.is_active(Game.stronghold_states, site_id, Clock.day):
+			leads.append("Bandits hold the %s in %s, and no one has broken them." % [
+				String((site as Dictionary).get("name", "stronghold")),
+				String((site as Dictionary).get("region_name", "the wilds"))])
+	if leads.is_empty():
+		return ""
+	var pick := absi(Clock.day * 31 + npc.npc_id.hash()) % leads.size()
+	return " \"%s\"" % String(leads[pick])
 
 
 func _story_has_item(base_id: String) -> bool:
@@ -6057,6 +6097,13 @@ func _update_vein_proximity() -> void:
 	if nearest_d < 240.0:
 		var record := SpiritVeins.record_for(Game.vein_states, String(nearest["id"]))
 		Game.vein_factor = SpiritVeins.meditation_factor(record, int(nearest.get("grade", 1)))
+		# Standing at the vein is a visit (W11) — reported once
+		# per arrival, not per frame.
+		if _vein_visit_id != String(nearest["id"]):
+			_vein_visit_id = String(nearest["id"])
+			_report_quests("visit", _vein_visit_id)
+	else:
+		_vein_visit_id = ""
 
 
 func _show_vein_node(site: Dictionary) -> void:
@@ -6300,6 +6347,7 @@ func _clear_stronghold(site: Dictionary) -> void:
 	var spoils := 60 + 20 * int(region.get("tier", 3))
 	Game.spirit_stones += spoils
 	Bus.announce.emit("The %s is cleared — its strongbox holds %d spirit stones." % [String(site["name"]), spoils], "progression")
+	_report_quests("clear", String(site["id"]))
 	if _stronghold_node != null and String(_stronghold_node.get_meta("hold_id", "")) == String(site["id"]):
 		_stronghold_node.cleared = true
 		_stronghold_node.queue_redraw()
@@ -10098,6 +10146,7 @@ func _talk(npc: Npc) -> void:
 	# A giver's errand begins in conversation. Reports happen before the greeting
 	# can return early, so a step that asks for a conversation always sees it.
 	_accept_giver_quests(npc.npc_id)
+	_elder_bridge(npc)
 	_accept_giver_storylines(npc.npc_id)
 	_report_quests("talk", npc.npc_id)
 	_report_quests("return", npc.npc_id)
@@ -10601,6 +10650,29 @@ func _accept_giver_quests(giver_id: String) -> void:
 				String(entry.get("title", "Quest")), String(entry.get("summary", ""))])
 
 
+## A town elder is a doorway (W11): the regional chains are
+## given by "elder.<terrain>", and speaking with one proves
+## presence — the visit, the word carried, the arrival.
+func _elder_bridge(npc: Npc) -> void:
+	if npc == null or not npc.npc_id.begins_with("npc.town."):
+		return
+	var parts := npc.npc_id.split(".")
+	if parts.size() < 5 or String(parts[3]) != "elder":
+		return
+	var town_index := int(parts[2])
+	if town_index < 0 or town_index >= town_specs.size():
+		return
+	var region: Dictionary = Continent.region_by_index(continent,
+		int((town_specs[town_index] as Dictionary).get("region_index", -1)))
+	if region.is_empty():
+		return
+	var terrain := String(region.get("terrain", ""))
+	_accept_giver_quests("elder." + terrain)
+	_report_quests("visit", "terrain." + terrain)
+	_report_quests("deliver", "elder." + terrain)
+	_report_quests("deliver", SettlementState.id_for_region(region))
+
+
 func _report_quests(kind: String, target: String, amount: int = 1) -> Array:
 	if player == null:
 		return []
@@ -10622,10 +10694,56 @@ func _announce_quest_advancements(advancements: Array) -> void:
 		var id := String(entry.get("quest_id", ""))
 		if bool(entry.get("completed", false)):
 			_grant_quest_reward(id)
-			if id.begins_with("quest.bounty.") or id.begins_with("quest.companion."):
+			if id.begins_with("quest.relief."):
+				_apply_relief(id)
+			if id.begins_with("quest.war."):
+				_apply_war_effort(id)
+			# Bounties, companions and the day-keyed levy are
+			# struck when paid. Discovery and relief records
+			# stay in the log: their completed state is what
+			# keeps the daily tick from offering them again
+			# (a fresh crisis strikes its own relief by hand).
+			if id.begins_with("quest.bounty.") or id.begins_with("quest.companion.") \
+					or id.begins_with("quest.war."):
 				quests.unregister_dynamic(id)
 		else:
 			Bus.toast.emit("Quest — %s: %s" % [quests.title_of(id), quests.objective_text(id)])
+
+
+## Relief completes as a world act (W11): the crisis lifts
+## and the town steadies under the walker's name.
+func _apply_relief(id: String) -> void:
+	var entry := quests.definition(id)
+	var settlement_id := String(entry.get("relief_settlement", ""))
+	if settlement_id == "":
+		return
+	var record := SettlementState.record_for(Game.settlement_states, settlement_id)
+	if record.is_empty():
+		return
+	var crisis: Dictionary = record.get("crisis", {})
+	var kind_word := String(SettlementState.KIND_SHORT.get(String(crisis.get("kind", "")), "trouble"))
+	record["crisis"] = {}
+	record["prosperity"] = clampi(int(record.get("prosperity", 0)) + 6, -100, 100)
+	record["safety"] = clampi(int(record.get("safety", 0)) + 6, -100, 100)
+	(Game.settlement_states["settlements"] as Dictionary)[settlement_id] = record
+	Bus.announce.emit("Relief reaches %s — the %s lifts." % [String(record.get("name", "the town")), kind_word], "progression")
+
+
+## The levy lands in the sim's ledger (W11): effort for the
+## walker's own house is real strength on its record.
+func _apply_war_effort(id: String) -> void:
+	var entry := quests.definition(id)
+	var house := String(entry.get("war_house", ""))
+	if house == "" or Game.sect_world.is_empty():
+		return
+	var sects: Dictionary = Game.sect_world.get("sects", {})
+	if not sects.has(house):
+		return
+	var record: Dictionary = sects[house]
+	record["strength"] = mini(130, int(record.get("strength", 0)) + 3)
+	sects[house] = record
+	Game.sect_world["sects"] = sects
+	Bus.toast.emit("Your levy work strengthens %s." % SectWorld.display_name(Game.sect_world, house))
 
 
 ## The altar is guarded, not merely hidden. This is the whole gate: no claim
@@ -11753,11 +11871,93 @@ func _tick_bounties() -> void:
 	for value in quests.expire_due(Clock.day):
 		var lapsed: Dictionary = value
 		Bus.toast.emit("The bounty '%s' lapses unanswered; the board strikes it." % String(lapsed.get("title", "Bounty")))
-	if quests.dynamic_ids().is_empty() and Bounties.should_post(Clock.day, Game.world_seed):
+	var bounty_active := false
+	for dyn_id in quests.dynamic_ids():
+		if String(dyn_id).begins_with("quest.bounty."):
+			bounty_active = true
+	if not bounty_active and Bounties.should_post(Clock.day, Game.world_seed):
 		var entry := Bounties.generate(Clock.day, Game.world_seed, player.cultivation.realm if player != null else 1)
 		if quests.register_dynamic(entry) and quests.accept(String(entry.get("id", "")), _quest_context()):
 			Bus.toast.emit("A new bounty is posted at the market board - %s: %s" % [
 				String(entry.get("title", "Bounty")), String(entry.get("summary", ""))])
+	_post_world_quests()
+
+
+## The living world posts its own work (W11): relief for a
+## town in crisis, a levy while houses war, and one found
+## place a day shaped into a task.
+func _post_world_quests() -> void:
+	var settlements: Dictionary = Game.settlement_states.get("settlements", {})
+	var settlement_ids := settlements.keys()
+	settlement_ids.sort()
+	for id_value in settlement_ids:
+		var settlement_id := String(id_value)
+		var record: Dictionary = settlements[settlement_id]
+		if (record.get("crisis", {}) as Dictionary).is_empty():
+			continue
+		var relief_id := "quest.relief." + settlement_id
+		if quests.is_accepted(relief_id) and not quests.is_completed(relief_id):
+			break
+		if quests.is_completed(relief_id):
+			quests.unregister_dynamic(relief_id)
+		var relief_entry := WarEffort.relief_entry(settlement_id, record, Clock.day)
+		if quests.register_dynamic(relief_entry) and quests.accept(relief_id, _quest_context()):
+			Bus.toast.emit("Word from %s — relief is begged. See your journal." % String(record.get("name", "a town")))
+		break
+	var wars: Array = Game.sect_world.get("wars", [])
+	if not wars.is_empty():
+		var levy_active := false
+		for dyn_id in quests.dynamic_ids():
+			if String(dyn_id).begins_with("quest.war."):
+				levy_active = true
+		if not levy_active and Rng.stream("war_levy", Clock.day).randf() < 0.5:
+			var chosen: Array = wars[0]
+			var aid := ""
+			for pair_value in wars:
+				var pair: Array = pair_value
+				if String(pair[0]) == Game.player_sect_id or String(pair[1]) == Game.player_sect_id:
+					chosen = pair
+					aid = Game.player_sect_id
+					break
+				if String(pair[0]) == SectWorld.PLAYER_ID or String(pair[1]) == SectWorld.PLAYER_ID:
+					chosen = pair
+					aid = SectWorld.PLAYER_ID
+					break
+			var war_entry := WarEffort.war_entry(chosen,
+				SectWorld.display_name(Game.sect_world, String(chosen[0])),
+				SectWorld.display_name(Game.sect_world, String(chosen[1])), aid, Clock.day)
+			if quests.register_dynamic(war_entry) and quests.accept(String(war_entry.get("id", "")), _quest_context()):
+				Bus.toast.emit("A war levy is posted — beasts thinned, roads kept. See your journal.")
+	var discovered_ids := Game.discovered.keys()
+	discovered_ids.sort()
+	for site_value in discovered_ids:
+		var site_id := String(site_value)
+		var entry: Dictionary = {}
+		if site_id.begins_with("vein."):
+			for site in vein_sites:
+				if String((site as Dictionary).get("id", "")) == site_id:
+					entry = DiscoveryQuests.for_vein(site, Clock.day)
+		elif site_id.begins_with("den."):
+			for site in den_sites:
+				if String((site as Dictionary).get("id", "")) == site_id:
+					var den_site: Dictionary = (site as Dictionary).duplicate()
+					var species: Dictionary = DB.by_id("spirit_beast", String(den_site.get("species_id", "")))
+					den_site["species_name"] = String(species.get("name", "beasts"))
+					var den_region: Dictionary = Continent.region_by_index(continent, int(den_site.get("region_index", -1)))
+					den_site["region_name"] = String(den_region.get("name", "the wilds"))
+					entry = DiscoveryQuests.for_den(den_site, Clock.day)
+		elif site_id.begins_with("stronghold."):
+			for site in stronghold_sites:
+				if String((site as Dictionary).get("id", "")) == site_id:
+					entry = DiscoveryQuests.for_stronghold(site, Clock.day)
+		if entry.is_empty():
+			continue
+		var qid := String(entry.get("id", ""))
+		if quests.is_accepted(qid) or quests.is_completed(qid) or quests.dynamic_ids().has(qid):
+			continue
+		if quests.register_dynamic(entry) and quests.accept(qid, _quest_context()):
+			Bus.toast.emit("A task takes shape — %s." % String(entry.get("title", "Quest")))
+		break
 
 
 ## Sect tournaments (M57): on its day a standing house tests

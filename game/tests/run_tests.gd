@@ -78,6 +78,7 @@ func _ready() -> void:
 	_physical_occurrence_tests()
 	_dungeon_tests()
 	_politics_tests()
+	_quest_ecosystem_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -5475,6 +5476,42 @@ func _politics_tests() -> void:
 		"a sect can hold ground through the wash")
 
 
+func _quest_ecosystem_tests() -> void:
+	print("[quests] the ecosystem (W11)")
+	var log := QuestLog.new()
+	var chains := 0
+	var any_chains: Array = []
+	for entry in log.definitions():
+		var id := String((entry as Dictionary).get("id", ""))
+		if not id.begins_with("quest.chain."):
+			continue
+		chains += 1
+		check(String((entry as Dictionary).get("giver", "")).begins_with("elder."),
+			"chain quests are elder-given")
+		for step in (entry as Dictionary).get("steps", []):
+			if QuestLog.step_mode(step) == "any":
+				any_chains.append(id.get_slice(".", 2))
+	check(chains == 18, "six terrains keep three quests each")
+	check(any_chains.size() >= 6, "every chain carries a multi-approach step")
+	# The generated families shape up.
+	var vein_entry := DiscoveryQuests.for_vein({"id": "vein.3", "region_name": "Testreach"}, 10)
+	check(String(vein_entry["id"]) == "quest.discovery.vein.3", "a vein becomes a task")
+	var relief_entry := WarEffort.relief_entry("town.3",
+		{"name": "Test Town", "crisis": {"kind": "blight", "days_left": 4}}, 10)
+	check(String(relief_entry["relief_settlement"]) == "town.3", "relief names its town")
+	check(String(((relief_entry["steps"] as Array)[1] as Dictionary)["kind"]) == "deliver",
+		"relief ends with a delivery")
+	var war_entry := WarEffort.war_entry(["sect.a", "sect.b"], "A", "B", "sect.a", 10)
+	check(int((war_entry["reward"] as Dictionary)["contribution"]) == 25, "your own house's levy pays in standing")
+	# The save wash keeps the new families.
+	var dyn_log := QuestLog.new()
+	dyn_log.register_dynamic(vein_entry)
+	var washed_log := QuestLog.new()
+	washed_log.from_dict(dyn_log.to_dict())
+	check(not washed_log.definition("quest.discovery.vein.3").is_empty(),
+		"discovery quests survive the save wash")
+
+
 # ---------------------------------------------------------------- biomes ----
 
 func _biome_tests() -> void:
@@ -8101,7 +8138,7 @@ func _quest_tests() -> void:
 
 func _quest_architecture_tests() -> void:
 	print("[quests] graph, branching steps, gates and save compatibility")
-	check(DB.quests.size() == 4, "four quests are authored")
+	check(DB.quests.size() == 22, "twenty-two quests are authored (four roads, eighteen elder chains)")
 	check(QuestLog.validate(DB.quests).is_empty(), "the authored quest graph validates")
 	var log := QuestLog.new()
 	check(log.is_valid(), "the primary quest resolves")
