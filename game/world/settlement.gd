@@ -44,10 +44,10 @@ const BUILDINGS := [
 ## search over these edges, never a beeline and never a hub —
 ## a body crosses town the way the streets run (W16).
 const DEFAULT_STREETS: Array = [
-	["gate", "dorms"], ["dorms", "plaza"], ["plaza", "tavern"],
-	["plaza", "market"], ["market", "sect_hall"], ["plaza", "forge"],
-	["forge", "sect_hall"], ["plaza", "training"], ["plaza", "shrine"],
-	["shrine", "herb_garden"], ["market", "herb_garden"],
+	["gate", "dorms"], ["dorms", "tavern"], ["tavern", "plaza"],
+	["plaza", "market"], ["market", "forge"], ["forge", "sect_hall"],
+	["plaza", "shrine"], ["shrine", "herb_garden"], ["market", "herb_garden"],
+	["plaza", "training"], ["forge", "training"],
 	["tavern", "fields"], ["dorms", "fields"],
 ]
 
@@ -56,10 +56,14 @@ const DEFAULT_STREETS: Array = [
 ## radius, hashed from their id, so a crowd at the market is a
 ## scatter of people and not a stack on one pixel (W16).
 const ANCHOR_RADII := {
-	"plaza": 64.0, "market": 58.0, "tavern": 44.0, "dorms": 40.0,
-	"sect_hall": 52.0, "shrine": 46.0, "training": 78.0,
-	"fields": 110.0, "gate": 30.0, "herb_garden": 60.0, "forge": 40.0,
+	"plaza": 76.0, "market": 68.0, "tavern": 52.0, "dorms": 56.0,
+	"sect_hall": 64.0, "shrine": 56.0, "training": 104.0,
+	"fields": 120.0, "gate": 36.0, "herb_garden": 72.0, "forge": 48.0,
 }
+
+## Two bodies need this much clear ground between their anchors
+## or physics packs them into a clump (W16c, probe-proven).
+const MIN_STAND := 26.0
 
 
 var buildings: Array = []
@@ -143,9 +147,45 @@ static func anchor_offset(location: String, npc_id: String, scale: float = 1.0) 
 	return Vector2(cos(angle), sin(angle)) * radius * (0.25 + 0.75 * frac)
 
 
+## Claimed standing spots, per location: npc id -> offset. A
+## hash alone can drop two people within a few pixels of each
+## other, and physics then packs them into a clump — so the
+## first claim a person makes at a place is rotated around the
+## location until it clears every earlier claim by MIN_STAND,
+## and kept for the settlement's life (W16c). Spawn order is
+## deterministic, so the claims — and the town — are the same
+## on every visit.
+var _anchor_claims: Dictionary = {}
+
+
 ## A person's standing point at a location, anchor included.
 func anchor_for(location: String, npc_id: String) -> Vector2:
-	return position_for(location) + anchor_offset(location, npc_id, anchor_scale)
+	var claims: Dictionary = _anchor_claims.get(location, {})
+	if claims.has(npc_id):
+		return position_for(location) + (claims[npc_id] as Vector2)
+	var offset := anchor_offset(location, npc_id, anchor_scale)
+	var limit := float(ANCHOR_RADII.get(location, 36.0)) * anchor_scale * 1.2
+	var tries := 0
+	while tries < 35 and _claim_blocked(claims, offset):
+		offset = offset.rotated(0.6)
+		tries += 1
+		if tries % 7 == 0:
+			# A crowded circle stays crowded: hop to another
+			# radius band and search there instead.
+			var len := offset.length()
+			offset = offset.normalized() * (len * 0.55 if len > limit * 0.5 else len * 1.6 + 6.0)
+		if offset.length() > limit:
+			offset = offset.normalized() * limit
+	claims[npc_id] = offset
+	_anchor_claims[location] = claims
+	return position_for(location) + offset
+
+
+func _claim_blocked(claims: Dictionary, offset: Vector2) -> bool:
+	for other in claims.values():
+		if offset.distance_to(other as Vector2) < MIN_STAND:
+			return true
+	return false
 
 
 ## Buildings become their own nodes in the Y-sorted world layer, so they can
@@ -192,9 +232,9 @@ func _draw() -> void:
 		var at: Vector2 = locations[key]
 		draw_circle(at, 38.0, Color("#2c382a", 0.5))
 	var plaza: Vector2 = locations.get("plaza", Vector2.ZERO)
-	draw_set_transform(plaza, 0.0, Vector2(1.2, 1.0))
-	draw_circle(Vector2.ZERO, 84.0, Color("#2e3d2c"))
-	draw_circle(Vector2.ZERO, 14.0, Color("#4a5c46"))
+	draw_set_transform(plaza, 0.0, Vector2(1.15, 1.0))
+	draw_circle(Vector2.ZERO, 64.0, Color("#2e3d2c", 0.85))
+	draw_circle(Vector2.ZERO, 12.0, Color("#4a5c46"))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	# Buildings are drawn by Building nodes in the Y-sorted layer, not here.

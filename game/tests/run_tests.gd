@@ -12065,7 +12065,7 @@ func _living_towns_tests() -> void:
 	for lt_i in 8:
 		lt_points.append(Settlement.anchor_offset("market", "npc.test.%d" % lt_i))
 	for lt_i in lt_points.size():
-		check((lt_points[lt_i] as Vector2).length() <= 58.01, "W16 anchors: market anchors stay in the market")
+		check((lt_points[lt_i] as Vector2).length() <= 68.01, "W16 anchors: market anchors stay in the market")
 		for lt_j in range(lt_i + 1, lt_points.size()):
 			lt_min = minf(lt_min, (lt_points[lt_i] as Vector2).distance_to(lt_points[lt_j] as Vector2))
 	check(lt_min > 10.0, "W16 anchors: eight merchants never stack (min %.1f px)" % lt_min)
@@ -12094,6 +12094,18 @@ func _living_towns_tests() -> void:
 			if (lt_cap_lots[lt_i] as Vector2).distance_to(lt_cap_lots[lt_j] as Vector2) < 100.0:
 				lt_cap_spaced = false
 	check(lt_cap_spaced, "W16b capital: the buildings stand on their own lots")
+	# Claimed anchors keep standing room (W16c): a full training
+	# crowd, claimed in spawn order, never stacks.
+	var lt_claim_min := 999.0
+	var lt_claimed: Array = []
+	for lt_i in 14:
+		lt_claimed.append(lt_capital.anchor_for("training", "npc.claim.%d" % lt_i))
+	for lt_i in lt_claimed.size():
+		check(lt_claimed[lt_i] == lt_capital.anchor_for("training", "npc.claim.%d" % lt_i),
+			"W16c claims: a claimed spot is kept")
+		for lt_j in range(lt_i + 1, lt_claimed.size()):
+			lt_claim_min = minf(lt_claim_min, (lt_claimed[lt_i] as Vector2).distance_to(lt_claimed[lt_j] as Vector2))
+	check(lt_claim_min >= 24.0, "W16c claims: fourteen trainees stand apart (min %.1f px)" % lt_claim_min)
 	lt_capital.free()
 	# Palettes: two terrains colour their towns differently.
 	var lt_walls: Dictionary = {}
