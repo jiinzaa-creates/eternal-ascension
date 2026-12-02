@@ -80,6 +80,7 @@ func _ready() -> void:
 	_politics_tests()
 	_quest_ecosystem_tests()
 	_market_tests()
+	_npc_depth_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -5529,6 +5530,40 @@ func _market_tests() -> void:
 	check(Merchant.specialty_for_terrain("mountains") == "weapon", "the high country sells blades")
 	check(Merchant.specialty_for_terrain("coast") == "necklace", "the coast sells its trade goods")
 	check(Merchant.specialty_for_terrain("") == "", "no country, no specialty")
+
+
+func _npc_depth_tests() -> void:
+	print("[npc depth] homes, kin and remembered deeds (W13)")
+	var specs: Array = [{"name": "Testford", "residents": [["farmer", 4], ["guard", 4], ["elder", 4]]}]
+	var people := Kinship.roster(0, specs)
+	check(people.size() == 12, "the roster names every resident")
+	check(Kinship.home_line("npc.town.0.farmer.0", specs).contains("Testford"), "a resident's home is their town")
+	check(Kinship.home_line("npc.sect.0.elder.0", specs) == "", "a sect resident's home is not derived")
+	var tied := 0
+	for id_value in people:
+		var id := String(id_value)
+		var pick := Kinship.kin_pick(id, specs)
+		if pick.is_empty():
+			continue
+		tied += 1
+		check(people.has(String(pick.get("to", ""))), "kin live in the same town")
+		check(String(pick.get("to", "")) != id, "nobody is their own kin")
+		check(pick == Kinship.kin_pick(id, specs), "the tie never moves")
+	check(tied >= 2, "some residents carry a tie (%d of 12)" % tied)
+	var memory: Dictionary = {}
+	for i in 7:
+		memory = DeedMemory.record(memory, "capital", i + 1, "bounty", "")
+	memory = DeedMemory.record(memory, "capital", 9, "relief", "blight")
+	check(String(DeedMemory.latest(memory, "capital").get("kind", "")) == "relief", "the latest deed is remembered")
+	check((DeedMemory.sanitize(memory)["settlements"]["capital"] as Array).size() == DeedMemory.MAX_DEEDS,
+		"the memory is bounded")
+	check(DeedMemory.line_for(DeedMemory.latest(memory, "capital")).contains("lifted the blight"),
+		"the town tells it back")
+	check(DeedMemory.record(memory, "capital", 9, "legend", "") == memory, "an unknown deed is not remembered")
+	var walker := Npc.new()
+	walker.routine_note = "Walking the A–B road."
+	check(walker.activity_line() == "Walking the A–B road.", "a traveller's routine speaks")
+	walker.free()
 
 
 # ---------------------------------------------------------------- biomes ----

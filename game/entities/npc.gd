@@ -51,6 +51,10 @@ var goals: Array = []
 var base_disposition := 0
 
 var current_activity := "idle"
+## A routine the schedule cannot say (W13): a traveller's
+## road, set by the hand that moves them. activity_line
+## speaks it before the schedule's own entry.
+var routine_note := ""
 var current_location := ""
 var target := Vector2.ZERO
 var animator := Animator.new()
@@ -751,6 +755,8 @@ func activity_entry() -> Dictionary:
 
 ## "Meditating at the shrine until 09:00" — the dossier's one-line routine.
 func activity_line() -> String:
+	if routine_note != "":
+		return routine_note
 	var entry := activity_entry()
 	if entry.is_empty():
 		return "No routine this hour."

@@ -7531,6 +7531,7 @@ func _run() -> void:
 	var w11_record := SettlementState.record_for(Game.settlement_states, "capital")
 	w11_record["crisis"] = {"kind": "blight", "days_left": 4}
 	(Game.settlement_states["settlements"] as Dictionary)["capital"] = w11_record
+	var w13_deeds: Dictionary = Game.deed_memory.duplicate(true)
 	main._post_world_quests()
 	check(main.quests.is_accepted("quest.relief.capital"), "a town in crisis posts its relief")
 	var w11_before := int(SettlementState.record_for(Game.settlement_states, "capital").get("prosperity", 0))
@@ -7538,7 +7539,18 @@ func _run() -> void:
 	var w11_after := SettlementState.record_for(Game.settlement_states, "capital")
 	check((w11_after.get("crisis", {}) as Dictionary).is_empty(), "relief lifts the crisis")
 	check(int(w11_after.get("prosperity", 0)) == w11_before + 6, "and the town steadies")
+	check(String(DeedMemory.latest(Game.deed_memory, "capital").get("kind", "")) == "relief",
+		"and the town remembers the deed (W13)")
+	var w13_resident: Npc = null
+	for w13_node in main.npcs:
+		var w13_npc := w13_node as Npc
+		if w13_npc != null and main._npc_settlement_id(w13_npc) == "capital":
+			w13_resident = w13_npc
+			break
+	check(w13_resident != null and main.npc_deed_line(w13_resident).contains("lifted the blight"),
+		"a resident greets you with it")
 	Game.settlement_states = w11_states
+	Game.deed_memory = w13_deeds
 	main.quests.unregister_dynamic("quest.relief.capital")
 
 	# --- Open-World W12: regional markets -------------------------------------------------------------

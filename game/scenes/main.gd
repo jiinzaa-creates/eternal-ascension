@@ -864,9 +864,41 @@ func npc_tie_line(npc: Npc) -> String:
 	for value in Relationships.ties_of(npc.npc_id):
 		var entry: Dictionary = value
 		parts.append(String(entry.get("phrase", "Linked to %s")) % person_name(String(entry.get("to", ""))))
+	# A town resident's derived kin stand beside the authored
+	# bonds (W13): same town, same roster, picked by the id.
+	var kin := Kinship.kin_pick(npc.npc_id, town_specs)
+	if not kin.is_empty():
+		parts.append("%s of %s" % [String(kin.get("relation", "kin")), person_name(String(kin.get("to", "")))])
 	if parts.is_empty():
 		return ""
 	return "Bonds: " + ", ".join(parts)
+
+
+## Where this person lives, when the world derives it (W13).
+func npc_home_line(npc: Npc) -> String:
+	if npc == null:
+		return ""
+	return Kinship.home_line(npc.npc_id, town_specs)
+
+
+## The settlement whose memory this person speaks with.
+func _npc_settlement_id(npc: Npc) -> String:
+	if npc == null:
+		return ""
+	var town_index := Kinship.town_index_of(npc.npc_id)
+	if town_index >= 0:
+		return "town.%d" % town_index
+	if npc.settlement != null and npc.settlement == settlement:
+		return "capital"
+	return ""
+
+
+## What this person's town remembers of the walker (W13).
+func npc_deed_line(npc: Npc) -> String:
+	var settlement_id := _npc_settlement_id(npc)
+	if settlement_id == "":
+		return ""
+	return DeedMemory.line_for(DeedMemory.latest(Game.deed_memory, settlement_id))
 
 
 ## A name drawn for one stable key — the NPC's id, the captive
@@ -1807,6 +1839,14 @@ func _town_shops_dict() -> Dictionary:
 	for site_id in town_merchants.keys():
 		out[site_id] = (town_merchants[site_id] as Merchant).to_dict()
 	return out
+
+
+func _settlement_display_name(settlement_id: String) -> String:
+	if settlement_id.begins_with("town."):
+		var idx := int(settlement_id.get_slice(".", 1))
+		if idx >= 0 and idx < town_specs.size():
+			return String((town_specs[idx] as Dictionary).get("name", settlement_id))
+	return "the capital"
 
 
 func _caravan_in_region(region_index: int) -> bool:
@@ -4929,6 +4969,11 @@ func _story_suffix(npc: Npc) -> String:
 	var rumor := Stories.rumor_for(npc.npc_id, Game.chronicle, Clock.day,
 		int(Stories.rules().get("rumor_days", 4)))
 	if rumor.is_empty():
+		# A town that remembers the walker says so before it
+		# points anywhere (W13).
+		var deed := npc_deed_line(npc)
+		if deed != "":
+			return " " + deed
 		return _lead_line(npc)
 	return " \"%s\"" % String(rumor.get("headline", ""))
 
@@ -6266,6 +6311,9 @@ func _tick_travellers() -> void:
 				travellers_active.erase(id)
 			else:
 				body.target = state["heading"]
+				body.routine_note = "Walking the %s–%s road." % [
+					_settlement_display_name(String(edge.get("a", ""))),
+					_settlement_display_name(String(edge.get("b", "")))]
 
 
 ## The Confederation settles too (W7): strength grows, cleared
@@ -6399,6 +6447,8 @@ func _clear_stronghold(site: Dictionary) -> void:
 	var spoils := 60 + 20 * int(region.get("tier", 3))
 	Game.spirit_stones += spoils
 	Bus.announce.emit("The %s is cleared — its strongbox holds %d spirit stones." % [String(site["name"]), spoils], "progression")
+	Game.deed_memory = DeedMemory.record(Game.deed_memory,
+		SettlementState.id_for_region(region), Clock.day, "stronghold", String(site["name"]))
 	_report_quests("clear", String(site["id"]))
 	if _stronghold_node != null and String(_stronghold_node.get_meta("hold_id", "")) == String(site["id"]):
 		_stronghold_node.cleared = true
@@ -10746,6 +10796,10 @@ func _announce_quest_advancements(advancements: Array) -> void:
 		var id := String(entry.get("quest_id", ""))
 		if bool(entry.get("completed", false)):
 			_grant_quest_reward(id)
+			if id.begins_with("quest.bounty."):
+				Game.deed_memory = DeedMemory.record(Game.deed_memory,
+					SettlementState.id_for_region(Continent.region_by_index(continent, _region_now)),
+					Clock.day, "bounty", "")
 			if id.begins_with("quest.relief."):
 				_apply_relief(id)
 			if id.begins_with("quest.war."):
@@ -10774,10 +10828,13 @@ func _apply_relief(id: String) -> void:
 		return
 	var crisis: Dictionary = record.get("crisis", {})
 	var kind_word := String(SettlementState.KIND_SHORT.get(String(crisis.get("kind", "")), "trouble"))
+	var crisis_kind := String((record.get("crisis", {}) as Dictionary).get("kind", ""))
 	record["crisis"] = {}
 	record["prosperity"] = clampi(int(record.get("prosperity", 0)) + 6, -100, 100)
 	record["safety"] = clampi(int(record.get("safety", 0)) + 6, -100, 100)
 	(Game.settlement_states["settlements"] as Dictionary)[settlement_id] = record
+	Game.deed_memory = DeedMemory.record(Game.deed_memory, settlement_id, Clock.day,
+		"relief", String(SettlementState.KIND_SHORT.get(crisis_kind, "trouble")))
 	Bus.announce.emit("Relief reaches %s — the %s lifts." % [String(record.get("name", "the town")), kind_word], "progression")
 
 
