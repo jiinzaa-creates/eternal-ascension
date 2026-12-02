@@ -8,18 +8,24 @@ extends Node2D
 
 const SETTLEMENT_NAME := "Azure Cloud Market"
 
+## The capital's own street plan (W16b): a main street running
+## west-east — gate, dorms and tavern to the west, the plaza at
+## its heart, market and forge fronting east, the hall at the
+## street's end — a shrine lane climbing north, the training
+## yard south, and the fields on the north-west outskirts. The
+## market was a ring once; the ring is gone here too.
 const LOCATIONS := {
 	"plaza": Vector2(0, 0),
-	"market": Vector2(200, -70),
-	"forge": Vector2(180, 210),
-	"tavern": Vector2(-200, 70),
-	"training": Vector2(-80, 240),
-	"shrine": Vector2(0, -300),
-	"sect_hall": Vector2(330, 150),
-	"fields": Vector2(-340, -200),
-	"gate": Vector2(0, 480),
-	"herb_garden": Vector2(440, -270),
-	"dorms": Vector2(-400, 160),
+	"market": Vector2(190, -105),
+	"forge": Vector2(330, 95),
+	"tavern": Vector2(-210, -100),
+	"training": Vector2(120, 260),
+	"shrine": Vector2(-40, -310),
+	"sect_hall": Vector2(520, -110),
+	"fields": Vector2(-520, -200),
+	"gate": Vector2(-640, 20),
+	"herb_garden": Vector2(260, -290),
+	"dorms": Vector2(-430, 90),
 }
 
 const BUILDINGS := [
@@ -38,11 +44,11 @@ const BUILDINGS := [
 ## search over these edges, never a beeline and never a hub —
 ## a body crosses town the way the streets run (W16).
 const DEFAULT_STREETS: Array = [
-	["gate", "training"], ["training", "forge"], ["forge", "sect_hall"],
-	["plaza", "tavern"], ["plaza", "market"], ["plaza", "shrine"],
-	["plaza", "forge"], ["market", "herb_garden"], ["market", "sect_hall"],
-	["tavern", "dorms"], ["tavern", "fields"], ["shrine", "herb_garden"],
-	["dorms", "fields"],
+	["gate", "dorms"], ["dorms", "plaza"], ["plaza", "tavern"],
+	["plaza", "market"], ["market", "sect_hall"], ["plaza", "forge"],
+	["forge", "sect_hall"], ["plaza", "training"], ["plaza", "shrine"],
+	["shrine", "herb_garden"], ["market", "herb_garden"],
+	["tavern", "fields"], ["dorms", "fields"],
 ]
 
 ## How wide a body may stand from a location's centre and still
@@ -180,15 +186,15 @@ func _draw() -> void:
 	for edge in streets:
 		var a: Vector2 = locations.get(String((edge as Array)[0]), Vector2.ZERO)
 		var b: Vector2 = locations.get(String((edge as Array)[1]), Vector2.ZERO)
-		draw_line(a, b, Color("#333f30", 0.85), 34.0)
-		draw_line(a, b, Color("#414f3a", 0.9), 22.0)
+		draw_line(a, b, Color("#333f30", 0.85), 30.0)
+		draw_line(a, b, Color("#414f3a", 0.9), 19.0)
 	for key in locations.keys():
 		var at: Vector2 = locations[key]
-		draw_circle(at, 44.0, Color("#2c382a", 0.5))
+		draw_circle(at, 38.0, Color("#2c382a", 0.5))
 	var plaza: Vector2 = locations.get("plaza", Vector2.ZERO)
-	draw_set_transform(plaza, 0.0, Vector2(1.35, 1.0))
-	draw_circle(Vector2.ZERO, 105.0, Color("#2e3d2c"))
-	draw_circle(Vector2.ZERO, 16.0, Color("#4a5c46"))
+	draw_set_transform(plaza, 0.0, Vector2(1.2, 1.0))
+	draw_circle(Vector2.ZERO, 84.0, Color("#2e3d2c"))
+	draw_circle(Vector2.ZERO, 14.0, Color("#4a5c46"))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	# Buildings are drawn by Building nodes in the Y-sorted layer, not here.

@@ -12075,6 +12075,26 @@ func _living_towns_tests() -> void:
 		lt_field_max = maxf(lt_field_max, Settlement.anchor_offset("fields", "npc.test.%d" % lt_i).length())
 		lt_gate_max = maxf(lt_gate_max, Settlement.anchor_offset("gate", "npc.test.%d" % lt_i).length())
 	check(lt_field_max > lt_gate_max, "W16 anchors: the fields spread wider than the gate")
+	# The capital too (W16b): a street plan, not the old ring.
+	var lt_capital := Settlement.new()
+	var lt_cap_degree := 0
+	for lt_edge in Settlement.DEFAULT_STREETS:
+		if String((lt_edge as Array)[0]) == "gate" or String((lt_edge as Array)[1]) == "gate":
+			lt_cap_degree += 1
+	check(lt_cap_degree == 1, "W16b capital: the gate ends the main street")
+	var lt_cap_walk := lt_capital.route_from("shrine", "gate")
+	check(lt_cap_walk.size() >= 3 and String(lt_cap_walk[0]) == "plaza",
+		"W16b capital: shrine to gate walks the streets (%s)" % "|".join(lt_cap_walk))
+	var lt_cap_spaced := true
+	var lt_cap_lots: Array = []
+	for lt_b in Settlement.BUILDINGS:
+		lt_cap_lots.append(Settlement.LOCATIONS[String((lt_b as Dictionary)["location"])])
+	for lt_i in lt_cap_lots.size():
+		for lt_j in range(lt_i + 1, lt_cap_lots.size()):
+			if (lt_cap_lots[lt_i] as Vector2).distance_to(lt_cap_lots[lt_j] as Vector2) < 100.0:
+				lt_cap_spaced = false
+	check(lt_cap_spaced, "W16b capital: the buildings stand on their own lots")
+	lt_capital.free()
 	# Palettes: two terrains colour their towns differently.
 	var lt_walls: Dictionary = {}
 	for lt_region_value in (Continent.generate(4242).get("regions", []) as Array):
