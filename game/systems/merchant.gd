@@ -15,8 +15,25 @@ var stock: Array = []
 var sold: Array = []
 
 
+## What a country's stalls are known for (W12): a town
+## merchant's first slots lean into its terrain's specialty.
+static func specialty_for_terrain(terrain: String) -> String:
+	match terrain:
+		"plains", "forest":
+			return "consumable"
+		"mountains":
+			return "weapon"
+		"marsh":
+			return "talisman"
+		"desert":
+			return "boots"
+		"coast":
+			return "necklace"
+	return ""
+
+
 ## Rebuilds stock for a new day, or fills an empty one (after a load).
-func refresh(db: Node, rng: Node, today: int, min_rarity: int = 0, ilvl_bonus: int = 0) -> void:
+func refresh(db: Node, rng: Node, today: int, min_rarity: int = 0, ilvl_bonus: int = 0, special_slot: String = "", special_count: int = 0) -> void:
 	if today == day and not stock.is_empty():
 		return
 	if today != day:
@@ -30,9 +47,10 @@ func refresh(db: Node, rng: Node, today: int, min_rarity: int = 0, ilvl_bonus: i
 	var generator := ItemGen.new(db, rng)
 	var ilvl := maxi(1, 2 + int(float(today) / 10.0)) + ilvl_bonus
 	for i in STOCK_SIZE:
-		var item := generator.generate(ilvl, hash(id) + i, today * 31 + i)
+		var force_slot := special_slot if i < special_count else ""
+		var item := generator.generate(ilvl, hash(id) + i, today * 31 + i, -1, force_slot)
 		if not item.is_empty() and min_rarity > 0 and int(item.get("rarity", 0)) < min_rarity:
-			item = generator.generate(ilvl, hash(id) + i, today * 31 + i, min_rarity)
+			item = generator.generate(ilvl, hash(id) + i, today * 31 + i, min_rarity, force_slot)
 		if item.is_empty():
 			continue
 		if sold.has(String(item.get("id", ""))):

@@ -162,6 +162,7 @@ var ecology: Dictionary = {}
 ## The Bandit Confederation's ledger (W7): per-stronghold
 ## strength and clearing days.
 var stronghold_states: Dictionary = {}
+var market_ledgers: Dictionary = {}
 ## The occurrence running in the world right now, if any.
 var occurrence: Dictionary = {}
 var sect_lobbies: Dictionary = {}
@@ -247,6 +248,7 @@ func new_run(seed_value: int = 0) -> void:
 	vein_states = {}
 	ecology = {}
 	stronghold_states = {}
+	market_ledgers = {}
 	occurrence = {}
 	sect_lobbies = {}
 	sect_seat_won = {}
@@ -389,6 +391,7 @@ func to_dict() -> Dictionary:
 		"vein_states": vein_states.duplicate(true),
 		"ecology": ecology.duplicate(true),
 		"stronghold_states": stronghold_states.duplicate(true),
+		"market_ledgers": market_ledgers.duplicate(true),
 		"occurrence": occurrence.duplicate(true),
 		"sect_lobbies": sect_lobbies.duplicate(true),
 		"sect_seat_won": sect_seat_won.duplicate(true),
@@ -499,6 +502,8 @@ func from_dict(data: Dictionary) -> void:
 	ecology = (ecology_value as Dictionary).duplicate(true) if typeof(ecology_value) == TYPE_DICTIONARY else {}
 	var stronghold_value: Variant = data.get("stronghold_states", {})
 	stronghold_states = (stronghold_value as Dictionary).duplicate(true) if typeof(stronghold_value) == TYPE_DICTIONARY else {}
+	var ledger_value: Variant = data.get("market_ledgers", {})
+	market_ledgers = (ledger_value as Dictionary).duplicate(true) if typeof(ledger_value) == TYPE_DICTIONARY else {}
 	occurrence = Occurrences.sanitize(data.get("occurrence", {}))
 	sect_lobbies = {}
 	var raw_lobbies: Dictionary = data.get("sect_lobbies", {})

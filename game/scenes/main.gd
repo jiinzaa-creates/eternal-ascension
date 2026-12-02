@@ -81,6 +81,8 @@ var world_map: WorldMap
 var merchant := Merchant.new()
 var black_merchant := Merchant.new()
 var shop_kind := "market"
+var shop_site := ""
+var town_merchants: Dictionary = {}
 var shop_panel: ShopPanel
 var shop_open := false
 var _shop_mode := "buy"
@@ -1664,12 +1666,26 @@ func _open_shop(site_id: String = "shop.market") -> void:
 	if shop_panel == null or player == null:
 		return
 	shop_kind = "black" if site_id.begins_with("shop.black") else "market"
+	shop_site = site_id
 	if shop_kind == "market" and Captivity.wanted(Game.notoriety):
 		Bus.toast.emit("The merchant will not deal with a wanted slaver.")
 		return
 	_close_modals("shop")
 	if shop_kind == "black":
 		black_merchant.refresh(DB, Rng, Clock.day, 1, 3)
+	elif site_id.begins_with("shop.town."):
+		# A town stall keeps its own merchant (W12): its own
+		# stock, its own ledger, and a lean into the country's
+		# specialty at the region's depth.
+		var town_index := int(site_id.get_slice(".", 2))
+		var special := ""
+		var ilvl_bonus := 0
+		if town_index >= 0 and town_index < town_specs.size():
+			var region: Dictionary = Continent.region_by_index(continent,
+				int((town_specs[town_index] as Dictionary).get("region_index", -1)))
+			special = Merchant.specialty_for_terrain(String(region.get("terrain", "")))
+			ilvl_bonus = int(region.get("tier", 1)) / 2
+		_town_merchant(site_id).refresh(DB, Rng, Clock.day, 0, ilvl_bonus, special, 2)
 	else:
 		merchant.refresh(DB, Rng, Clock.day)
 	shop_open = true
@@ -1767,7 +1783,35 @@ func _show_shop(mode: String) -> void:
 
 
 func _active_merchant() -> Merchant:
-	return black_merchant if shop_kind == "black" else merchant
+	if shop_kind == "black":
+		return black_merchant
+	if shop_site.begins_with("shop.town."):
+		return _town_merchant(shop_site)
+	return merchant
+
+
+func _town_merchant(site_id: String) -> Merchant:
+	if not town_merchants.has(site_id):
+		var m := Merchant.new()
+		m.id = "merchant." + site_id.substr(5)
+		town_merchants[site_id] = m
+	return town_merchants[site_id]
+
+
+func _active_merchant_id() -> String:
+	return _active_merchant().id
+
+
+func _town_shops_dict() -> Dictionary:
+	var out: Dictionary = {}
+	for site_id in town_merchants.keys():
+		out[site_id] = (town_merchants[site_id] as Merchant).to_dict()
+	return out
+
+
+func _caravan_in_region(region_index: int) -> bool:
+	return String(Game.occurrence.get("kind", "")) == "caravan" \
+		and int(Game.occurrence.get("region_index", -1)) == region_index
 
 
 func _shop_title() -> String:
@@ -1803,6 +1847,11 @@ func _shop_price(item: Dictionary) -> int:
 	# less; a destitute one's ask more.
 	mult *= SettlementState.price_factor(Game.settlement_states,
 		SettlementState.id_for_region(Continent.region_by_index(continent, _region_now)))
+	# And the stall's own ledger (W12): a stall the walker has
+	# been buying dry asks more; one glutted with their sales
+	# asks less. A caravan in the region pulls prices to par.
+	mult *= MarketLedger.local_factor(Game.market_ledgers, _active_merchant_id(), Clock.day,
+		_caravan_in_region(_region_now))
 	if shop_kind == "market":
 		mult *= FactionWorld.price_factor(Game.faction_world, _region_now)
 		mult *= Occurrences.price_factor(Game.occurrence, _region_now)
@@ -1838,6 +1887,7 @@ func _buy_index(index: int) -> void:
 		Bus.toast.emit("Not enough spirit stones: %d needed." % price)
 		return
 	Game.spirit_stones -= price
+	Game.market_ledgers = MarketLedger.record(Game.market_ledgers, _active_merchant_id(), Clock.day, price)
 	if qty >= count:
 		_active_merchant().take(index)
 		player.pick_up(item)
@@ -1875,6 +1925,7 @@ func _sell_index(index: int) -> void:
 			player.rebuild_stats()
 			break
 	Game.spirit_stones += price
+	Game.market_ledgers = MarketLedger.record(Game.market_ledgers, _active_merchant_id(), Clock.day, -price)
 	Bus.player_stats_changed.emit()
 	Bus.toast.emit("Sold %s for %d spirit stones." % [Items.label(item), price])
 	_show_shop("sell")
@@ -1967,6 +2018,7 @@ func _sell_all_junk() -> void:
 		var item: Dictionary = player.inventory[i]
 		Game.spirit_stones += _sell_value(item)
 		player.inventory.remove_at(i)
+	Game.market_ledgers = MarketLedger.record(Game.market_ledgers, _active_merchant_id(), Clock.day, -int(junk["total"]))
 	Bus.player_stats_changed.emit()
 	Bus.toast.emit("Sold %d junk pieces for %d spirit stones." % [indices.size(), int(junk["total"])])
 	_show_shop("sell")
@@ -11868,6 +11920,7 @@ func _tick_bounties() -> void:
 	if Clock.day == _bounty_day:
 		return
 	_bounty_day = Clock.day
+	Game.market_ledgers = MarketLedger.sanitize(Game.market_ledgers, Clock.day)
 	for value in quests.expire_due(Clock.day):
 		var lapsed: Dictionary = value
 		Bus.toast.emit("The bounty '%s' lapses unanswered; the board strikes it." % String(lapsed.get("title", "Bounty")))
@@ -12370,6 +12423,7 @@ func _save(slot: int) -> void:
 		"used_interactables": used_interactables.duplicate(),
 		"chunk_deltas": world_delta.to_dict(),
 		"shop": merchant.to_dict(),
+		"town_shops": _town_shops_dict(),
 		"black_shop": black_merchant.to_dict(),
 		"storage": storage.to_dict(),
 		"travel_sites": travel_sites.duplicate(true),
@@ -12483,6 +12537,10 @@ func _load_game(slot: int) -> void:
 	chunks.delta = world_delta
 	merchant.from_dict(data.get("shop", {}))
 	black_merchant.from_dict(data.get("black_shop", {}))
+	town_merchants.clear()
+	var saved_town_shops: Dictionary = data.get("town_shops", {})
+	for site_id in saved_town_shops.keys():
+		_town_merchant(String(site_id)).from_dict(saved_town_shops[site_id])
 	# The stash is its own ledger (U2): the independent file wins
 	# over the run save's copy. A save from before the split is
 	# adopted once — overflow rehomes to the satchel — and the

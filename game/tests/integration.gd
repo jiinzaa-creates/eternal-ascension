@@ -5425,7 +5425,8 @@ func _run() -> void:
 	var m55_quote: int = main._shop_price({"value": 100})
 	var m55_mult: float = Factions.price_multiplier("faction.market_league", Game.faction_standing, Game.notoriety) \
 		* main._world_event_mult("shop_buy") * Economy.region_factor(main._region_now) \
-		* SettlementState.price_factor(Game.settlement_states, SettlementState.id_for_region(Continent.region_by_index(main.continent, main._region_now)))
+		* SettlementState.price_factor(Game.settlement_states, SettlementState.id_for_region(Continent.region_by_index(main.continent, main._region_now))) \
+		* MarketLedger.local_factor(Game.market_ledgers, main._active_merchant_id(), Clock.day, main._caravan_in_region(main._region_now))
 	if main.shop_kind == "market":
 		m55_mult *= FactionWorld.price_factor(Game.faction_world, main._region_now) \
 			* Occurrences.price_factor(Game.occurrence, main._region_now)
@@ -7539,6 +7540,38 @@ func _run() -> void:
 	check(int(w11_after.get("prosperity", 0)) == w11_before + 6, "and the town steadies")
 	Game.settlement_states = w11_states
 	main.quests.unregister_dynamic("quest.relief.capital")
+
+	# --- Open-World W12: regional markets -------------------------------------------------------------
+	var w12_ledgers: Dictionary = Game.market_ledgers.duplicate(true)
+	var w12_stones := Game.spirit_stones
+	var w12_inv := player.inventory.size()
+	Game.spirit_stones = 100000
+	main._open_shop("shop.town.0")
+	check(main._active_merchant_id() == "merchant.town.0", "a town stall keeps its own merchant")
+	check(not main._active_merchant().stock.is_empty(), "and its own stock")
+	var w12_terrain := String((Continent.region_by_index(main.continent,
+		int((main.town_specs[0] as Dictionary).get("region_index", -1))) as Dictionary).get("terrain", ""))
+	var w12_special := Merchant.specialty_for_terrain(w12_terrain)
+	if w12_special != "":
+		check(String((main._active_merchant().stock[0] as Dictionary).get("slot", "")) == w12_special,
+			"the stall leans into its country's specialty")
+	var w12_item: Dictionary = main._active_merchant().stock[0]
+	var w12_price_before: int = main._shop_price(w12_item)
+	var w12_capital_before := MarketLedger.net_of(Game.market_ledgers, "merchant.market", Clock.day)
+	main._buy_index(0)
+	check(MarketLedger.net_of(Game.market_ledgers, "merchant.town.0", Clock.day) > 0,
+		"the buy lands in the town's ledger")
+	check(MarketLedger.net_of(Game.market_ledgers, "merchant.market", Clock.day) == w12_capital_before,
+		"and the capital's ledger is untouched")
+	Game.market_ledgers = MarketLedger.record(Game.market_ledgers, "merchant.town.0", Clock.day, 500)
+	check(main._shop_price(w12_item) > w12_price_before, "a drained stall asks more")
+	check(main._town_shops_dict().has("shop.town.0"), "the town shop rides the save")
+	main._close_shop()
+	main.shop_site = ""
+	while player.inventory.size() > w12_inv:
+		player.inventory.remove_at(player.inventory.size() - 1)
+	Game.spirit_stones = w12_stones
+	Game.market_ledgers = w12_ledgers
 
 	main.queue_free()
 	await get_tree().process_frame

@@ -79,6 +79,7 @@ func _ready() -> void:
 	_dungeon_tests()
 	_politics_tests()
 	_quest_ecosystem_tests()
+	_market_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -5510,6 +5511,24 @@ func _quest_ecosystem_tests() -> void:
 	washed_log.from_dict(dyn_log.to_dict())
 	check(not washed_log.definition("quest.discovery.vein.3").is_empty(),
 		"discovery quests survive the save wash")
+
+
+func _market_tests() -> void:
+	print("[markets] the local ledger (W12)")
+	var ledger := MarketLedger.record({}, "merchant.town.0", 5, 300)
+	check(MarketLedger.net_of(ledger, "merchant.town.0", 5) == 300, "a buy is remembered")
+	check(absf(MarketLedger.local_factor(ledger, "merchant.town.0", 5) - 1.4) < 0.001,
+		"a drained stall asks the scarcity price")
+	ledger = MarketLedger.record(ledger, "merchant.town.0", 5, -500)
+	check(absf(MarketLedger.local_factor(ledger, "merchant.town.0", 5) - 0.7) < 0.001,
+		"a glutted stall asks the glut price")
+	check(MarketLedger.net_of(ledger, "merchant.town.0", 6) == 0, "yesterday is forgotten")
+	var pulled := MarketLedger.local_factor(MarketLedger.record({}, "m", 5, 300), "m", 5, true)
+	check(absf(pulled - 1.2) < 0.001, "a caravan pulls prices halfway to par")
+	check(MarketLedger.sanitize(ledger, 6)["merchants"].is_empty(), "the wash keeps only today")
+	check(Merchant.specialty_for_terrain("mountains") == "weapon", "the high country sells blades")
+	check(Merchant.specialty_for_terrain("coast") == "necklace", "the coast sells its trade goods")
+	check(Merchant.specialty_for_terrain("") == "", "no country, no specialty")
 
 
 # ---------------------------------------------------------------- biomes ----
