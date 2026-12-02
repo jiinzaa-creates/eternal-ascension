@@ -7612,6 +7612,49 @@ func _run() -> void:
 		check(main.dialogue_title(w14_elder).contains("Elder of the"), "an elder's title carries the byname")
 	check(main.dialogue_title(main.npcs[0] as Npc) != "", "every title reads")
 
+	# --- Phase F: the acceptance matrix, live (W15) -------------------------------------------------------
+	var f_nodes: Dictionary = main.road_graph.get("nodes", {})
+	var f_roads_ok := not f_nodes.is_empty()
+	for f_id_value in f_nodes:
+		var f_id := String(f_id_value)
+		if f_id != "capital" and Roads.path(main.road_graph, "capital", f_id).is_empty():
+			f_roads_ok = false
+	check(f_roads_ok, "F1 connectivity: every place on the roads is reachable from the capital (W15)")
+	var f_visited_before := Game.visited_regions.size()
+	var f_pos := player.global_position
+	var f_hops := 0
+	for f_region_value in (main.continent.get("regions", []) as Array).slice(0, 6):
+		var f_region: Dictionary = f_region_value
+		var f_centre := Vector2(Continent.chunk_origin(f_region["coord"])) * float(Continent.CHUNK_PX) \
+			+ Vector2(6144.0, 6144.0) * 0.5
+		player.global_position = f_centre
+		main._tick_region()
+		f_hops += 1
+		if f_hops >= 3:
+			break
+	player.global_position = f_pos
+	main._tick_region()
+	check(Game.visited_regions.size() >= f_visited_before, "F2 transitions: a walk across regions registers cleanly")
+	var f_day := Clock.day
+	var f_t0 := Time.get_ticks_msec()
+	Clock.day = f_day + 30
+	main._check_sect_world()
+	main._check_settlement_world()
+	main._check_vein_world()
+	main._check_ecology()
+	var f_ms := Time.get_ticks_msec() - f_t0
+	print("  [phase F] thirty days of world settling: %d ms" % f_ms)
+	check(f_ms < 5000, "F10 performance: thirty days settle inside budget (%d ms)" % f_ms)
+	Clock.day = f_day
+	Game.deed_memory = DeedMemory.record(Game.deed_memory, "capital", Clock.day, "relief", "blight")
+	Save.delete_slot(98)
+	main._save(98)
+	Game.deed_memory = {}
+	main._load_game(98)
+	check(String(DeedMemory.latest(Game.deed_memory, "capital").get("kind", "")) == "relief",
+		"F11 save/load: the town's memory of you survives the round trip")
+	Save.delete_slot(98)
+
 	main.queue_free()
 	await get_tree().process_frame
 

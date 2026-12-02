@@ -82,6 +82,7 @@ func _ready() -> void:
 	_market_tests()
 	_npc_depth_tests()
 	_presentation_tests()
+	_phase_f_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -5604,6 +5605,153 @@ func _presentation_tests() -> void:
 		var p_size := float(Continent.REGION_CHUNKS * Continent.CHUNK_PX)
 		check(p_a.x >= p_origin.x and p_a.x <= p_origin.x + p_size and p_a.y >= p_origin.y
 			and p_a.y <= p_origin.y + p_size, "the landmark stands in its own region")
+
+
+func _phase_f_tests() -> void:
+	print("[phase F] the acceptance matrix (W15)")
+	var continent := Continent.generate(4242)
+	# F1 — connectivity: the region graph is one country.
+	var regions: Dictionary = {}
+	var capital_index := -1
+	for r_value in continent.get("regions", []):
+		var r: Dictionary = r_value
+		regions[int(r["index"])] = r
+		if bool(r.get("capital", false)):
+			capital_index = int(r["index"])
+	var seen: Dictionary = {capital_index: true}
+	var queue: Array = [capital_index]
+	while not queue.is_empty():
+		var cur: int = int(queue.pop_front())
+		for n_value in (regions[cur] as Dictionary).get("neighbours", []):
+			if not seen.has(int(n_value)):
+				seen[int(n_value)] = true
+				queue.append(int(n_value))
+	check(seen.size() == regions.size(), "F1 connectivity: every region is reachable from the capital (%d/%d)" % [seen.size(), regions.size()])
+	# F2 — identity: every region of three worlds is fully named.
+	for seed_try in [1, 7, 42]:
+		var c2 := Continent.generate(seed_try)
+		var named := true
+		for r2_value in c2.get("regions", []):
+			var r2: Dictionary = r2_value
+			if String(r2.get("name", "")) == "" or RegionIdentity.epithet_for(r2) == "" \
+					or RegionIdentity.landmark_for(r2).is_empty() or RegionIdentity.danger_for(r2) == "":
+				named = false
+		check(named, "F2 transitions: seed %d's regions all carry name, epithet, landmark, danger" % seed_try)
+	# F3 — NPC behavior: rosters match specs; the day is spoken for.
+	var specs := Towns.specs(continent, 4242)
+	var rosters_ok := true
+	for i in specs.size():
+		var want := 0
+		for pair_value in (specs[i] as Dictionary).get("residents", []):
+			want += int((pair_value as Array)[1])
+		if Kinship.roster(i, specs).size() != want:
+			rosters_ok = false
+	check(rosters_ok, "F3 npcs: every town's roster matches its spec")
+	check(not Schedules.resolve(DB.schedules().get("farmer", []), 12, 0).is_empty(),
+		"F3 npcs: a farmer's noon is spoken for")
+	# F4 — faction simulation: a thirty-day soak stays sane.
+	var soak := SettlementState.settle_days(SettlementState.initial(1, continent, 4242), 31, 4242,
+		continent, FactionWorld.initial(1, continent))
+	var axes_ok := true
+	for id_value in (soak["state"] as Dictionary).get("settlements", {}):
+		var rec: Dictionary = (soak["state"] as Dictionary)["settlements"][id_value]
+		for axis in ["prosperity", "safety"]:
+			var v := int(rec.get(axis, -101))
+			if v < SettlementState.AXIS_MIN or v > SettlementState.AXIS_MAX:
+				axes_ok = false
+	check(axes_ok, "F4 factions: thirty days leave every settlement's axes in their band")
+	var sect_state := SectWorld.initial(1)
+	var rel_ok := true
+	for pair_key in (sect_state.get("relations", {}) as Dictionary):
+		var rv := int((sect_state["relations"] as Dictionary)[pair_key])
+		if rv < -100 or rv > 100:
+			rel_ok = false
+	check(rel_ok, "F4 factions: the sect web's scores stay in their band")
+	# F5 — quests: every authored quest steps in known kinds.
+	var log := QuestLog.new()
+	var quests_ok := true
+	var chain_count := 0
+	for entry_value in log.definitions():
+		var e: Dictionary = entry_value
+		if String(e.get("id", "")).begins_with("quest.chain."):
+			chain_count += 1
+		if (e.get("steps", []) as Array).is_empty():
+			quests_ok = false
+		for step_value in e.get("steps", []):
+			var step: Dictionary = step_value
+			if step.has("objectives"):
+				for obj_value in step.get("objectives", []):
+					if not QuestLog.KINDS.has(String((obj_value as Dictionary).get("kind", ""))):
+						quests_ok = false
+			elif not QuestLog.KINDS.has(String(step.get("kind", ""))):
+				quests_ok = false
+	check(quests_ok and chain_count == 18, "F5 quests: all quests step in known kinds, eighteen chains stand")
+	# F6 — dungeons: the same cave twice, every room reachable.
+	for template in ["template.dungeon_cave", "template.dungeon_ruin"]:
+		for seed_try in [1, 42, 777]:
+			var da := HiddenRealm.new()
+			da.generate(seed_try, template, "", "site.f", "cave")
+			var db := HiddenRealm.new()
+			db.generate(seed_try, template, "", "site.f", "cave")
+			check(da.all_rooms_reachable() and da.secret_cell == db.secret_cell and da.kinds.size() == db.kinds.size(),
+				"F6 dungeons: %s seed %d is the same dungeon twice" % [template, seed_try])
+			da.free()
+			db.free()
+	# F7 — dynamic events: sixty days of rolls stay sanitized.
+	var events_ok := true
+	var stirred := false
+	for d in range(1, 61):
+		var started := Occurrences.roll_start(d, 4242, continent, sect_state)
+		if started.is_empty():
+			continue
+		stirred = true
+		if Occurrences.sanitize(started).is_empty():
+			events_ok = false
+	check(events_ok, "F7 events: sixty days of rolls stay sanitized")
+	check(stirred, "F7 events: the world stirs at least once in sixty days")
+	# F8 — economy: the ledger band holds under a soak.
+	var ledger: Dictionary = {}
+	for i in 30:
+		ledger = MarketLedger.record(ledger, "capital", 1, 100)
+	check(MarketLedger.local_factor(ledger, "capital", 1) <= 1.401, "F8 economy: thirty buys cannot break the band")
+	# F9 — persistence: every W-state field survives the round trip.
+	var snap := Game.to_dict()
+	Game.settlement_states = SettlementState.initial(1, continent, 4242)
+	Game.stronghold_states = {"hold.test": {"cleared_day": 3}}
+	Game.occurrence = Occurrences.sanitize({"kind": "incursion", "region_index": 5,
+		"species_id": "beast.moonfang", "sect_id": "", "rival_id": "", "family": "",
+		"started_day": 1, "ends_day": 4, "progress": 0})
+	Game.market_ledgers = ledger
+	Game.deed_memory = DeedMemory.record({}, "capital", 5, "relief", "blight")
+	Game.sect_world = sect_state
+	Game.faction_world = FactionWorld.initial(1, continent)
+	var rt := Game.to_dict()
+	Game.from_dict(rt)
+	check(String(DeedMemory.latest(Game.deed_memory, "capital").get("kind", "")) == "relief",
+		"F9 persistence: the deed survives")
+	check(int((Game.stronghold_states.get("hold.test", {}) as Dictionary).get("cleared_day", 0)) == 3,
+		"F9 persistence: the cleared hold survives")
+	check(MarketLedger.local_factor(Game.market_ledgers, "capital", 1) > 1.0,
+		"F9 persistence: the ledger survives")
+	check(not Game.settlement_states.is_empty() and String(Game.occurrence.get("kind", "")) == "incursion",
+		"F9 persistence: settlements and the occurrence survive")
+	Game.from_dict(snap)
+	# F10 — performance: a world builds and a month settles inside budget.
+	var t0 := Time.get_ticks_msec()
+	var pc := Continent.generate(999)
+	var _ps := Towns.specs(pc, 999)
+	var _pq := SettlementState.settle_days(SettlementState.initial(1, pc, 999), 31, 999, pc,
+		FactionWorld.initial(1, pc))
+	var ms := Time.get_ticks_msec() - t0
+	print("  [phase F] world build + 30-day settle: %d ms" % ms)
+	check(ms < 5000, "F10 performance: build and settle inside budget (%d ms)" % ms)
+	# F12 — freedom: founding is open, wars are offers, not orders.
+	check(PlayerSect.can_found({}, 500, "rank.deputy").is_empty(), "F12 freedom: a deputy with the fee may found a sect")
+	var free_log := QuestLog.new()
+	var war_offer := WarEffort.war_entry(["sect.a", "sect.b"], "A", "B", "sect.a", 10)
+	free_log.register_dynamic(war_offer)
+	check(not free_log.active_ids().has(String(war_offer.get("id", ""))),
+		"F12 freedom: a war levy waits as an offer until taken")
 
 
 # ---------------------------------------------------------------- biomes ----
