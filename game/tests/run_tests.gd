@@ -81,6 +81,7 @@ func _ready() -> void:
 	_quest_ecosystem_tests()
 	_market_tests()
 	_npc_depth_tests()
+	_presentation_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -5564,6 +5565,45 @@ func _npc_depth_tests() -> void:
 	walker.routine_note = "Walking the A–B road."
 	check(walker.activity_line() == "Walking the A–B road.", "a traveller's routine speaks")
 	walker.free()
+
+
+func _presentation_tests() -> void:
+	print("[presentation] weather drawn, water alive, landmarks, epithets (W14)")
+	check(Precipitation.mode_for("rain") == "rain", "rain falls as rain")
+	check(Precipitation.mode_for("storm") == "rain", "a storm falls as rain")
+	check(Precipitation.mode_for("snow") == "snow", "snow falls as snow")
+	check(Precipitation.mode_for("fog") == "fog", "fog rolls as fog")
+	check(Precipitation.mode_for("clear") == "", "a clear sky draws nothing")
+	check(Precipitation.drop_count("rain", 0.0) == 60, "a light rain is sixty streaks")
+	check(Precipitation.drop_count("storm", 0.5) > Precipitation.drop_count("rain", 0.5),
+		"a storm outfalls the rain")
+	check(Precipitation.drop_count("fog", 1.0) == 0, "fog has no drops")
+	var phase := WaterShimmer.phase_at(3.7)
+	check(phase >= 0.0 and phase < 1.0, "the shimmer phase wraps")
+	var streak := WaterShimmer.streak(12345, 0.25)
+	check(float(streak["alpha"]) >= 0.04 and float(streak["alpha"]) <= 0.16, "a streak stays a glint")
+	check(float(streak["x"]) >= 3.0 and float(streak["x"]) <= 19.0, "a streak stays in its tile")
+	check(Epithets.for_npc("sect_master", "Azure Cloud", "", "") == "Master of Azure Cloud",
+		"a master is named for their sect")
+	check(Epithets.for_npc("elder", "", "mountains", "") == "Elder of the Mountains",
+		"an elder is named for their country")
+	check(Epithets.for_npc("innkeeper", "", "", "") == "Keeper of the Hearth", "an innkeeper keeps the hearth")
+	check(Epithets.for_npc("merchant", "", "", "Testford") == "Factor of Testford",
+		"a town merchant is its factor")
+	check(Epithets.for_npc("farmer", "", "", "") == "", "a farmer carries no byname")
+	check(LandmarkSite.family_of("lone_pagoda") == "tower", "a pagoda stands as a tower")
+	check(LandmarkSite.family_of("giant_tree") == "tree", "the great tree is a tree")
+	check(LandmarkSite.family_of("mirage_well") == "stones", "an unlisted wonder defaults to stones")
+	var p_continent := Continent.generate(777)
+	var p_region: Dictionary = Continent.region_by_index(p_continent, 7)
+	if not p_region.is_empty():
+		var p_a := LandmarkSite.position_for(p_region, p_continent, 777)
+		var p_b := LandmarkSite.position_for(p_region, p_continent, 777)
+		check(p_a == p_b, "the landmark never moves")
+		var p_origin := Vector2(Continent.chunk_origin(Continent.coord_of(7))) * float(Continent.CHUNK_PX)
+		var p_size := float(Continent.REGION_CHUNKS * Continent.CHUNK_PX)
+		check(p_a.x >= p_origin.x and p_a.x <= p_origin.x + p_size and p_a.y >= p_origin.y
+			and p_a.y <= p_origin.y + p_size, "the landmark stands in its own region")
 
 
 # ---------------------------------------------------------------- biomes ----

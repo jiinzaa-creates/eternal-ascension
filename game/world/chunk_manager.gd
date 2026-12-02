@@ -487,8 +487,40 @@ class ProvinceChunk:
 		return 0.0
 
 
+	var _shimmer_acc := 0.0
+
+
+	func _process(delta: float) -> void:
+		if water.size() != 1024:
+			return
+		_shimmer_acc += delta
+		if _shimmer_acc >= 0.4:
+			_shimmer_acc = 0.0
+			queue_redraw()
+
+
+	## The water's shimmer (W14): light streaks over the water
+	## mask, riding the shared phase. Drawn whether the ground
+	## came from tiles or from the code fallback.
+	func _draw_water_shimmer() -> void:
+		if water.size() != 1024:
+			return
+		var phase := WaterShimmer.phase_at(Time.get_ticks_msec() / 1000.0)
+		for cy in 32:
+			for cx in 32:
+				if water[cy * 32 + cx] != 1:
+					continue
+				var h := (coord.x * 73856093) ^ (coord.y * 19349663) ^ (cx * 83492791) ^ (cy * 297121507) ^ signature
+				if h % 2 != 0:
+					continue
+				var streak := WaterShimmer.streak(h, phase)
+				draw_rect(Rect2(cx * 32.0 + float(streak["x"]), cy * 32.0 + 14.0,
+					float(streak["w"]), 2.0), Color(1, 1, 1, float(streak["alpha"])))
+
+
 	func _draw() -> void:
 		if TerrainTiles.tiles_enabled():
+			_draw_water_shimmer()
 			return
 		var colors: Array = palette if not palette.is_empty() else PALETTES
 		draw_rect(Rect2(Vector2.ZERO, Vector2(SIZE, SIZE)), colors[abs(coord.x + coord.y) % colors.size()])
@@ -498,3 +530,4 @@ class ProvinceChunk:
 		# Decorations are separate Y-sorted nodes (see Prop): a whole 1024x1024
 		# chunk must not sort as one object, or the player would always draw
 		# over the trees in front of him and under the ones behind.
+		_draw_water_shimmer()

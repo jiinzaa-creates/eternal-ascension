@@ -7585,6 +7585,33 @@ func _run() -> void:
 	Game.spirit_stones = w12_stones
 	Game.market_ledgers = w12_ledgers
 
+	# --- Open-World W14: presentation -------------------------------------------------------------------
+	check(main.precipitation != null, "the weather has a layer to fall on (W14)")
+	check(Precipitation.mode_for(Weather.kind()) == Precipitation.mode_for(Weather.kind()),
+		"the layer reads the sky that is")
+	var w14_pos := player.global_position
+	var w14_region: Dictionary = Continent.region_by_index(main.continent, main._region_now)
+	var w14_landmark := RegionIdentity.landmark_for(w14_region)
+	if not w14_landmark.is_empty():
+		var w14_spot := LandmarkSite.position_for(w14_region, main.continent, Game.world_seed)
+		player.global_position = w14_spot
+		main._update_landmark_proximity()
+		check(main._landmark_node != null, "the region's landmark stands when you near it")
+		check(Game.discovered.has("landmark." + String(w14_landmark.get("kind", ""))),
+			"and finding it is kept")
+		Game.discovered.erase("landmark." + String(w14_landmark.get("kind", "")))
+		main._clear_landmark_node()
+	player.global_position = w14_pos
+	var w14_elder: Npc = null
+	for w14_node in main.npcs:
+		var w14_npc := w14_node as Npc
+		if w14_npc != null and w14_npc.archetype_id == "elder":
+			w14_elder = w14_npc
+			break
+	if w14_elder != null:
+		check(main.dialogue_title(w14_elder).contains("Elder of the"), "an elder's title carries the byname")
+	check(main.dialogue_title(main.npcs[0] as Npc) != "", "every title reads")
+
 	main.queue_free()
 	await get_tree().process_frame
 

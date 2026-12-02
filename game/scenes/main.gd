@@ -60,6 +60,9 @@ var seat_specs: Array = []
 var seats_active: Dictionary = {}
 var vein_sites: Array = []
 var _vein_node: VeinSite = null
+var _landmark_node: LandmarkSite = null
+var _landmark_region := -1
+var precipitation: Precipitation = null
 var _vein_visit_id := ""
 var den_sites: Array = []
 var _den_node: DenSite = null
@@ -748,6 +751,10 @@ func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "HudLayer"
 	add_child(layer)
+	# The weather, drawn (W14): under everything the layer
+	# carries, over the world it falls on.
+	precipitation = Precipitation.new()
+	layer.add_child(precipitation)
 	hud = Hud.new()
 	hud.host = self
 	layer.add_child(hud)
@@ -1349,6 +1356,7 @@ func _process(delta: float) -> void:
 	_update_vein_proximity()
 	_update_den_proximity()
 	_update_stronghold_proximity()
+	_update_landmark_proximity()
 	# The continent map is a reading screen: it freezes play instead of letting
 	# the player walk blind behind an opaque overlay.
 	if (world_map != null and world_map.visible) or shop_open or travel_open or bars_open or gear_open \
@@ -6165,6 +6173,67 @@ func _check_vein_world() -> void:
 				entry["treasury"] = clampi(int(entry.get("treasury", 0)) + int(income[sect_value]), -100, 2000)
 	for i in mini(2, (result.get("events", []) as Array).size()):
 		Bus.toast.emit("Word from the jianghu — %s" % String((result["events"] as Array)[i]))
+
+
+## The current region's landmark (W14): a silhouette staged
+## when the walker is near its derived spot, discovered by
+## walking up to it — a sight, kept by the journal.
+func _update_landmark_proximity() -> void:
+	if player == null or realm_instance != null or _region_now < 0:
+		_clear_landmark_node()
+		return
+	var region := Continent.region_by_index(continent, _region_now)
+	var landmark := RegionIdentity.landmark_for(region)
+	if landmark.is_empty():
+		_clear_landmark_node()
+		return
+	var pos := LandmarkSite.position_for(region, continent, Game.world_seed)
+	var dist := player.global_position.distance_to(pos)
+	if dist > 2600.0:
+		_clear_landmark_node()
+		return
+	if _landmark_node == null or _landmark_region != _region_now:
+		_clear_landmark_node()
+		_landmark_node = LandmarkSite.new()
+		_landmark_node.setup(String(landmark.get("kind", "")))
+		_landmark_node.position = pos
+		_landmark_node.z_index = -5
+		world.add_child(_landmark_node)
+		_landmark_region = _region_now
+	if dist < 200.0 and Game.discover("landmark." + String(landmark.get("kind", ""))):
+		Bus.toast.emit("You find %s." % String(landmark.get("label", "a landmark")))
+
+
+func _clear_landmark_node() -> void:
+	if _landmark_node != null:
+		_landmark_node.queue_free()
+		_landmark_node = null
+	_landmark_region = -1
+
+
+## The dialogue header's title (W14): the notable carry a
+## byname — a master of their sect, an elder of their
+## country, a factor of their town.
+func dialogue_title(npc: Npc) -> String:
+	if npc == null:
+		return ""
+	var sect_name := ""
+	if npc.sect_id != "":
+		sect_name = String((DB.sect(npc.sect_id) as Dictionary).get("name", npc.sect_id))
+	var terrain := ""
+	var town_name := ""
+	var town_index := Kinship.town_index_of(npc.npc_id)
+	if town_index >= 0 and town_index < town_specs.size():
+		town_name = String((town_specs[town_index] as Dictionary).get("name", ""))
+		var region := Continent.region_by_index(continent,
+			int((town_specs[town_index] as Dictionary).get("region_index", -1)))
+		terrain = String(region.get("terrain", ""))
+	elif npc.settlement != null and npc.settlement == settlement:
+		terrain = String(Continent.region_by_index(continent, _region_now).get("terrain", "")) if _region_now >= 0 else ""
+	var epithet := Epithets.for_npc(npc.archetype_id, sect_name, terrain, town_name)
+	if epithet == "":
+		return "%s - %s" % [npc.display_name, npc.role]
+	return "%s — %s" % [npc.display_name, epithet]
 
 
 ## The vein nearest the player: its marker on the ground, its

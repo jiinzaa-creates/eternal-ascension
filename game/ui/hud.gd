@@ -1176,7 +1176,10 @@ func draw_dialogue_panel(player: Player) -> void:
 	var x := view.x * 0.5 - w * 0.5
 	var y := view.y - h - 18.0
 	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), Color("#b8c8d8", 0.45))
-	_text(Vector2(x + 24.0, y + 30.0), "%s - %s" % [npc.display_name, npc.role], 15, Color("#e8e4d8"))
+	var title := "%s - %s" % [npc.display_name, npc.role]
+	if host != null and host.has_method("dialogue_title"):
+		title = String(host.call("dialogue_title", npc))
+	_text(Vector2(x + 24.0, y + 30.0), title, 15, Color("#e8e4d8"))
 	_text(Vector2(x + w - 190.0, y + 30.0), npc.bond_line(), 11, MUTED)
 	var ly := y + 56.0
 	if String(host.dialogue_sub) != "":
