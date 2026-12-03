@@ -80,15 +80,30 @@ const YARD_EDGE_MIN := 130.0
 ## a muted-red cloth wrap the yard uses for nothing else, so
 ## the figure reads as a training dummy and not another fence
 ## post. The rack likewise: a RACK_WIDTH frame holding
-## RACK_WEAPONS weapons, spears tall and swords on the
-## diagonal, steel up.
+## RACK_WEAPONS weapons — see the W17c note below.
 const DUMMY_HEIGHT := 56.0
 const DUMMY_ARM_SPAN := 34.0
 const DUMMY_HEAD_R := 7.0
 const DUMMY_WRAP_COLOR := Color("#9c4a3c")
-const RACK_WIDTH := 32.0
+## The rack a player can read (W17c): W17b's 32px frame crowded
+## its four weapons into one pale A-frame blob — the screenshot
+## showed geometry, not weapons. The frame is wider now, and
+## the weapons are silhouettes: spears rise RACK_SPEAR_RISE
+## above the frame top with filled steel spearheads
+## RACK_SPEARHEAD_LEN long, and the swords stand between them
+## with light blades RACK_BLADE_LEN long over dark crossguards
+## RACK_GUARD_W wide — wider than the blade, so the hilt break
+## reads at 1x zoom. Dark shafts and hilts, light steel: the
+## contrast is the readability.
+const RACK_WIDTH := 44.0
 const RACK_HEIGHT := 48.0
 const RACK_WEAPONS := 4
+const RACK_SPEAR_RISE := 34.0
+const RACK_SPEARHEAD_LEN := 16.0
+const RACK_BLADE_LEN := 26.0
+const RACK_GUARD_W := 13.0
+const RACK_SHAFT_COLOR := Color("#3a2c1c")
+const RACK_STEEL_COLOR := Color("#d7dee2")
 
 
 ## The yard's furniture, answered pure so a test can walk it:
@@ -114,7 +129,7 @@ static func training_yard_props(centre: Vector2) -> Array:
 		props.append({"kind": "mat", "at": centre + Vector2(mat_x, -40.0)})
 	for dummy_at in [Vector2(132, -52), Vector2(138, 8), Vector2(132, 68)]:
 		props.append({"kind": "dummy", "at": centre + dummy_at})
-	for rack_at in [Vector2(-136, -48), Vector2(-136, 48)]:
+	for rack_at in [Vector2(-134, -48), Vector2(-134, 48)]:
 		props.append({"kind": "rack", "at": centre + rack_at})
 	return props
 
@@ -318,7 +333,6 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, 112.0, Color("#35422e", 0.5))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var timber := Color("#4a3a26")
-		var steel := Color("#c7ced2")
 		# Rails: the north run splits around the gate gap.
 		draw_line(yard + Vector2(-YARD_HALF.x, -YARD_HALF.y + 4.0), yard + Vector2(-32, -YARD_HALF.y + 4.0), timber, 3.0)
 		draw_line(yard + Vector2(32, -YARD_HALF.y + 4.0), yard + Vector2(YARD_HALF.x, -YARD_HALF.y + 4.0), timber, 3.0)
@@ -350,22 +364,37 @@ func _draw() -> void:
 					draw_circle(at + Vector2(0, -43), DUMMY_HEAD_R, Color("#c9a86a"))
 					draw_arc(at + Vector2(0, -43), DUMMY_HEAD_R, 0.0, TAU, 16, Color("#2a2019"), 1.5)
 				"rack":
-					# W17b: a taller, wider frame with weapons
-					# standing in it — two spears tall at the
-					# edges, two swords on the diagonal between,
-					# steel up where a player's eye lands.
-					draw_line(at + Vector2(-RACK_WIDTH * 0.5, 12), at + Vector2(-RACK_WIDTH * 0.5, -24), timber, 4.0)
-					draw_line(at + Vector2(RACK_WIDTH * 0.5, 12), at + Vector2(RACK_WIDTH * 0.5, -24), timber, 4.0)
+					# W17c: weapons as silhouettes, not geometry.
+					# Spears at the edges rise well above the
+					# frame — dark shafts, filled steel spearhead
+					# diamonds. Swords stand between them, light
+					# blades over dark crossguards and grips.
+					var frame_top := -24.0
+					draw_line(at + Vector2(-RACK_WIDTH * 0.5, 12), at + Vector2(-RACK_WIDTH * 0.5, frame_top), timber, 4.0)
+					draw_line(at + Vector2(RACK_WIDTH * 0.5, 12), at + Vector2(RACK_WIDTH * 0.5, frame_top), timber, 4.0)
 					draw_line(at + Vector2(-RACK_WIDTH * 0.5, -20), at + Vector2(RACK_WIDTH * 0.5, -20), timber, 3.0)
 					draw_line(at + Vector2(-RACK_WIDTH * 0.5, 2), at + Vector2(RACK_WIDTH * 0.5, 2), timber, 3.0)
-					draw_line(at + Vector2(-11, 10), at + Vector2(-11, -30), Color("#6a5436"), 2.5)
-					draw_line(at + Vector2(-11, -30), at + Vector2(-11, -36), steel, 3.0)
-					draw_line(at + Vector2(-5, 10), at + Vector2(-1, -18), steel, 3.0)
-					draw_line(at + Vector2(-7, 4), at + Vector2(-1, 6), timber, 2.5)
-					draw_line(at + Vector2(5, 10), at + Vector2(1, -18), steel, 3.0)
-					draw_line(at + Vector2(7, 4), at + Vector2(1, 6), timber, 2.5)
-					draw_line(at + Vector2(11, 10), at + Vector2(11, -30), Color("#6a5436"), 2.5)
-					draw_line(at + Vector2(11, -30), at + Vector2(11, -36), steel, 3.0)
+					for spear_x in [-15.0, 15.0]:
+						var tip_y: float = frame_top - RACK_SPEAR_RISE
+						draw_line(at + Vector2(spear_x, 10), at + Vector2(spear_x, tip_y + RACK_SPEARHEAD_LEN * 0.4), RACK_SHAFT_COLOR, 3.5)
+						draw_colored_polygon(PackedVector2Array([
+							at + Vector2(spear_x, tip_y),
+							at + Vector2(spear_x + 4.5, tip_y + RACK_SPEARHEAD_LEN * 0.6),
+							at + Vector2(spear_x, tip_y + RACK_SPEARHEAD_LEN),
+							at + Vector2(spear_x - 4.5, tip_y + RACK_SPEARHEAD_LEN * 0.6),
+						]), RACK_STEEL_COLOR)
+					for sword_x in [-5.5, 5.5]:
+						var lean := 3.0 if sword_x < 0.0 else -3.0
+						var guard_y := 4.0
+						var blade_top: float = guard_y - RACK_BLADE_LEN
+						draw_line(at + Vector2(sword_x, 12), at + Vector2(sword_x, guard_y), RACK_SHAFT_COLOR, 3.5)
+						draw_line(at + Vector2(sword_x - RACK_GUARD_W * 0.5, guard_y), at + Vector2(sword_x + RACK_GUARD_W * 0.5, guard_y), RACK_SHAFT_COLOR, 3.0)
+						draw_line(at + Vector2(sword_x, guard_y), at + Vector2(sword_x + lean, blade_top + 5.0), RACK_STEEL_COLOR, 4.5)
+						draw_colored_polygon(PackedVector2Array([
+							at + Vector2(sword_x + lean, blade_top - 5.0),
+							at + Vector2(sword_x + lean + 2.25, blade_top + 5.0),
+							at + Vector2(sword_x + lean - 2.25, blade_top + 5.0),
+						]), RACK_STEEL_COLOR)
 
 	# Market clutter (W17): crates and barrels beside the stalls,
 	# so the market's edge reads as goods waiting to move.

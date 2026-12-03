@@ -101,44 +101,74 @@ var _wander := Vector2.ZERO
 var _last_hour := -1
 var _last_weekday := -1
 
-## Name-label de-overlap (W17, strengthened W17b): labels
-## stack upward from the lowest body in a cluster, one line
-## per neighbour below. The W17 window (110 across, 30 drop,
-## 13px lines) separated the edges of a crowd but not its
-## centre, so the window and the line grew; and every label
-## now sits on a semi-transparent dark backing with a dark
-## outline (LABEL_BACKING / LABEL_OUTLINE), so pale text
-## stays legible over sprites, fence rails and ground even
-## where labels sit close.
+## Name-label de-overlap (W17, strengthened W17b, completed
+## W17c): labels stack upward from the lowest body in a
+## cluster, one line per neighbour below. The W17 window (110
+## across, 30 drop, 13px lines) separated the edges of a crowd
+## but not its centre, so the window and the line grew; and
+## every label now sits on a semi-transparent dark backing
+## with a dark outline (LABEL_BACKING / LABEL_OUTLINE), so
+## pale text stays legible over sprites, fence rails and
+## ground even where labels sit close.
+##
+## W17c closed the two causes the W17b screenshot still
+## showed. (1) Sprites painted over labels drawn in `Npc._draw`
+## — the label now lives in an `NpcLabel` overlay child at
+## z_index 100, above every body. (2) Lift is vertical-only,
+## so side-by-side labels at one height ran together with no
+## gap; `label_offset` adds a horizontal stagger, ranked
+## across the cluster, for neighbours closer than the label's
+## own estimated width (LABEL_CHAR_PX per character — the
+## real label text runs wider than the old 130px window).
 const LABEL_LINE := 16.0
 const LABEL_CLUSTER_X := 130.0
 const LABEL_CLUSTER_DROP := 44.0
 const LABEL_BACKING := Color(0.04, 0.06, 0.07, 0.5)
 const LABEL_OUTLINE := 4
+const LABEL_STAGGER_X := 26.0
+const LABEL_CHAR_PX := 5.2
 
-var _label_lift := 0.0
+var _label_offset := Vector2.ZERO
 var _label_timer := 0.0
+var _label: NpcLabel = null
 
 
-## How far this body's name label lifts so it does not sit on a
-## neighbour's: one line for every other body whose label would
-## collide — within a label's width across, within a short drop
-## below, and below-or-level in (y, x) order, so exactly one of
-## two level neighbours keeps the base line. Pure: positions in,
-## a lift out. Nothing is ever hidden — the nearest label, and
-## every other, stays drawn, just on its own line.
-static func label_lift(self_pos: Vector2, others: Array) -> float:
+## Where this body's name label shifts so it does not sit on a
+## neighbour's: up one line for every other body whose label
+## would collide vertically — within a label's width across,
+## within a short drop below, and below-or-level in (y, x)
+## order, so exactly one of two level neighbours keeps the
+## base line — and sideways by rank among the neighbours close
+## enough across for the texts themselves to touch, so a
+## side-by-side pair fans apart instead of running together.
+## Pure: positions and the label's estimated width in, an
+## offset out. Nothing is ever hidden — the nearest label, and
+## every other, stays drawn, just on its own line and column.
+static func label_offset(self_pos: Vector2, others: Array, self_width: float = 92.0) -> Vector2:
 	var below := 0
+	var peers := 0
+	var rank := 0
 	for other_value in others:
 		var other: Vector2 = other_value
-		if absf(other.x - self_pos.x) >= LABEL_CLUSTER_X:
-			continue
+		var dx: float = other.x - self_pos.x
 		var drop: float = other.y - self_pos.y
-		if drop < -2.0 or drop > LABEL_CLUSTER_DROP:
-			continue
-		if drop > 2.0 or other.x > self_pos.x:
-			below += 1
-	return float(below) * LABEL_LINE
+		if absf(dx) < LABEL_CLUSTER_X and drop >= -2.0 and drop <= LABEL_CLUSTER_DROP:
+			if drop > 2.0 or dx > 0.0:
+				below += 1
+		if absf(dx) < self_width and drop >= -LABEL_LINE and drop <= LABEL_CLUSTER_DROP:
+			peers += 1
+			if dx < 0.0 or (dx == 0.0 and other.y < self_pos.y):
+				rank += 1
+	var stagger := 0.0
+	if peers > 0:
+		stagger = (float(rank) - float(peers) * 0.5) * LABEL_STAGGER_X
+	return Vector2(stagger, -float(below) * LABEL_LINE)
+
+
+## The vertical half of `label_offset`, kept for the W17/W17b
+## checks: how far the label lifts, as a positive distance.
+static func label_lift(self_pos: Vector2, others: Array) -> float:
+	return -label_offset(self_pos, others).y
 
 
 func setup(id_value: String, name_value: String, role_value: String, sect_value: String,
@@ -396,7 +426,7 @@ func _process(delta: float) -> void:
 	animator.update(delta, velocity.length() / maxf(1.0, speed), false,
 		in_party and _party_swing > 0.0, false, false, false, false)
 	_present_sprite()
-	# The label lift is recomputed on a timer, not per frame:
+	# The label offset is recomputed on a timer, not per frame:
 	# crowds rearrange at walking pace, not render pace.
 	_label_timer -= delta
 	if _label_timer <= 0.0:
@@ -408,8 +438,41 @@ func _process(delta: float) -> void:
 			var other_pos := (node as Node2D).global_position
 			if global_position.distance_squared_to(other_pos) < 22500.0:
 				others.append(other_pos)
-		_label_lift = label_lift(global_position, others)
+		var text := _label_text()
+		_label_offset = label_offset(global_position, others,
+			float(text.length()) * LABEL_CHAR_PX)
+		_update_label(text)
 	queue_redraw()
+
+
+## The words the name label carries: name, activity, and the
+## live qualifiers — gait, alarm, companionship.
+func _label_text() -> String:
+	var gait := "  ·  walking" if travelling() else ""
+	var alarm := ""
+	if reacting():
+		alarm = "  ·  " + NpcAi.short_label(reaction)
+	var ally := "  ·  with you" if in_party else ""
+	var activity := "following" if in_party else current_activity
+	return "%s  ·  %s%s%s%s" % [display_name, activity, gait, alarm, ally]
+
+
+## Keeps the label overlay in step: shown only while the
+## player is near, positioned at the de-overlap offset. The
+## overlay draws above every body (see NpcLabel), so no
+## neighbour's sprite can paint over the words.
+func _update_label(text: String) -> void:
+	var player: Node2D = Game.player as Node2D
+	if player == null or global_position.distance_to(player.global_position) >= 300.0:
+		if _label != null:
+			_label.visible = false
+		return
+	if _label == null:
+		_label = NpcLabel.new()
+		add_child(_label)
+	_label.visible = true
+	_label.position = Vector2(-46, -RADIUS - 9.0) + _label_offset
+	_label.set_text(text)
 
 
 func _update_activity() -> void:
@@ -919,19 +982,7 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, RADIUS + 7.5, -PI * 0.5, -PI * 0.5 + TAU * 0.75, 18, reaction_color, 2.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	var player: Node2D = Game.player as Node2D
-	if player != null and global_position.distance_to(player.global_position) < 300.0:
-		var gait := "  ·  walking" if travelling() else ""
-		var alarm := ""
-		if reacting():
-			alarm = "  ·  " + NpcAi.short_label(reaction)
-		var ally := "  ·  with you" if in_party else ""
-		var activity := "following" if in_party else current_activity
-		var text := "%s  ·  %s%s%s%s" % [display_name, activity, gait, alarm, ally]
-		var label_pos := Vector2(-46, -RADIUS - 9.0 - _label_lift)
-		var text_size := ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
-		draw_rect(Rect2(label_pos + Vector2(-2, -9), Vector2(text_size.x + 4.0, 13.0)), LABEL_BACKING)
-		draw_string_outline(ThemeDB.fallback_font, label_pos, text,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 10, LABEL_OUTLINE, Color("#10181c"))
-		draw_string(ThemeDB.fallback_font, label_pos, text,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#c8d4da"))
+	# The name label is not drawn here any more (W17c): it
+	# lives in the NpcLabel overlay, above every sprite, so a
+	# neighbour drawn later cannot paint over it. See
+	# _update_label.

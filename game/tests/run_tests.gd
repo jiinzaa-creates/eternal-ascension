@@ -86,6 +86,7 @@ func _ready() -> void:
 	_living_towns_tests()
 	_town_polish_tests()
 	_town_polish_b_tests()
+	_town_polish_c_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -12257,3 +12258,94 @@ func _town_polish_b_tests() -> void:
 		"W17b labels: labels sit on a backing (alpha %.2f)" % Npc.LABEL_BACKING.a)
 	check(Npc.LABEL_OUTLINE >= 3,
 		"W17b labels: label text carries a %dpx outline" % Npc.LABEL_OUTLINE)
+
+
+func _town_polish_c_tests() -> void:
+	print("[town polish c] rack silhouettes and label overlay separation (W17c)")
+	# The rack's weapons are silhouettes, not geometry: spears
+	# rise well above the frame with real spearheads, swords
+	# carry long blades over guards wider than the blade, and
+	# the tones split light steel against dark wood.
+	check(Settlement.RACK_SPEAR_RISE >= 15.0,
+		"W17c rack: spear tips rise %.0fpx above the frame" % Settlement.RACK_SPEAR_RISE)
+	check(Settlement.RACK_SPEARHEAD_LEN >= 12.0,
+		"W17c rack: the spearhead is a %.0fpx diamond, not a tick" % Settlement.RACK_SPEARHEAD_LEN)
+	check(Settlement.RACK_BLADE_LEN >= 20.0,
+		"W17c rack: sword blades run %.0fpx" % Settlement.RACK_BLADE_LEN)
+	check(Settlement.RACK_GUARD_W >= 11.0,
+		"W17c rack: the crossguard spans %.0fpx, wider than the blade" % Settlement.RACK_GUARD_W)
+	check(Settlement.RACK_WIDTH >= 40.0,
+		"W17c rack: the frame widened to %.0fpx so weapons separate" % Settlement.RACK_WIDTH)
+	check(Settlement.RACK_STEEL_COLOR.get_luminance() > 0.7
+		and Settlement.RACK_SHAFT_COLOR.get_luminance() < 0.25,
+		"W17c rack: light steel stands against dark shafts")
+	# The wider frame still lives inside the fence and outside
+	# the anchor scatter at its new posts.
+	var tc_centre: Vector2 = Settlement.LOCATIONS["training"]
+	var tc_fit_ok := true
+	var tc_edge_ok := true
+	for tc_prop_value in Settlement.training_yard_props(tc_centre):
+		var tc_prop: Dictionary = tc_prop_value
+		var tc_at: Vector2 = tc_prop["at"]
+		var tc_off: Vector2 = tc_at - tc_centre
+		if String(tc_prop["kind"]) == "rack":
+			if absf(tc_off.x) + Settlement.RACK_WIDTH * 0.5 > Settlement.YARD_HALF.x + 0.5:
+				tc_fit_ok = false
+			if tc_at.distance_to(tc_centre) < Settlement.YARD_EDGE_MIN:
+				tc_edge_ok = false
+	check(tc_fit_ok, "W17c yard: the wider racks stay inside the fence")
+	check(tc_edge_ok, "W17c yard: racks still stand outside the anchor scatter")
+	# Labels: an isolated body keeps the exact base spot.
+	check(Npc.label_offset(Vector2.ZERO, []) == Vector2.ZERO,
+		"W17c labels: alone, no offset")
+	check(Npc.label_offset(Vector2.ZERO, [Vector2(300, 4)], 92.0) == Vector2.ZERO,
+		"W17c labels: a neighbour too far across does not shift")
+	# A level pair fans apart sideways — opposite, equal
+	# staggers — while the older vertical split still holds.
+	var tc_left := Npc.label_offset(Vector2(0, 0), [Vector2(40, 0)], 92.0)
+	var tc_right := Npc.label_offset(Vector2(40, 0), [Vector2(0, 0)], 92.0)
+	check(tc_left.x < 0.0 and tc_right.x > 0.0 and tc_left.x == -tc_right.x,
+		"W17c labels: a level pair staggers apart (%s / %s)" % [str(tc_left), str(tc_right)])
+	check(tc_left.y == -Npc.LABEL_LINE and tc_right.y == 0.0,
+		"W17c labels: the level pair still splits a line vertically")
+	# A packed column still stacks upward through the offset.
+	var tc_column: Array = [Vector2(0, 0), Vector2(0, 10), Vector2(0, 20)]
+	var tc_col_off: Array = []
+	for tc_ci in tc_column.size():
+		var tc_cothers: Array = []
+		for tc_cj in tc_column.size():
+			if tc_cj != tc_ci:
+				tc_cothers.append(tc_column[tc_cj])
+		tc_col_off.append(Npc.label_offset(tc_column[tc_ci], tc_cothers, 92.0))
+	check(tc_col_off[2].y == 0.0 and tc_col_off[1].y == -Npc.LABEL_LINE
+		and tc_col_off[0].y == -Npc.LABEL_LINE * 2.0,
+		"W17c labels: a packed column still stacks 0/16/32 (%s)" % str(tc_col_off))
+	# A dense six-body cluster: every label anchor lands on
+	# its own spot, and no two anchors sit within a line of
+	# each other — sideways as well as vertically.
+	var tc_cluster: Array = [Vector2(0, 0), Vector2(9, 7), Vector2(18, 14),
+		Vector2(27, 21), Vector2(36, 28), Vector2(45, 35)]
+	var tc_anchors: Array = []
+	for tc_i in tc_cluster.size():
+		var tc_others: Array = []
+		for tc_j in tc_cluster.size():
+			if tc_j != tc_i:
+				tc_others.append(tc_cluster[tc_j])
+		tc_anchors.append(tc_cluster[tc_i] + Npc.label_offset(tc_cluster[tc_i], tc_others, 110.0))
+	var tc_distinct := {}
+	for tc_anchor_value in tc_anchors:
+		tc_distinct[tc_anchor_value] = true
+	check(tc_distinct.size() == tc_cluster.size(),
+		"W17c labels: a dense cluster gives every label its own anchor (%s)" % str(tc_anchors))
+	var tc_sep_ok := true
+	for tc_i in tc_cluster.size():
+		for tc_j in tc_cluster.size():
+			if tc_j > tc_i and (tc_anchors[tc_i] as Vector2).distance_to(tc_anchors[tc_j]) < Npc.LABEL_LINE:
+				tc_sep_ok = false
+	check(tc_sep_ok, "W17c labels: cluster anchors separate by at least a line")
+	# The label itself rides an overlay above the bodies, so
+	# no sprite can paint over it.
+	var tc_overlay := NpcLabel.new()
+	check(tc_overlay.z_index >= 100,
+		"W17c labels: the label overlay draws above bodies (z %d)" % tc_overlay.z_index)
+	tc_overlay.free()
