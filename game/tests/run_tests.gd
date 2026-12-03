@@ -84,6 +84,7 @@ func _ready() -> void:
 	_presentation_tests()
 	_phase_f_tests()
 	_living_towns_tests()
+	_town_polish_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -12120,3 +12121,63 @@ func _living_towns_tests() -> void:
 	for lt_w in lt_walls.values():
 		lt_distinct[String(lt_w)] = true
 	check(lt_distinct.size() >= 3, "W16 palettes: the land colours its towns (%d tints)" % lt_distinct.size())
+
+
+func _town_polish_tests() -> void:
+	print("[town polish] yard dressing and label de-overlap (W17)")
+	# The yard has furniture of every kind.
+	var tp_centre: Vector2 = Settlement.LOCATIONS["training"]
+	var tp_props := Settlement.training_yard_props(tp_centre)
+	var tp_kinds := {}
+	for tp_prop_value in tp_props:
+		tp_kinds[String((tp_prop_value as Dictionary)["kind"])] = true
+	for tp_kind in ["fence_post", "mat", "dummy", "rack"]:
+		check(tp_kinds.has(tp_kind), "W17 yard: the yard has %ss" % tp_kind)
+	check(tp_props.size() >= 24, "W17 yard: the yard is dressed, not bare (%d props)" % tp_props.size())
+	# Heavy furniture stands on the edge, outside the anchor
+	# claims; everything stays on the yard's ground, clear of the
+	# plaza and its streets.
+	var tp_edge_ok := true
+	var tp_ground_ok := true
+	var tp_plaza: Vector2 = Settlement.LOCATIONS["plaza"]
+	for tp_prop_value in tp_props:
+		var tp_prop: Dictionary = tp_prop_value
+		var tp_at: Vector2 = tp_prop["at"]
+		if String(tp_prop["kind"]) in ["dummy", "rack"]:
+			if tp_at.distance_to(tp_centre) < Settlement.YARD_EDGE_MIN:
+				tp_edge_ok = false
+		if tp_at.distance_to(tp_centre) > 200.0:
+			tp_ground_ok = false
+		if tp_at.distance_to(tp_plaza) < 60.0:
+			tp_ground_ok = false
+	check(tp_edge_ok, "W17 yard: dummies and racks stand outside the anchor scatter")
+	check(tp_ground_ok, "W17 yard: every prop stays on the yard, clear of the plaza")
+	# The same dressing answers for a generated town's yard.
+	var tp_spec: Dictionary = Towns.specs(Continent.generate(4242), 4242)[0]
+	var tp_town_centre: Vector2 = (tp_spec["locations"] as Dictionary)["training"]
+	check(Settlement.training_yard_props(tp_town_centre).size() == tp_props.size(),
+		"W17 yard: a town's yard dresses like the capital's")
+	# Labels: an isolated body keeps the base line.
+	check(Npc.label_lift(Vector2.ZERO, []) == 0.0, "W17 labels: alone, no lift")
+	check(Npc.label_lift(Vector2.ZERO, [Vector2(300, 4)]) == 0.0,
+		"W17 labels: a neighbour too far across does not lift")
+	check(Npc.label_lift(Vector2.ZERO, [Vector2(10, 90)]) == 0.0,
+		"W17 labels: a neighbour too far below does not lift")
+	# A packed column stacks upward: each higher body lifts one
+	# more line than the one beneath it, so no two labels share
+	# a line.
+	var tp_column: Array = [Vector2(0, 0), Vector2(0, 10), Vector2(0, 20)]
+	var tp_lifts: Array = []
+	for tp_i in tp_column.size():
+		var tp_others: Array = []
+		for tp_j in tp_column.size():
+			if tp_j != tp_i:
+				tp_others.append(tp_column[tp_j])
+		tp_lifts.append(Npc.label_lift(tp_column[tp_i], tp_others))
+	check(tp_lifts[2] == 0.0 and tp_lifts[1] == Npc.LABEL_LINE and tp_lifts[0] == Npc.LABEL_LINE * 2.0,
+		"W17 labels: a packed column stacks 0/13/26 (%s)" % str(tp_lifts))
+	# Side by side at one height, exactly one label lifts.
+	var tp_left := Npc.label_lift(Vector2(0, 0), [Vector2(40, 0)])
+	var tp_right := Npc.label_lift(Vector2(40, 0), [Vector2(0, 0)])
+	check(tp_left + tp_right == Npc.LABEL_LINE and tp_left != tp_right,
+		"W17 labels: level neighbours split one line between them")

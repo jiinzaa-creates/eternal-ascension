@@ -101,6 +101,36 @@ var _wander := Vector2.ZERO
 var _last_hour := -1
 var _last_weekday := -1
 
+## Name-label de-overlap (W17): labels stack upward from the
+## lowest body in a cluster, one line per neighbour below.
+const LABEL_LINE := 13.0
+const LABEL_CLUSTER_X := 110.0
+const LABEL_CLUSTER_DROP := 30.0
+
+var _label_lift := 0.0
+var _label_timer := 0.0
+
+
+## How far this body's name label lifts so it does not sit on a
+## neighbour's: one line for every other body whose label would
+## collide — within a label's width across, within a short drop
+## below, and below-or-level in (y, x) order, so exactly one of
+## two level neighbours keeps the base line. Pure: positions in,
+## a lift out. Nothing is ever hidden — the nearest label, and
+## every other, stays drawn, just on its own line.
+static func label_lift(self_pos: Vector2, others: Array) -> float:
+	var below := 0
+	for other_value in others:
+		var other: Vector2 = other_value
+		if absf(other.x - self_pos.x) >= LABEL_CLUSTER_X:
+			continue
+		var drop: float = other.y - self_pos.y
+		if drop < -2.0 or drop > LABEL_CLUSTER_DROP:
+			continue
+		if drop > 2.0 or other.x > self_pos.x:
+			below += 1
+	return float(below) * LABEL_LINE
+
 
 func setup(id_value: String, name_value: String, role_value: String, sect_value: String,
 		realm_value: int, schedule_entries: Array, home: Settlement,
@@ -357,6 +387,19 @@ func _process(delta: float) -> void:
 	animator.update(delta, velocity.length() / maxf(1.0, speed), false,
 		in_party and _party_swing > 0.0, false, false, false, false)
 	_present_sprite()
+	# The label lift is recomputed on a timer, not per frame:
+	# crowds rearrange at walking pace, not render pace.
+	_label_timer -= delta
+	if _label_timer <= 0.0:
+		_label_timer = 0.25
+		var others: Array = []
+		for node in get_tree().get_nodes_in_group("npc"):
+			if node == self or not (node is Node2D):
+				continue
+			var other_pos := (node as Node2D).global_position
+			if global_position.distance_squared_to(other_pos) < 22500.0:
+				others.append(other_pos)
+		_label_lift = label_lift(global_position, others)
 	queue_redraw()
 
 
@@ -876,5 +919,5 @@ func _draw() -> void:
 		var ally := "  ·  with you" if in_party else ""
 		var activity := "following" if in_party else current_activity
 		var text := "%s  ·  %s%s%s%s" % [display_name, activity, gait, alarm, ally]
-		draw_string(ThemeDB.fallback_font, Vector2(-46, -RADIUS - 9.0), text,
+		draw_string(ThemeDB.fallback_font, Vector2(-46, -RADIUS - 9.0 - _label_lift), text,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#c8d4da"))

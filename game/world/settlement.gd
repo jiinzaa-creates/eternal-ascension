@@ -65,6 +65,43 @@ const ANCHOR_RADII := {
 ## or physics packs them into a clump (W16c, probe-proven).
 const MIN_STAND := 26.0
 
+## The training yard's ground (W17): half-extents of the fenced
+## perimeter. Anchor claims at training reach 1.2 × 104 ≈ 125px,
+## so the fence stands beyond them and the heavy furniture —
+## dummies, weapon racks — stands on the yard's edge, outside
+## the scatter of bodies. Mats lie inside: a disciple standing
+## on a mat is training, not colliding.
+const YARD_HALF := Vector2(156.0, 118.0)
+const YARD_EDGE_MIN := 130.0
+
+
+## The yard's furniture, answered pure so a test can walk it:
+## dictionaries of {kind, at}, `at` in settlement-local coords.
+## Fence posts ring the perimeter with a gate gap on the north
+## side, where the street arrives; mats run in a row across the
+## middle; dummies and racks hold the east and west edges.
+static func training_yard_props(centre: Vector2) -> Array:
+	var props: Array = []
+	var step := 39.0
+	var x := -YARD_HALF.x
+	while x <= YARD_HALF.x + 0.5:
+		if absf(x) > 30.0:
+			props.append({"kind": "fence_post", "at": centre + Vector2(x, -YARD_HALF.y)})
+		props.append({"kind": "fence_post", "at": centre + Vector2(x, YARD_HALF.y)})
+		x += step
+	var y := -YARD_HALF.y + step
+	while y < YARD_HALF.y - step + 1.0:
+		props.append({"kind": "fence_post", "at": centre + Vector2(-YARD_HALF.x, y)})
+		props.append({"kind": "fence_post", "at": centre + Vector2(YARD_HALF.x, y)})
+		y += step
+	for mat_x in [-66.0, -22.0, 22.0, 66.0]:
+		props.append({"kind": "mat", "at": centre + Vector2(mat_x, -40.0)})
+	for dummy_at in [Vector2(136, -52), Vector2(142, 8), Vector2(136, 68)]:
+		props.append({"kind": "dummy", "at": centre + dummy_at})
+	for rack_at in [Vector2(-140, -48), Vector2(-140, 48)]:
+		props.append({"kind": "rack", "at": centre + rack_at})
+	return props
+
 
 var buildings: Array = []
 ## Instance data: the market uses the constants above; towns are
@@ -255,6 +292,54 @@ func _draw() -> void:
 		draw_rect(Rect2(pos, Vector2(46, 30)), Color("#26331f"))
 		for j in 4:
 			draw_circle(pos + Vector2(8 + j * 10, 10 + (j % 2) * 8), 4.0, Color("#4f8a52"))
+
+	# The training yard, dressed (W17): worn ground, a fence with
+	# a gap where the street arrives, mats, dummies and racks —
+	# so the yard reads as a training ground, not an empty field.
+	if locations.has("training"):
+		var yard: Vector2 = locations["training"]
+		draw_set_transform(yard, 0.0, Vector2(1.35, 1.0))
+		draw_circle(Vector2.ZERO, 112.0, Color("#35422e", 0.5))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var timber := Color("#4a3a26")
+		# Rails: the north run splits around the gate gap.
+		draw_line(yard + Vector2(-YARD_HALF.x, -YARD_HALF.y + 4.0), yard + Vector2(-32, -YARD_HALF.y + 4.0), timber, 3.0)
+		draw_line(yard + Vector2(32, -YARD_HALF.y + 4.0), yard + Vector2(YARD_HALF.x, -YARD_HALF.y + 4.0), timber, 3.0)
+		draw_line(yard + Vector2(-YARD_HALF.x, YARD_HALF.y + 4.0), yard + Vector2(YARD_HALF.x, YARD_HALF.y + 4.0), timber, 3.0)
+		draw_line(yard + Vector2(-YARD_HALF.x, -YARD_HALF.y + 4.0), yard + Vector2(-YARD_HALF.x, YARD_HALF.y + 4.0), timber, 3.0)
+		draw_line(yard + Vector2(YARD_HALF.x, -YARD_HALF.y + 4.0), yard + Vector2(YARD_HALF.x, YARD_HALF.y + 4.0), timber, 3.0)
+		for prop_value in training_yard_props(yard):
+			var prop: Dictionary = prop_value
+			var at: Vector2 = prop["at"]
+			match String(prop["kind"]):
+				"fence_post":
+					draw_rect(Rect2(at + Vector2(-3, -10), Vector2(6, 14)), timber)
+				"mat":
+					draw_rect(Rect2(at + Vector2(-17, -11), Vector2(34, 22)), Color("#6a5a3a"))
+					draw_rect(Rect2(at + Vector2(-17, -11), Vector2(34, 22)), Color("#8a7648"), false, 2.0)
+				"dummy":
+					draw_rect(Rect2(at + Vector2(-7, -12), Vector2(14, 22)), Color("#7a5f3d"))
+					draw_line(at + Vector2(0, 12), at + Vector2(0, -14), timber, 5.0)
+					draw_line(at + Vector2(-12, -8), at + Vector2(12, -8), timber, 4.0)
+					draw_circle(at + Vector2(0, -20), 6.0, Color("#8a7648"))
+				"rack":
+					draw_line(at + Vector2(-12, 10), at + Vector2(-12, -12), timber, 4.0)
+					draw_line(at + Vector2(12, 10), at + Vector2(12, -12), timber, 4.0)
+					draw_line(at + Vector2(-12, -10), at + Vector2(12, -10), timber, 3.0)
+					for blade in 3:
+						var bx := -8.0 + float(blade) * 8.0
+						draw_line(at + Vector2(bx, -8), at + Vector2(bx + 3, 6), Color("#9aa4a8"), 2.0)
+
+	# Market clutter (W17): crates and barrels beside the stalls,
+	# so the market's edge reads as goods waiting to move.
+	if locations.has("market"):
+		var market_at: Vector2 = locations["market"]
+		draw_rect(Rect2(market_at + Vector2(-112, 44), Vector2(17, 17)), Color("#5a4636"))
+		draw_rect(Rect2(market_at + Vector2(-93, 50), Vector2(13, 13)), Color("#66503a"))
+		draw_circle(market_at + Vector2(148, 52), 7.0, Color("#5a4636"))
+		draw_arc(market_at + Vector2(148, 52), 7.0, 0.0, TAU, 14, Color("#3d2f22"), 1.5)
+		draw_circle(market_at + Vector2(161, 60), 7.0, Color("#66503a"))
+		draw_arc(market_at + Vector2(161, 60), 7.0, 0.0, TAU, 14, Color("#3d2f22"), 1.5)
 
 	# Gate posts
 	if not locations.has("gate"):
