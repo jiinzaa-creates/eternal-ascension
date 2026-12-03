@@ -74,6 +74,22 @@ const MIN_STAND := 26.0
 const YARD_HALF := Vector2(156.0, 118.0)
 const YARD_EDGE_MIN := 130.0
 
+## The dummy a player can name (W17b): human scale — the full
+## drawn figure spans DUMMY_HEIGHT from straw head to cross
+## base, arms DUMMY_ARM_SPAN across, and the padded torso wears
+## a muted-red cloth wrap the yard uses for nothing else, so
+## the figure reads as a training dummy and not another fence
+## post. The rack likewise: a RACK_WIDTH frame holding
+## RACK_WEAPONS weapons, spears tall and swords on the
+## diagonal, steel up.
+const DUMMY_HEIGHT := 56.0
+const DUMMY_ARM_SPAN := 34.0
+const DUMMY_HEAD_R := 7.0
+const DUMMY_WRAP_COLOR := Color("#9c4a3c")
+const RACK_WIDTH := 32.0
+const RACK_HEIGHT := 48.0
+const RACK_WEAPONS := 4
+
 
 ## The yard's furniture, answered pure so a test can walk it:
 ## dictionaries of {kind, at}, `at` in settlement-local coords.
@@ -96,9 +112,9 @@ static func training_yard_props(centre: Vector2) -> Array:
 		y += step
 	for mat_x in [-66.0, -22.0, 22.0, 66.0]:
 		props.append({"kind": "mat", "at": centre + Vector2(mat_x, -40.0)})
-	for dummy_at in [Vector2(136, -52), Vector2(142, 8), Vector2(136, 68)]:
+	for dummy_at in [Vector2(132, -52), Vector2(138, 8), Vector2(132, 68)]:
 		props.append({"kind": "dummy", "at": centre + dummy_at})
-	for rack_at in [Vector2(-140, -48), Vector2(-140, 48)]:
+	for rack_at in [Vector2(-136, -48), Vector2(-136, 48)]:
 		props.append({"kind": "rack", "at": centre + rack_at})
 	return props
 
@@ -302,6 +318,7 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, 112.0, Color("#35422e", 0.5))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var timber := Color("#4a3a26")
+		var steel := Color("#c7ced2")
 		# Rails: the north run splits around the gate gap.
 		draw_line(yard + Vector2(-YARD_HALF.x, -YARD_HALF.y + 4.0), yard + Vector2(-32, -YARD_HALF.y + 4.0), timber, 3.0)
 		draw_line(yard + Vector2(32, -YARD_HALF.y + 4.0), yard + Vector2(YARD_HALF.x, -YARD_HALF.y + 4.0), timber, 3.0)
@@ -318,17 +335,37 @@ func _draw() -> void:
 					draw_rect(Rect2(at + Vector2(-17, -11), Vector2(34, 22)), Color("#6a5a3a"))
 					draw_rect(Rect2(at + Vector2(-17, -11), Vector2(34, 22)), Color("#8a7648"), false, 2.0)
 				"dummy":
-					draw_rect(Rect2(at + Vector2(-7, -12), Vector2(14, 22)), Color("#7a5f3d"))
-					draw_line(at + Vector2(0, 12), at + Vector2(0, -14), timber, 5.0)
-					draw_line(at + Vector2(-12, -8), at + Vector2(12, -8), timber, 4.0)
-					draw_circle(at + Vector2(0, -20), 6.0, Color("#8a7648"))
+					# W17b: human scale — cross base, post, arm
+					# bar, a padded torso in the red wrap, and a
+					# straw head. A figure, not a post.
+					draw_line(at + Vector2(-12, 4), at + Vector2(12, 4), timber, 4.0)
+					draw_line(at + Vector2(0, 4), at + Vector2(0, -30), timber, 5.0)
+					draw_line(at + Vector2(-DUMMY_ARM_SPAN * 0.5, -32), at + Vector2(DUMMY_ARM_SPAN * 0.5, -32), timber, 5.0)
+					draw_circle(at + Vector2(-DUMMY_ARM_SPAN * 0.5, -32), 2.5, timber)
+					draw_circle(at + Vector2(DUMMY_ARM_SPAN * 0.5, -32), 2.5, timber)
+					draw_rect(Rect2(at + Vector2(-10, -36), Vector2(20, 24)), DUMMY_WRAP_COLOR)
+					draw_rect(Rect2(at + Vector2(-10, -36), Vector2(20, 24)), Color("#2a2019"), false, 2.0)
+					draw_line(at + Vector2(-10, -28), at + Vector2(10, -28), Color("#c47a5e"), 2.0)
+					draw_line(at + Vector2(-10, -20), at + Vector2(10, -20), Color("#c47a5e"), 2.0)
+					draw_circle(at + Vector2(0, -43), DUMMY_HEAD_R, Color("#c9a86a"))
+					draw_arc(at + Vector2(0, -43), DUMMY_HEAD_R, 0.0, TAU, 16, Color("#2a2019"), 1.5)
 				"rack":
-					draw_line(at + Vector2(-12, 10), at + Vector2(-12, -12), timber, 4.0)
-					draw_line(at + Vector2(12, 10), at + Vector2(12, -12), timber, 4.0)
-					draw_line(at + Vector2(-12, -10), at + Vector2(12, -10), timber, 3.0)
-					for blade in 3:
-						var bx := -8.0 + float(blade) * 8.0
-						draw_line(at + Vector2(bx, -8), at + Vector2(bx + 3, 6), Color("#9aa4a8"), 2.0)
+					# W17b: a taller, wider frame with weapons
+					# standing in it — two spears tall at the
+					# edges, two swords on the diagonal between,
+					# steel up where a player's eye lands.
+					draw_line(at + Vector2(-RACK_WIDTH * 0.5, 12), at + Vector2(-RACK_WIDTH * 0.5, -24), timber, 4.0)
+					draw_line(at + Vector2(RACK_WIDTH * 0.5, 12), at + Vector2(RACK_WIDTH * 0.5, -24), timber, 4.0)
+					draw_line(at + Vector2(-RACK_WIDTH * 0.5, -20), at + Vector2(RACK_WIDTH * 0.5, -20), timber, 3.0)
+					draw_line(at + Vector2(-RACK_WIDTH * 0.5, 2), at + Vector2(RACK_WIDTH * 0.5, 2), timber, 3.0)
+					draw_line(at + Vector2(-11, 10), at + Vector2(-11, -30), Color("#6a5436"), 2.5)
+					draw_line(at + Vector2(-11, -30), at + Vector2(-11, -36), steel, 3.0)
+					draw_line(at + Vector2(-5, 10), at + Vector2(-1, -18), steel, 3.0)
+					draw_line(at + Vector2(-7, 4), at + Vector2(-1, 6), timber, 2.5)
+					draw_line(at + Vector2(5, 10), at + Vector2(1, -18), steel, 3.0)
+					draw_line(at + Vector2(7, 4), at + Vector2(1, 6), timber, 2.5)
+					draw_line(at + Vector2(11, 10), at + Vector2(11, -30), Color("#6a5436"), 2.5)
+					draw_line(at + Vector2(11, -30), at + Vector2(11, -36), steel, 3.0)
 
 	# Market clutter (W17): crates and barrels beside the stalls,
 	# so the market's edge reads as goods waiting to move.

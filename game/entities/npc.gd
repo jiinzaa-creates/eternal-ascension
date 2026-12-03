@@ -101,11 +101,20 @@ var _wander := Vector2.ZERO
 var _last_hour := -1
 var _last_weekday := -1
 
-## Name-label de-overlap (W17): labels stack upward from the
-## lowest body in a cluster, one line per neighbour below.
-const LABEL_LINE := 13.0
-const LABEL_CLUSTER_X := 110.0
-const LABEL_CLUSTER_DROP := 30.0
+## Name-label de-overlap (W17, strengthened W17b): labels
+## stack upward from the lowest body in a cluster, one line
+## per neighbour below. The W17 window (110 across, 30 drop,
+## 13px lines) separated the edges of a crowd but not its
+## centre, so the window and the line grew; and every label
+## now sits on a semi-transparent dark backing with a dark
+## outline (LABEL_BACKING / LABEL_OUTLINE), so pale text
+## stays legible over sprites, fence rails and ground even
+## where labels sit close.
+const LABEL_LINE := 16.0
+const LABEL_CLUSTER_X := 130.0
+const LABEL_CLUSTER_DROP := 44.0
+const LABEL_BACKING := Color(0.04, 0.06, 0.07, 0.5)
+const LABEL_OUTLINE := 4
 
 var _label_lift := 0.0
 var _label_timer := 0.0
@@ -919,5 +928,10 @@ func _draw() -> void:
 		var ally := "  ·  with you" if in_party else ""
 		var activity := "following" if in_party else current_activity
 		var text := "%s  ·  %s%s%s%s" % [display_name, activity, gait, alarm, ally]
-		draw_string(ThemeDB.fallback_font, Vector2(-46, -RADIUS - 9.0 - _label_lift), text,
+		var label_pos := Vector2(-46, -RADIUS - 9.0 - _label_lift)
+		var text_size := ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
+		draw_rect(Rect2(label_pos + Vector2(-2, -9), Vector2(text_size.x + 4.0, 13.0)), LABEL_BACKING)
+		draw_string_outline(ThemeDB.fallback_font, label_pos, text,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 10, LABEL_OUTLINE, Color("#10181c"))
+		draw_string(ThemeDB.fallback_font, label_pos, text,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#c8d4da"))

@@ -85,6 +85,7 @@ func _ready() -> void:
 	_phase_f_tests()
 	_living_towns_tests()
 	_town_polish_tests()
+	_town_polish_b_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -12181,3 +12182,78 @@ func _town_polish_tests() -> void:
 	var tp_right := Npc.label_lift(Vector2(40, 0), [Vector2(0, 0)])
 	check(tp_left + tp_right == Npc.LABEL_LINE and tp_left != tp_right,
 		"W17 labels: level neighbours split one line between them")
+
+
+func _town_polish_b_tests() -> void:
+	print("[town polish b] dummy/rack readability and centre-cluster labels (W17b)")
+	# A dummy is human scale, with a head and an arm span — a
+	# figure a player can name at game zoom, not a fence post.
+	check(Settlement.DUMMY_HEIGHT >= 44.0,
+		"W17b dummy: the figure stands at human scale (%.0fpx tall)" % Settlement.DUMMY_HEIGHT)
+	check(Settlement.DUMMY_ARM_SPAN >= 30.0,
+		"W17b dummy: the arm bar spans %.0fpx" % Settlement.DUMMY_ARM_SPAN)
+	check(Settlement.DUMMY_HEAD_R >= 6.0,
+		"W17b dummy: the head is a real head (r %.0f)" % Settlement.DUMMY_HEAD_R)
+	# The wrap is the yard's one warm colour: red-dominant, so
+	# the torso separates from every timber tone around it.
+	var tb_wrap: Color = Settlement.DUMMY_WRAP_COLOR
+	check(tb_wrap.r > tb_wrap.g and tb_wrap.r > tb_wrap.b and tb_wrap.a == 1.0,
+		"W17b dummy: the wrap colour is warm and opaque (%s)" % str(tb_wrap))
+	# The rack is a frame with weapons standing in it.
+	check(Settlement.RACK_WEAPONS >= 4,
+		"W17b rack: %d weapons stand in the rack" % Settlement.RACK_WEAPONS)
+	check(Settlement.RACK_WIDTH >= 30.0 and Settlement.RACK_HEIGHT >= 44.0,
+		"W17b rack: the frame is %.0fx%.0f" % [Settlement.RACK_WIDTH, Settlement.RACK_HEIGHT])
+	# Enlarged shapes stay inside the fence line and outside
+	# the anchor scatter: dummy arms reach at most to the
+	# fence, the rack frame likewise, and both prop kinds
+	# still stand beyond the claim limit.
+	var tb_centre: Vector2 = Settlement.LOCATIONS["training"]
+	var tb_fit_ok := true
+	var tb_edge_ok := true
+	for tb_prop_value in Settlement.training_yard_props(tb_centre):
+		var tb_prop: Dictionary = tb_prop_value
+		var tb_at: Vector2 = tb_prop["at"]
+		var tb_off: Vector2 = tb_at - tb_centre
+		if String(tb_prop["kind"]) == "dummy":
+			if absf(tb_off.x) + Settlement.DUMMY_ARM_SPAN * 0.5 > Settlement.YARD_HALF.x:
+				tb_fit_ok = false
+			if tb_at.distance_to(tb_centre) < Settlement.YARD_EDGE_MIN:
+				tb_edge_ok = false
+		if String(tb_prop["kind"]) == "rack":
+			if absf(tb_off.x) + Settlement.RACK_WIDTH * 0.5 > Settlement.YARD_HALF.x:
+				tb_fit_ok = false
+			if tb_at.distance_to(tb_centre) < Settlement.YARD_EDGE_MIN:
+				tb_edge_ok = false
+	check(tb_fit_ok, "W17b yard: enlarged dummies and racks stay inside the fence")
+	check(tb_edge_ok, "W17b yard: dummies and racks still stand outside the anchor scatter")
+	# The strengthened window: a neighbour 40px below — outside
+	# the old 30px drop — now lifts this label a line.
+	check(Npc.LABEL_LINE >= 16.0, "W17b labels: the line step grew to %.0fpx" % Npc.LABEL_LINE)
+	check(Npc.label_lift(Vector2.ZERO, [Vector2(10, 40)]) == Npc.LABEL_LINE,
+		"W17b labels: a neighbour 40px below now lifts")
+	# A dense centre cluster: five bodies within ~45px of each
+	# other. Every label takes its own line, and the stack
+	# spans at least four full lines.
+	var tb_cluster: Array = [Vector2(0, 0), Vector2(8, 8), Vector2(16, 16), Vector2(24, 24), Vector2(32, 32)]
+	var tb_lifts: Array = []
+	for tb_i in tb_cluster.size():
+		var tb_others: Array = []
+		for tb_j in tb_cluster.size():
+			if tb_j != tb_i:
+				tb_others.append(tb_cluster[tb_j])
+		tb_lifts.append(Npc.label_lift(tb_cluster[tb_i], tb_others))
+	var tb_distinct := {}
+	for tb_lift_value in tb_lifts:
+		tb_distinct[float(tb_lift_value)] = true
+	check(tb_distinct.size() == tb_cluster.size(),
+		"W17b labels: a dense cluster gives every label its own line (%s)" % str(tb_lifts))
+	var tb_span: float = float(tb_lifts.max()) - float(tb_lifts.min())
+	check(tb_span >= Npc.LABEL_LINE * 4.0,
+		"W17b labels: the cluster stack spans %.0fpx" % tb_span)
+	# The backing and outline are really there, so close labels
+	# stay legible over sprites and fence.
+	check(Npc.LABEL_BACKING.a >= 0.3,
+		"W17b labels: labels sit on a backing (alpha %.2f)" % Npc.LABEL_BACKING.a)
+	check(Npc.LABEL_OUTLINE >= 3,
+		"W17b labels: label text carries a %dpx outline" % Npc.LABEL_OUTLINE)
