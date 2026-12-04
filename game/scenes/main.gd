@@ -10961,6 +10961,7 @@ func _onboarding_beat(beat_id: String) -> void:
 	Game.onboarding = Onboarding.complete_beat(Game.onboarding, beat_id)
 	if int(Game.onboarding.get("step", 0)) == before:
 		return
+	_sync_elder_hold()
 	if Onboarding.is_active(Game.onboarding):
 		var next := Onboarding.current_step(Game.onboarding)
 		Bus.toast.emit("First Steps: %s." % String(next.get("objective", "")))
@@ -10973,7 +10974,29 @@ func _onboarding_skip() -> void:
 	if not Onboarding.is_active(Game.onboarding):
 		return
 	Game.onboarding = Onboarding.skip(Game.onboarding)
+	_sync_elder_hold()
 	Bus.toast.emit("The guided path is set aside. The Azure Cloud Invitation remains in your tracker.")
+
+
+## Elder Bai's hold (W18b): while the guided path stands on the two
+## beats that point at the man, he keeps his post at the hall — the
+## place the Invitation itself names — instead of walking his
+## schedule out from under the new player's tracker. The decision
+## is Onboarding.elder_held (pure); this scene only applies it: set
+## the hold when the decision turns true, release it the moment it
+## turns false. The hold lives on the body and is never saved, so a
+## load re-derives it from the onboarding state alone.
+func _sync_elder_hold() -> void:
+	if elder == null or not is_instance_valid(elder):
+		return
+	if Onboarding.elder_held(Game.onboarding):
+		if settlement == null:
+			return
+		var post := settlement.anchor_for("sect_hall", elder.npc_id)
+		if not elder.held or elder.hold_post != post:
+			elder.set_hold(post)
+	elif elder.held:
+		elder.release_hold()
 
 
 ## The player's own blow connected (Bus.player_landed_hit): the TRAIN beat.
@@ -11040,6 +11063,7 @@ func _tick_onboarding(delta: float) -> void:
 	if _onboarding_accum < 0.25:
 		return
 	_onboarding_accum = 0.0
+	_sync_elder_hold()
 	var current := Onboarding.current_step(Game.onboarding)
 	if String(current.get("id", "")) != "move":
 		return

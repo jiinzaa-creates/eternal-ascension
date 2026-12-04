@@ -135,10 +135,31 @@ func _run() -> void:
 		and String((ob_lines[0] as Dictionary).get("text", "")).begins_with("First Steps"),
 		"W18: the fresh session shows the onboarding tracker (%s)"
 		% (String((ob_lines[0] as Dictionary).get("text", "")) if not ob_lines.is_empty() else "no lines"))
+	# --- onboarding W18b: the elder holds, the distance is true --------------
+	main._tick_onboarding(0.3)
+	check(main.elder.held,
+		"W18b: the onboarding tick holds Elder Bai at his hall post")
+	main.elder.global_position = main.elder.hold_post
+	var ob_post: Vector2 = main.elder.global_position
+	await frames(30)
+	check(main.elder.global_position.distance_to(ob_post) <= 2.0,
+		"W18b: a held elder stands at his post — no wander, no drift (%s)"
+		% str(main.elder.global_position - ob_post))
+	var ob_far_m := 0
+	var ob_near_m := 0
+	player.global_position = ob_post + Vector2(160, 0)
+	ob_far_m = Onboarding.display_metres(player.global_position, main.elder.global_position)
+	player.global_position = ob_post + Vector2(30, 0)
+	ob_near_m = Onboarding.display_metres(player.global_position, main.elder.global_position)
+	check(ob_near_m <= 5 and ob_far_m > ob_near_m,
+		"W18b: the tracker distance is true metres — %dm far, %dm adjacent"
+		% [ob_far_m, ob_near_m])
 	main._onboarding_skip()
 	check(bool(Game.onboarding.get("done", false))
 		and main.onboarding_tracker_lines().is_empty(),
 		"W18: skipping the guided path completes it and clears the tracker")
+	check(not main.elder.held,
+		"W18b: skipping the guided path releases the elder's hold")
 
 	# --- province and settlement --------------------------------------------
 	check(main.chunks.chunk_count() == 25, "a ring of chunks streams around the player (%d)" % main.chunks.chunk_count())

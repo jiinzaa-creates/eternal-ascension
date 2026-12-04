@@ -73,6 +73,16 @@ var alarm_left := 0.0
 var threat_position := Vector2.ZERO
 var threat_distance := 0.0
 
+## A held post (W18b): a hand outside the schedule — the onboarding
+## path — asks this body to stand somewhere and wait. Live state
+## only, like a reaction: a hold is never saved, and a body rebuilt
+## on load is held again only if the hand asks again. While held,
+## the post outranks the routine and any alarm in goal_position(),
+## the hour tick is consumed without re-destinationing, and the
+## body stands at the post instead of idle-wandering around it.
+var held := false
+var hold_post := Vector2.ZERO
+
 ## Party state. A companion is live only: the roster is saved as ids, and the
 ## body rebuilds its own fight from its generated sheet when it joins.
 var in_party := false
@@ -527,6 +537,10 @@ func _physics_process(delta: float) -> void:
 	elif reacting():
 		# A body holding a line stands still; it does not pace about a threat.
 		velocity = Vector2.ZERO
+	elif held:
+		# A body at its held post stands still; it does not wander
+		# off the spot it was asked to keep (W18b).
+		velocity = Vector2.ZERO
 	else:
 		_idle_timer -= delta
 		if _idle_timer <= 0.0:
@@ -622,6 +636,11 @@ func _update_activity() -> void:
 		return
 	_last_hour = hour
 	_last_weekday = weekday
+	if held:
+		# The hour is noted, so the day does not pile up behind the
+		# hold — but a held body is not re-destinationed (W18b). The
+		# release walks it back into whatever hour it wakes to.
+		return
 	var entry := resolve_schedule(hour)
 	if entry.is_empty():
 		return
@@ -664,11 +683,37 @@ func stand_down() -> void:
 	alarm_left = 0.0
 	threat_position = Vector2.ZERO
 	threat_distance = 0.0
+	_return_to_routine()
+
+
+## Walk back into the routine from where the body stands: the
+## schedule's current entry, reached on foot. Shared by the end of
+## an alarm (stand_down) and the end of a hold (release_hold) — in
+## both cases the body was somewhere its day did not plan, and in
+## both cases it walks back. No teleport.
+func _return_to_routine() -> void:
 	var entry := resolve_schedule(int(Clock.hour))
 	if entry.is_empty():
 		return
 	current_activity = String(entry.get("activity", "idle"))
 	_set_destination(String(entry.get("location", "plaza")))
+
+
+## Hold this body at a post (W18b): it walks there at its own speed
+## and then stands, until release_hold. Idempotent per post.
+func set_hold(post: Vector2) -> void:
+	held = true
+	hold_post = post
+
+
+## Let the body go (W18b): the routine resumes from where it
+## stands, the way stand_down resumes it after an alarm.
+func release_hold() -> void:
+	if not held:
+		return
+	held = false
+	hold_post = Vector2.ZERO
+	_return_to_routine()
 
 
 func _tick_reaction(delta: float) -> void:
@@ -679,9 +724,12 @@ func _tick_reaction(delta: float) -> void:
 		stand_down()
 
 
-## Where the body is actually walking: the reaction's target while alarmed, the
+## Where the body is actually walking: a held post while a hand
+## holds it there, the reaction's target while alarmed, the
 ## routine's target otherwise.
 func goal_position() -> Vector2:
+	if held:
+		return hold_post
 	if not reacting() or settlement == null:
 		return target
 	var refuge := settlement.position_for(String(ai.get("refuge", "sect_hall")))
@@ -999,7 +1047,9 @@ func snap_to_schedule() -> void:
 	current_location = String(entry.get("location", "plaza"))
 	current_activity = String(entry.get("activity", "idle"))
 	route = []
-	target = settlement.anchor_for(current_location, npc_id)
+	# A held body snaps to its post, not to the schedule's anchor:
+	# waking into the simulation must not break a hold (W18b).
+	target = hold_post if held else settlement.anchor_for(current_location, npc_id)
 	global_position = target
 	_last_hour = int(Clock.hour)
 	_last_weekday = Clock.weekday()

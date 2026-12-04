@@ -12519,9 +12519,51 @@ func _onboarding_tests() -> void:
 		"W18 onboarding: a target left reads west")
 	check(Onboarding.compass(Vector2.ZERO, Vector2(100, -100)) == "NE",
 		"W18 onboarding: a diagonal target reads north-east")
-	check(Onboarding.hint_text(Vector2.ZERO, Vector2(30, 40)) == " · 50m SE",
+	check(Onboarding.hint_text(Vector2.ZERO, Vector2(30, 40)) == " · 2m SE",
 		"W18 onboarding: the hint clause carries distance and wind (%s)"
 		% Onboarding.hint_text(Vector2.ZERO, Vector2(30, 40)))
+	# W18b: the distance is honest metres, not raw pixels in a
+	# metre's clothes. One tile (32px) is one metre.
+	check(Onboarding.display_metres(Vector2.ZERO, Vector2(30, 0)) == 1,
+		"W18b onboarding: bodies 30px apart read 1m, not 30m (%d)"
+		% Onboarding.display_metres(Vector2.ZERO, Vector2(30, 0)))
+	check(Onboarding.display_metres(Vector2.ZERO, Vector2(30, 0)) <= 5,
+		"W18b onboarding: an adjacent body reads within five metres")
+	var ob_far := Onboarding.display_metres(Vector2.ZERO, Vector2(370, 0))
+	var ob_m200 := Onboarding.display_metres(Vector2.ZERO, Vector2(200, 0))
+	var ob_near := Onboarding.display_metres(Vector2.ZERO, Vector2(100, 0))
+	check(ob_far > ob_m200 and ob_m200 > ob_near and ob_near > 1,
+		"W18b onboarding: the displayed distance falls as the body closes (%d/%d/%d)"
+		% [ob_far, ob_m200, ob_near])
+	check(ob_far >= 10 and ob_far <= 14,
+		"W18b onboarding: spawn range (~370px) reads a plausible walk, ~12m (%d)" % ob_far)
+	# W18b: the elder holds his post exactly while the path points
+	# at the man himself — the move and talk beats, no longer.
+	check(Onboarding.elder_held(Onboarding.fresh_state()),
+		"W18b onboarding: a fresh path holds the elder (move beat)")
+	var ob_talk := Onboarding.complete_beat(Onboarding.fresh_state(), "move")
+	check(Onboarding.elder_held(ob_talk),
+		"W18b onboarding: the talk beat still holds the elder")
+	var ob_shop := Onboarding.complete_beat(ob_talk, "talk")
+	check(not Onboarding.elder_held(ob_shop),
+		"W18b onboarding: the talk landing releases the elder")
+	check(not Onboarding.elder_held(Onboarding.skip(Onboarding.fresh_state())),
+		"W18b onboarding: a skipped path never holds the elder")
+	check(not Onboarding.elder_held(Onboarding.legacy_state()),
+		"W18b onboarding: a veteran's state never holds the elder")
+	# W18b: the Npc hold seam — the post outranks the routine, and
+	# the release hands the routine target back.
+	var ob_npc := Npc.new()
+	ob_npc.target = Vector2(7, 9)
+	check(not ob_npc.held and ob_npc.goal_position() == Vector2(7, 9),
+		"W18b npc: an unheld body walks to its routine target")
+	ob_npc.set_hold(Vector2(100, 50))
+	check(ob_npc.held and ob_npc.goal_position() == Vector2(100, 50),
+		"W18b npc: a held body walks to its post, not its routine")
+	ob_npc.release_hold()
+	check(not ob_npc.held and ob_npc.goal_position() == Vector2(7, 9),
+		"W18b npc: a released body walks back to its routine target")
+	ob_npc.free()
 	# Game plumbing: the field round-trips through a save dict, a
 	# fieldless save loads complete, and the state found on entry
 	# is restored for the suites that follow.

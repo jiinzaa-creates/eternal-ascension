@@ -54,6 +54,15 @@ const STEPS: Array = [
 ## its real action.
 const MOVE_RADIUS := 110.0
 
+## The world in metres, for the tracker's distance clause (W18b).
+## One tile is 32px, and a tile is a metre: a 64px sprite stands a
+## ~2m cultivator, a 1024px chunk runs 32m across, and the capital's
+## gate-to-hall street is a ~20m walk. W18 printed raw pixels as
+## metres, so two bodies standing face to face (centres ~25–55px
+## apart under their 64px frames) read "49m" — the number was a true
+## pixel distance wearing a metre's clothes.
+const PX_PER_METRE := 32.0
+
 
 static func step_count() -> int:
 	return STEPS.size()
@@ -150,10 +159,34 @@ static func compass(from_pos: Vector2, to_pos: Vector2) -> String:
 	return winds[index]
 
 
+## Whether Elder Bai holds his post at the hall (W18b). The
+## Invitation sends the new life to him — "Seek Elder Bai at the
+## Azure Cloud hall" — but his schedule walks him shrine to hall to
+## market, and a target that wanders off mid-read is a lesson in
+## frustration, not in walking. While the path stands on the two
+## beats that point at the man himself, the scene holds him at his
+## hall post; the moment the talk lands (or the path is set aside),
+## his day resumes. Pure: the scene owns the body, this owns the
+## decision.
+static func elder_held(state: Dictionary) -> bool:
+	if not is_active(state):
+		return false
+	var id := String(current_step(state).get("id", ""))
+	return id == "move" or id == "talk"
+
+
+## The displayed distance between two bodies, in the world's own
+## metres (PX_PER_METRE to the pixel). The tracker and the proximity
+## check read the same positions; this is the only conversion either
+## of them ever prints.
+static func display_metres(from_pos: Vector2, to_pos: Vector2) -> int:
+	return roundi(from_pos.distance_to(to_pos) / PX_PER_METRE)
+
+
 ## The tracker's target clause: " · 123m NE", or "" when there is
 ## nothing to point at.
 static func hint_text(from_pos: Vector2, to_pos: Vector2) -> String:
 	var distance := from_pos.distance_to(to_pos)
 	if distance < 1.0:
 		return " · here"
-	return " · %dm %s" % [roundi(distance), compass(from_pos, to_pos)]
+	return " · %dm %s" % [display_metres(from_pos, to_pos), compass(from_pos, to_pos)]
