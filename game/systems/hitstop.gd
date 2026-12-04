@@ -20,6 +20,9 @@ const PER_DAMAGE := 0.0011
 const DAMAGE_CAP := 0.05
 const CRIT_BONUS := 0.03
 const HEAVY_BONUS := 0.018
+## The killing blow's extra beat (W19): a fall should hold the world a
+## breath longer than the same blow survived. Still bounded by MAX.
+const KILL_BONUS := 0.045
 
 ## A player option can switch the freeze off without changing any combat rule.
 var enabled := true
@@ -31,7 +34,7 @@ var requests := 0
 
 ## The freeze a single blow earns. A scratch barely registers, a heavy critical
 ## blow holds the world at the cap; nothing freezes for zero damage.
-static func duration_for(amount: float, critical := false, heavy := false) -> float:
+static func duration_for(amount: float, critical := false, heavy := false, kill := false) -> float:
 	if amount <= 0.0:
 		return 0.0
 	var seconds := BASE + clampf(amount * PER_DAMAGE, 0.0, DAMAGE_CAP)
@@ -39,6 +42,8 @@ static func duration_for(amount: float, critical := false, heavy := false) -> fl
 		seconds += CRIT_BONUS
 	if heavy:
 		seconds += HEAVY_BONUS
+	if kill:
+		seconds += KILL_BONUS
 	return clampf(seconds, MIN, MAX)
 
 
@@ -54,8 +59,8 @@ func request(seconds: float) -> float:
 
 
 ## Convenience for a damage site: compute and request in one call.
-func punch(amount: float, critical := false, heavy := false) -> float:
-	return request(duration_for(amount, critical, heavy))
+func punch(amount: float, critical := false, heavy := false, kill := false) -> float:
+	return request(duration_for(amount, critical, heavy, kill))
 
 
 func tick(delta: float) -> float:

@@ -83,7 +83,8 @@ func _explode() -> void:
 		if dealt <= 0.0:
 			continue
 		Bus.hit_landed.emit(enemy, dealt, critical, Status.id_of(status))
-		Game.hitstop.punch(dealt, critical, heavy)
+		var killed: bool = enemy.has_method("is_dead") and bool(enemy.is_dead())
+		Game.hitstop.punch(dealt, critical, heavy, killed)
 		if lifesteal > 0.0 and not leeched:
 			leeched = true
 			var player := Game.player as Player

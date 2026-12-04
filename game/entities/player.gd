@@ -111,6 +111,10 @@ var _arc_flash := 0.0
 var _arc_radius := 70.0
 var _arc_angle := TAU
 var _hurt_flash := 0.0
+## The screen-space hurt pulse (W19): set by a landed hit in proportion
+## to the life it took, spent by time. The HUD reads it for the edge
+## vignette; the body flash above is its world-space twin.
+var _hurt_pulse := 0.0
 var _hud_timer := 0.0
 var _peak_notified := false
 var _attack_counter := 0
@@ -555,6 +559,7 @@ func _process(delta: float) -> void:
 	_arc_flash = maxf(0.0, _arc_flash - delta)
 	_step_flash = maxf(0.0, _step_flash - delta)
 	_hurt_flash = maxf(0.0, _hurt_flash - delta)
+	_hurt_pulse = maxf(0.0, _hurt_pulse - CombatFeel.VIGNETTE_DECAY * delta)
 	if _iframes > 0.0 and int(Time.get_ticks_msec() / 60.0) % 2 == 0:
 		modulate.a = 0.55
 	else:
@@ -644,6 +649,29 @@ func _present_sprite() -> void:
 		_sprite.configure(String(bases["base"]), 64.0, ["left", "right"], 1.0, Color.WHITE,
 			false, String(bases["hair"]), String(bases["skin"]))
 	_sprite.present(_facing, animator, _move_ratio(), _attack_state)
+	# The hurt flash reaches the textured body too (W19): the drawn
+	# body's red repaint never touched the sprite, so a hit on a
+	# textured player showed only in the HP bar.
+	if _hurt_flash > 0.0:
+		_sprite.apply_flash(CombatFeel.HURT_FLASH_COLOR,
+			CombatFeel.flash_strength(_hurt_flash, 0.18))
+	else:
+		_sprite.clear_flash()
+
+
+## The current hurt pulse, for the HUD's edge vignette (W19).
+func hurt_pulse() -> float:
+	return _hurt_pulse
+
+
+## Flinches the eye (W19). The camera is the player's own child; a body
+## with no camera (a test double) simply does not shake.
+func _shake_camera(amount: float) -> void:
+	if amount <= 0.0:
+		return
+	var rig := get_node_or_null("Camera") as CameraRig
+	if rig != null:
+		rig.add_shake(amount)
 
 
 func _attack_swing() -> float:
@@ -1288,7 +1316,13 @@ func _resolve_melee(attack: Dictionary, strike: Dictionary) -> void:
 			continue
 		Bus.hit_landed.emit(enemy, dealt, critical, Status.id_of(status_payload))
 		Bus.player_landed_hit.emit(enemy)
-		Game.hitstop.punch(dealt, critical, heavy)
+		# A killing blow earns the longer freeze (W19), and a critical
+		# kill thumps the camera — feedback only; the blow was settled
+		# by the take_hit above.
+		var killed: bool = enemy.has_method("is_dead") and bool(enemy.is_dead())
+		Game.hitstop.punch(dealt, critical, heavy, killed)
+		if killed and critical:
+			_shake_camera(CombatFeel.SHAKE_CRIT_KILL_TRAUMA)
 		if lifesteal > 0.0 and not leeched:
 			heal(dealt * lifesteal)
 			leeched = true
@@ -1489,6 +1523,13 @@ func take_hit(amount: float, from: Vector2 = Vector2.ZERO, can_evade: bool = tru
 	hp = maxf(0.0, hp - final)
 	_hurt_flash = 0.18
 	if final > 0.0:
+		# The screen answers a real wound (W19): the vignette pulse and,
+		# for a blow that takes a true share of the body's life, a camera
+		# flinch. Both are sized by the share taken — the damage itself
+		# was settled above and is not revisited here.
+		var hurt_fraction := final / maxf(1.0, hp_max)
+		_hurt_pulse = maxf(_hurt_pulse, CombatFeel.vignette_strength(hurt_fraction))
+		_shake_camera(CombatFeel.shake_trauma(hurt_fraction))
 		_wear("armor", Items.WEAR_PER_HIT)
 	if guard_broke:
 		poise.break_guard(poise_damage * Defense.GUARD_BREAK_MULT)

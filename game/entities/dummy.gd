@@ -402,6 +402,28 @@ func _process(delta: float) -> void:
 		false, false, false, poise.is_staggered())
 	_refresh_sprite()
 	_sprite.present(_facing, animator, velocity.length() / maxf(1.0, speed))
+	_sync_sprite_flash()
+
+
+## Pushes the flash and telegraph beat into the textured body (W19).
+## The code-drawn body has always repainted itself from `_flash` and
+## `_windup`; a sprite cannot repaint, so the same state is pushed into
+## its modulate — without this, a hit on a textured body showed nothing
+## and a winding-up sprite gave no body tell at all. Called wherever the
+## state changes and once per presentation, so the hitstop-frozen frame
+## (which skips presentation) still lands the flash the moment it is set.
+func _sync_sprite_flash() -> void:
+	if _sprite == null or not _sprite.is_active():
+		return
+	if _flash > 0.0:
+		_sprite.apply_flash(CombatFeel.HIT_FLASH_COLOR,
+			CombatFeel.flash_strength(_flash, CombatFeel.HIT_FLASH_SECONDS))
+	elif _windup > 0.0:
+		_sprite.apply_flash(EnemyAI.telegraph_color(profile),
+			0.25 + 0.5 * CombatFeel.telegraph_strength(_windup,
+				EnemyAI.windup_time(profile)))
+	else:
+		_sprite.clear_flash()
 
 
 ## Whether the new life's shield covers this body (W18d). The
@@ -790,6 +812,7 @@ func take_hit(amount: float, knock: Vector2, poise_damage: float, penetration: f
 		Game.player.take_hit(final * thorn, global_position, false)
 	_knock += Combat.knock_impulse(knock, knock.length())
 	_flash = 0.14
+	_sync_sprite_flash()
 	# Being hit is its own alarm: a shot from behind turns the body around.
 	_provoked = true
 	# A struck beast may always answer (W18c): the blow itself
@@ -909,6 +932,15 @@ func _die() -> void:
 	_dead = true
 	state = "dead"
 	statuses.clear()
+	# The fall is shown, not just registered (W19): a brief burst where
+	# the body stood, in the body's own colour. The kill count, the loot
+	# channels and every death signal below are untouched — this is only
+	# the visible beat that used to be a bare `queue_free()`.
+	var burst_parent := get_parent()
+	if burst_parent != null:
+		var burst := DeathBurst.new()
+		burst_parent.add_child(burst)
+		burst.setup(global_position, body_color, 1.7 if is_boss else 1.0)
 	# Volatile affix: the stored qi goes off with the body. Whoever
 	# stands in the burst takes the body's own damage, twice over.
 	var burst := _affix_float("burst_mult")
@@ -1052,13 +1084,18 @@ func _draw() -> void:
 		var tint := EnemyAI.telegraph_color(profile)
 		var half := deg_to_rad(float(EnemyAI.strike_hitbox(profile).get("angle", 360.0))) * 0.5
 		var reach := EnemyAI.reach(profile)
+		# The tell gathers as the blow gathers (W19): the arc is faintest
+		# at the windup's first frame and full at the frame the blow
+		# lands. The windup's length is the AI's own — only its showing
+		# changes.
+		var strength := CombatFeel.telegraph_strength(_windup, EnemyAI.windup_time(profile))
 		if half >= PI - 0.001:
-			draw_arc(Vector2.ZERO, reach, 0.0, TAU, 32, Color(tint, 0.5), 2.0)
+			draw_arc(Vector2.ZERO, reach, 0.0, TAU, 32, Color(tint, 0.3 + 0.45 * strength), 2.0)
 		else:
 			draw_arc(Vector2.ZERO, reach, _facing.angle() - half, _facing.angle() + half,
-				20, Color(tint, 0.6), 2.5)
+				20, Color(tint, 0.35 + 0.5 * strength), 2.5)
 		if EnemyAI.is_ranged(profile):
-			draw_line(Vector2.ZERO, _facing * reach, Color(tint, 0.25), 1.0)
+			draw_line(Vector2.ZERO, _facing * reach, Color(tint, 0.45), 2.0)
 
 	# A patrolling body is awake but unaware; a fresh aggro flashes a marker.
 	if _alert > 0.0:

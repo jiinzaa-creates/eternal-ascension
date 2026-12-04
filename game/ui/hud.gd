@@ -244,6 +244,7 @@ func _draw() -> void:
 		return
 
 	draw_vitals(player)
+	draw_hurt_vignette(player)
 	draw_cultivating(player)
 	draw_status_row(player)
 	draw_tracker()
@@ -307,6 +308,31 @@ func draw_ended(player: Player) -> void:
 			Color("#d8c070"))
 	var hint := "ENTER — begin again"
 	_text(center + Vector2(-_text_width(hint, 16) * 0.5, 110.0), hint, 16, Color("#e8d9a8"))
+
+
+## The hurt vignette (W19): when a blow lands on the player, the screen's
+## edges answer in red, in proportion to the life the blow took. Bands
+## only — the centre of the field, the tracker and every panel stay
+## clear; the pulse is the player's, the band falloff is CombatFeel's.
+func draw_hurt_vignette(player: Player) -> void:
+	var pulse := player.hurt_pulse()
+	if pulse <= 0.0:
+		return
+	var steps := 5
+	var depth := 46.0
+	var band := depth / float(steps)
+	var red := Color("#a02020")
+	for i in steps:
+		var a := CombatFeel.vignette_band_alpha(pulse, i, steps)
+		if a <= 0.0:
+			continue
+		var inset := band * float(i)
+		var w := size.x
+		var h := size.y
+		draw_rect(Rect2(0.0, inset, w, band + 1.0), Color(red, a))
+		draw_rect(Rect2(0.0, h - inset - band, w, band + 1.0), Color(red, a))
+		draw_rect(Rect2(inset, 0.0, band + 1.0, h), Color(red, a))
+		draw_rect(Rect2(w - inset - band, 0.0, band + 1.0, h), Color(red, a))
 
 
 func draw_vitals(player: Player) -> void:

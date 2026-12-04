@@ -17,8 +17,19 @@ const MAX_ZOOM := 2.0
 const DEFAULT_ZOOM_INDEX := 1
 const SMOOTHING_SPEED := 8.0
 
+## Screen shake (W19) rides `offset`, which neither the follow smoothing
+## nor the limits read — the world framing is untouched, only the eye
+## flinches. Trauma is the whole state: hits add it, time spends it, and
+## the offset is a pure function of it, so the shake can be tested without
+## a GPU and can never accumulate into a drift.
+const SHAKE_MAX_PX := 3.5
+const SHAKE_DECAY := 2.4
+const SHAKE_FREQ := 31.0
+
 var zoom_index := DEFAULT_ZOOM_INDEX
 var bounds := Rect2()
+## Shake trauma, 0 (still) to 1 (full flinch).
+var trauma := 0.0
 
 
 func _ready() -> void:
@@ -41,6 +52,38 @@ func set_zoom_index(index: int) -> void:
 	zoom_index = clampi(index, 0, ZOOM_LEVELS.size() - 1)
 	var factor: float = float(ZOOM_LEVELS[zoom_index])
 	zoom = Vector2(factor, factor)
+
+
+## Adds shake trauma, clamped: two heavy beats in a moment rattle no
+## harder than the cap allows.
+func add_shake(amount: float) -> void:
+	trauma = clampf(trauma + maxf(0.0, amount), 0.0, 1.0)
+
+
+## Trauma after `delta` seconds of calm. Linear spend, floored at still.
+static func trauma_after(value: float, delta: float) -> float:
+	return clampf(value - SHAKE_DECAY * maxf(0.0, delta), 0.0, 1.0)
+
+
+## The eye's offset at a shake phase: two detuned sines, scaled by the
+## square of the trauma so a small flinch is a tremor and only a full one
+## reaches SHAKE_MAX_PX.
+static func shake_offset(value: float, phase: float) -> Vector2:
+	var t := clampf(value, 0.0, 1.0)
+	if t <= 0.0:
+		return Vector2.ZERO
+	var amp := SHAKE_MAX_PX * t * t
+	return Vector2(sin(phase * 1.0) + 0.6 * sin(phase * 2.33),
+		cos(phase * 1.31) + 0.6 * sin(phase * 1.97)) * (amp / 1.6)
+
+
+func _process(delta: float) -> void:
+	if trauma <= 0.0:
+		if offset != Vector2.ZERO:
+			offset = Vector2.ZERO
+		return
+	trauma = trauma_after(trauma, delta)
+	offset = shake_offset(trauma, Time.get_ticks_msec() * 0.001 * SHAKE_FREQ)
 
 
 func zoom_in() -> void:

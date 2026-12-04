@@ -89,6 +89,7 @@ func _ready() -> void:
 	_town_polish_c_tests()
 	_town_polish_d_tests()
 	_onboarding_tests()
+	_combat_feel_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -12632,3 +12633,119 @@ func _onboarding_tests() -> void:
 	check(bool(Game.onboarding.get("done", false)),
 		"W18 onboarding: Game.from_dict with no field loads the path complete")
 	Game.from_dict(ob_saved)
+
+
+func _combat_feel_tests() -> void:
+	print("[combat feel] hit-stop kill beat, sprite flash, number buckets, telegraph, vignette, shake (W19)")
+	# The killing blow holds the world longer than the same blow
+	# survived — and the cap still binds, so a huge crit kill cannot
+	# freeze the game past the authored maximum.
+	check(Hitstop.duration_for(20.0, false, false, true) > Hitstop.duration_for(20.0),
+		"W19 hitstop: a killing blow freezes longer than the same blow survived")
+	check(Hitstop.duration_for(20.0, true, false, true) > Hitstop.duration_for(20.0, true),
+		"W19 hitstop: a critical kill out-freezes a critical survival")
+	check(approx(Hitstop.duration_for(100000.0, true, true, true), Hitstop.MAX),
+		"W19 hitstop: a huge critical heavy kill still stops at the cap")
+	check(Hitstop.duration_for(0.0, false, false, true) == 0.0,
+		"W19 hitstop: a kill flag on no damage freezes nothing")
+	var kill_freeze := Hitstop.new()
+	kill_freeze.punch(20.0, false, false, true)
+	check(approx(kill_freeze.remaining, Hitstop.duration_for(20.0, false, false, true)),
+		"W19 hitstop: punch carries the kill bucket into the freeze")
+	# The flash strength is the flash timer's own fraction.
+	check(approx(CombatFeel.flash_strength(0.14, 0.14), 1.0),
+		"W19 flash: full strength at the instant of the blow")
+	check(approx(CombatFeel.flash_strength(0.07, 0.14), 0.5),
+		"W19 flash: half strength at the timer's midpoint")
+	check(CombatFeel.flash_strength(0.0, 0.14) == 0.0 and CombatFeel.flash_strength(0.1, 0.0) == 0.0,
+		"W19 flash: no strength when the timer is spent or has no length")
+	# The sprite push: a flash drives the modulate to the flash colour,
+	# and clearing hands the authored tint back untouched.
+	var flash_sprite := ActorSprite.new()
+	flash_sprite.apply_flash(CombatFeel.HIT_FLASH_COLOR, 1.0)
+	check(flash_sprite.self_modulate.r > 2.0 and flash_sprite.self_modulate.g > 2.0,
+		"W19 flash: a sprite's modulate blows out toward white at full flash")
+	flash_sprite.apply_flash(CombatFeel.HIT_FLASH_COLOR, 0.0)
+	check(flash_sprite.self_modulate == Color.WHITE,
+		"W19 flash: zero weight is exactly the authored tint")
+	flash_sprite.apply_flash(Color("#e07040"), 1.0)
+	flash_sprite.clear_flash()
+	check(flash_sprite.self_modulate == Color.WHITE,
+		"W19 flash: clearing a telegraph blend restores the authored tint")
+	flash_sprite.free()
+	# The telegraph gathers: strength is progress through the windup,
+	# measured on the windup's own duration.
+	check(CombatFeel.telegraph_strength(0.45, 0.45) == 0.0,
+		"W19 telegraph: no strength at the windup's first frame")
+	check(approx(CombatFeel.telegraph_strength(0.0, 0.45), 1.0),
+		"W19 telegraph: full strength at the frame the blow lands")
+	check(approx(CombatFeel.telegraph_strength(0.225, 0.45), 0.5),
+		"W19 telegraph: half strength at the windup's midpoint")
+	check(CombatFeel.telegraph_strength(0.3, 0.45) < CombatFeel.telegraph_strength(0.1, 0.45),
+		"W19 telegraph: strength grows as the windup runs down")
+	check(CombatFeel.telegraph_strength(0.1, 0.0) == 0.0,
+		"W19 telegraph: a windup with no length has no tell")
+	# Damage numbers: the hurt and tick buckets, with plain and crit
+	# entries keeping their long-standing shape.
+	var hurt_text := CombatText.entry(12.0, false, "", 0.0, true)
+	check(String(hurt_text["color"]) == String(CombatText.COLORS["hurt"]),
+		"W19 numbers: a blow the player took wears the danger colour")
+	check(int(hurt_text["size"]) == CombatText.HIT_SIZE and bool(hurt_text["hurt"]),
+		"W19 numbers: a hurt entry keeps the hit size and owns its flag")
+	var dot_text := CombatText.entry(9.0, false, "burn", 0.0, false, true)
+	check(int(dot_text["size"]) == CombatText.DOT_SIZE,
+		"W19 numbers: a status tick is smaller than a blow")
+	check(approx(float(dot_text["alpha_scale"]), CombatText.DOT_ALPHA),
+		"W19 numbers: a status tick is dimmer than a blow")
+	check(String(dot_text["color"]) == String(CombatText.COLORS["burn"]),
+		"W19 numbers: a tick keeps its status tint at the smaller size")
+	var crit_dot := CombatText.entry(9.0, true, "burn", 0.0, false, true)
+	check(int(crit_dot["size"]) == CombatText.CRIT_SIZE,
+		"W19 numbers: a critical outranks the tick bucket")
+	var plain_text_w19 := CombatText.entry(12.0)
+	check(approx(float(plain_text_w19["alpha_scale"]), 1.0) and not bool(plain_text_w19["dot"]),
+		"W19 numbers: a plain hit is full-bright and no tick")
+	# The vignette answers the share of life a hit took.
+	check(CombatFeel.vignette_strength(0.02) == 0.0,
+		"W19 vignette: a scratch under the threshold earns no pulse")
+	check(CombatFeel.vignette_strength(0.30) >= CombatFeel.VIGNETTE_MAX - 0.001,
+		"W19 vignette: a hit taking the full fraction earns the full pulse")
+	check(approx(CombatFeel.vignette_strength(0.165), CombatFeel.VIGNETTE_MAX * 0.5, 0.01),
+		"W19 vignette: the pulse scales with the share taken")
+	check(CombatFeel.vignette_band_alpha(0.0, 0, 5) == 0.0,
+		"W19 vignette: no pulse, no band")
+	check(CombatFeel.vignette_band_alpha(0.85, 0, 5) > CombatFeel.vignette_band_alpha(0.85, 4, 5),
+		"W19 vignette: the outer band is darker than the inner")
+	check(CombatFeel.vignette_band_alpha(1.0, 0, 5) <= CombatFeel.VIGNETTE_BAND_MAX,
+		"W19 vignette: no band ever passes the authored maximum")
+	# The camera flinches only for a true blow, and its offset is
+	# bounded however the phase falls.
+	check(CombatFeel.shake_trauma(0.14) == 0.0,
+		"W19 shake: a hit under the heavy threshold earns no trauma")
+	check(approx(CombatFeel.shake_trauma(0.15), CombatFeel.SHAKE_HEAVY_TRAUMA),
+		"W19 shake: a heavy hit earns the heavy trauma")
+	check(CameraRig.trauma_after(1.0, 0.0) == 1.0 and CameraRig.trauma_after(0.5, 10.0) == 0.0,
+		"W19 shake: trauma spends with time and floors at still")
+	check(CameraRig.shake_offset(0.0, 1.234) == Vector2.ZERO,
+		"W19 shake: no trauma, no offset")
+	var shake_max := 0.0
+	for shake_i in 40:
+		shake_max = maxf(shake_max, CameraRig.shake_offset(1.0, float(shake_i) * 0.37).length())
+	check(shake_max <= CameraRig.SHAKE_MAX_PX * 1.42,
+		"W19 shake: a full-trauma offset never passes the cap (saw %.2f)" % shake_max)
+	var rig := CameraRig.new()
+	rig.add_shake(0.7)
+	rig.add_shake(0.7)
+	check(approx(rig.trauma, 1.0), "W19 shake: stacked trauma clamps at full")
+	rig.free()
+	# The death burst: a ring that grows and a fade that ends.
+	check(approx(DeathBurst.ring_radius(0.0), DeathBurst.RING_START),
+		"W19 burst: the ring is born at its starting radius")
+	check(approx(DeathBurst.ring_radius(DeathBurst.LIFE),
+			DeathBurst.RING_START + DeathBurst.RING_GROWTH),
+		"W19 burst: the ring ends at its grown radius")
+	check(approx(DeathBurst.ring_radius(DeathBurst.LIFE, 1.7),
+			(DeathBurst.RING_START + DeathBurst.RING_GROWTH) * 1.7),
+		"W19 burst: a boss fall scales the ring")
+	check(approx(DeathBurst.fade(0.0), 1.0) and DeathBurst.fade(DeathBurst.LIFE) == 0.0,
+		"W19 burst: full at birth, gone at the end of its life")

@@ -910,7 +910,8 @@ func _party_strike(target: Node2D) -> void:
 	if dealt <= 0.0:
 		return
 	Bus.hit_landed.emit(target, dealt, false, "")
-	Game.hitstop.punch(dealt, false, dealt >= 20.0)
+	var killed: bool = target.has_method("is_dead") and bool(target.is_dead())
+	Game.hitstop.punch(dealt, false, dealt >= 20.0, killed)
 
 
 ## Companions take blows through the same rules as everyone else. Only a party

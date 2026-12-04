@@ -10,10 +10,17 @@ const RISE := 44.0
 const LIFE := 0.9
 const CRIT_SIZE := 21
 const HIT_SIZE := 14
+## A damage-over-time tick is a murmur next to a blow (W19): smaller and
+## dimmer, so a burning body reads as a burn ticking, not a fresh hit.
+const DOT_SIZE := 11
+const DOT_ALPHA := 0.72
 ## A plain hit is bright ink; a critical or a status overrides the tint.
+## `hurt` is the player's own wound (W19): danger red, so a number over
+## the player's head never reads as one of his own blows.
 const COLORS := {
 	"": "#f2f6f8",
 	"crit": "#ffd070",
+	"hurt": "#ff5347",
 	"burn": "#ff9a50",
 	"bleed": "#d05060",
 	"chill": "#7fc8e8",
@@ -37,18 +44,30 @@ static func format_amount(amount: float) -> String:
 ## One live entry, or an empty dictionary when there is nothing worth showing.
 ## `tint` is a status id; an unknown tint falls back to plain ink. `drift` is the
 ## horizontal offset a caller assigns so two numbers on one spot do not overlap.
-static func entry(amount: float, critical := false, tint := "", drift := 0.0) -> Dictionary:
+## `hurt` marks a blow the player himself took; `dot` marks a status tick.
+## A critical outranks both; hurt outranks a status tint (the wound matters
+## more than its flavour), and a tick keeps its tint at the smaller size.
+static func entry(amount: float, critical := false, tint := "", drift := 0.0,
+		hurt := false, dot := false) -> Dictionary:
 	var text := format_amount(amount)
 	if text == "":
 		return {}
-	var kind := "crit" if critical else tint
+	var kind := "crit" if critical else ("hurt" if hurt else tint)
 	if not COLORS.has(kind):
 		kind = ""
+	var size := HIT_SIZE
+	if critical:
+		size = CRIT_SIZE
+	elif dot:
+		size = DOT_SIZE
 	return {
 		"text": text + ("!" if critical else ""),
 		"color": String(COLORS[kind]),
-		"size": CRIT_SIZE if critical else HIT_SIZE,
+		"size": size,
 		"critical": critical,
+		"hurt": hurt,
+		"dot": dot,
+		"alpha_scale": DOT_ALPHA if dot else 1.0,
 		"age": 0.0,
 		"life": LIFE,
 		"drift": drift,

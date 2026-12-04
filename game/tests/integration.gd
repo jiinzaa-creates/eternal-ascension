@@ -290,6 +290,60 @@ func _run() -> void:
 	check(Onboarding.beast_may_initiate(Game.onboarding, false),
 		"W18c: after the skip, the shield is gone — a beast initiates by the world's own rules")
 
+	# --- combat feel: a real fight answers back (W19) ------------------------
+	# Onboarding is skipped by now, so no shield stands in this fight.
+	# The strike is driven through the same synchronous seam the
+	# questline block below uses, so the hitstop witness needs no
+	# frame sampling at all: the punch lands inside the strike call.
+	var w19_foe := Dummy.new()
+	w19_foe.ilvl = 1
+	w19_foe.aggressive = false
+	main.add_child(w19_foe)
+	player.cultivation.qi = player.cultivation.qi_max(player.stats)
+	player._current_attack = DB.technique("tech.sword.azure_cleave")
+	player._facing = Vector2.RIGHT
+	Game.hitstop.clear()
+	var w19_requests: int = Game.hitstop.requests
+	var w19_hp_before: float = w19_foe.hp
+	w19_foe.global_position = player.global_position + Vector2(36, 0)
+	player._strike()
+	check(is_instance_valid(w19_foe) and w19_foe.hp < w19_hp_before,
+		"W19: the player's blow lands on a hand-raised foe (hp %f->%f)"
+		% [w19_hp_before, w19_foe.hp if is_instance_valid(w19_foe) else -1.0])
+	check(Game.hitstop.requests > w19_requests and Game.hitstop.is_frozen(),
+		"W19: a landed blow freezes the world (requests %d->%d, remaining %f)"
+		% [w19_requests, Game.hitstop.requests, Game.hitstop.remaining])
+	Game.hitstop.clear()
+	# The fall leaves the burst: weaken the same body to a breath and
+	# strike again; a DeathBurst must stand where it fell.
+	var w19_bursts_before := 0
+	for w19_child in main.get_children():
+		if w19_child is DeathBurst:
+			w19_bursts_before += 1
+	w19_foe.hp = 1.0
+	w19_foe.global_position = player.global_position + Vector2(36, 0)
+	player._facing = Vector2.RIGHT
+	player._strike()
+	var w19_bursts_after := 0
+	for w19_child in main.get_children():
+		if w19_child is DeathBurst:
+			w19_bursts_after += 1
+	check(w19_bursts_after > w19_bursts_before,
+		"W19: a killing blow leaves the death burst in the world (%d->%d)"
+		% [w19_bursts_before, w19_bursts_after])
+	Game.hitstop.clear()
+	player._current_attack = {}
+	# A heavy blow back raises the hurt pulse and flinches the camera.
+	player.hp = player.hp_max
+	player._iframes = 0.0
+	var w19_dealt: float = player.take_hit(40.0, player.global_position + Vector2(10, 0), false)
+	check(w19_dealt > 0.0 and player.hurt_pulse() > 0.5,
+		"W19: a heavy blow raises the hurt pulse (dealt %f, pulse %f)"
+		% [w19_dealt, player.hurt_pulse()])
+	check(main.camera_rig.trauma > 0.0,
+		"W19: a heavy blow flinches the camera (trauma %f)" % main.camera_rig.trauma)
+	player.hp = player.hp_max
+
 	# --- province and settlement --------------------------------------------
 	check(main.chunks.chunk_count() == 25, "a ring of chunks streams around the player (%d)" % main.chunks.chunk_count())
 	check(main.npcs.size() >= 15, "the settlement is populated with 15+ NPCs (%d)" % main.npcs.size())

@@ -116,7 +116,11 @@ func _land(target: Node2D) -> void:
 	if dealt <= 0.0:
 		return
 	Bus.hit_landed.emit(target, dealt, critical, Status.id_of(status))
-	Game.hitstop.punch(dealt, critical, heavy)
+	# A bolt that fells its mark earns the killing freeze (W19); an
+	# enemy's bolt never does — its kills are the player's death, which
+	# clears the freeze on its own path.
+	var killed: bool = faction != "enemy" and target.has_method("is_dead") and bool(target.is_dead())
+	Game.hitstop.punch(dealt, critical, heavy, killed)
 	if lifesteal > 0.0:
 		var player := Game.player as Player
 		if player != null and is_instance_valid(player):

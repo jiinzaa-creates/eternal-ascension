@@ -30,6 +30,11 @@ var _hair_base := ""
 var _skin_base := ""
 var _hair_sprite: Sprite2D
 var _skin_sprite: Sprite2D
+## The tint `configure` authored, kept so a feedback flash can hand it back.
+var _tint := Color.WHITE
+## The last flash colour pushed, so a repeated push of the same colour is
+## free. Empty string means no flash is showing.
+var _flash_key := ""
 
 
 static func sprites_enabled() -> bool:
@@ -65,6 +70,8 @@ func configure(base_path: String, frame_size: float = 64.0, stride: Array = ["le
 	_stride = stride
 	_centre_anchored = centre_anchored
 	_scale_base = scale_factor
+	_tint = tint
+	_flash_key = ""
 	self_modulate = tint
 	_hair_base = hair_base
 	_skin_base = skin_base
@@ -85,6 +92,30 @@ func configure(base_path: String, frame_size: float = 64.0, stride: Array = ["le
 
 func is_active() -> bool:
 	return _active
+
+
+## Drives every layer's modulate toward `color` by `weight` (W19): the
+## feedback flash. The entity's own drawn body has always flashed by
+## repainting its colour; a textured actor needs the same beat pushed into
+## its sprites, or a hit on a sprite shows nothing at all. `color` may run
+## above unity (a blown-out white) — the blend is component-wise from the
+## authored tint, and weight 0 is exactly the authored look.
+func apply_flash(color: Color, weight: float) -> void:
+	var w := clampf(weight, 0.0, 1.0)
+	var key := "%s|%.3f" % [color.to_html(), w]
+	if key == _flash_key:
+		return
+	_flash_key = key
+	var shown := _tint.lerp(color, w)
+	self_modulate = shown
+	_hair_sprite.self_modulate = shown
+	_skin_sprite.self_modulate = shown
+
+
+## Hands the authored tint back. Cheap to call every frame: after the
+## first call the key matches and nothing is written.
+func clear_flash() -> void:
+	apply_flash(_tint, 0.0)
 
 
 ## Called by the owning entity on its presentation tick, right after
