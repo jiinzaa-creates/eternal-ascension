@@ -1169,6 +1169,22 @@ func _begin_run() -> void:
 	player.rebuild_stats()
 	player.hp = player.hp_max
 	player.spawn_point = settlement.position_for("plaza")
+	# A fresh run starts with Bai AT his post (W18c). _begin_run
+	# is the fresh-run-only entry — its only caller is the
+	# creation screen's accept, and a loaded save never passes
+	# here — so this snap can only ever touch a new life. The
+	# bodies were built at _ready and Bai's morning schedule put
+	# him at the shrine; the W18b hold would walk him to the hall
+	# over the first twenty seconds of play, a target moving
+	# under the new player's eyes. Apply the hold now and snap
+	# through it (snap_to_schedule honours a hold by placing the
+	# body on the post), before the first play frame: he is
+	# simply there, the way the toast below says he is. A loaded
+	# save keeps the W18b behaviour — the hold re-derives on the
+	# tick and he walks.
+	_sync_elder_hold()
+	if elder != null and is_instance_valid(elder) and elder.held:
+		elder.snap_to_schedule()
 	_refresh_world_event(false)
 	_sync_realm_portal()
 	Bus.toast.emit("Azure Cloud Market. Elder Bai waits by the sect hall.")

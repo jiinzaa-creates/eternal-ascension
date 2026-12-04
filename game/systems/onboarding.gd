@@ -175,6 +175,30 @@ static func elder_held(state: Dictionary) -> bool:
 	return id == "move" or id == "talk"
 
 
+## Whether the guided path stands between a new life and the
+## wild (W18c). The W18b replay died twice on the walk to Bai:
+## beasts several times a fresh body's strength aggroed at ten
+## metres into the route, and a respawn changed nothing — the
+## attacker camped the body through five deaths. While the path
+## is active a wild beast may not start a fight with the player.
+## The decision is only this: active protects, finished does not.
+## It is read from the live state every physics frame, so a
+## respawn mid-path is protected by the same token — death does
+## not clear the state, so it cannot clear the shield either.
+static func protects(state: Dictionary) -> bool:
+	return is_active(state)
+
+
+## Whether one beast may start a fight (W18c). Retaliation is
+## the exception, and it is the TRAIN beat's whole lesson: a
+## beast the player has struck may always fight back, shield or
+## no shield. An unstruck beast may initiate exactly when the
+## path no longer protects — the world returns to its own tuning
+## the moment the path completes or is set aside.
+static func beast_may_initiate(state: Dictionary, struck: bool) -> bool:
+	return struck or not protects(state)
+
+
 ## The displayed distance between two bodies, in the world's own
 ## metres (PX_PER_METRE to the pixel). The tracker and the proximity
 ## check read the same positions; this is the only conversion either

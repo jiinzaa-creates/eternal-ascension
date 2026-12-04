@@ -114,6 +114,13 @@ var _subdued_left := 0.0
 var _strikes := 0
 var _alert := 0.0
 var _provoked := false
+## Struck, at some point in the current fight (W18c). While a
+## new life walks the guided path, an unstruck wild beast may
+## not start a fight with it — but a struck beast may always
+## answer. Set where a blow lands (`take_hit`, `tame_enrage`),
+## forgotten when the body walks home and mends (`_arrive_home`),
+## which is also where the fight itself is forgotten.
+var _struck := false
 var _strafe := 1.0
 var _circle_time := 0.0
 var _patrol_target := Vector2.ZERO
@@ -446,6 +453,20 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 		return
 
+	# The new life's shield (W18c): while the guided path is
+	# active, an unstruck wild beast does not see a fight here —
+	# no memory, no windup, no chase. The decision is
+	# Onboarding's (pure); this body only obeys it, and reads the
+	# live state each frame, so a player who dies mid-path wakes
+	# still shielded and cannot be camped. A tamed body fights
+	# for its tamer, never against the player, and stands outside
+	# the shield entirely.
+	var shielded := is_beast and not tamed \
+		and not Onboarding.beast_may_initiate(Game.onboarding, _struck)
+	if shielded:
+		memory = 0.0
+		_windup = 0.0
+
 	flee_left = maxf(0.0, flee_left - delta)
 	retreat_left = maxf(0.0, retreat_left - delta)
 	_patrol_wait = maxf(0.0, _patrol_wait - delta)
@@ -466,7 +487,7 @@ func _physics_process(delta: float) -> void:
 
 	var to_target := target.global_position - global_position
 	var dist := to_target.length()
-	var seen := _provoked or EnemyAI.perceives(dist, to_target, _facing, profile)
+	var seen := not shielded and (_provoked or EnemyAI.perceives(dist, to_target, _facing, profile))
 	_provoked = false
 	if seen:
 		if memory <= 0.0:
@@ -596,6 +617,9 @@ func _patrol_step() -> Vector2:
 func _arrive_home() -> void:
 	state = "idle"
 	memory = 0.0
+	# Home and mended, the fight is forgotten whole (W18c): the
+	# new life's shield covers this body again.
+	_struck = false
 	flee_left = 0.0
 	retreat_left = 0.0
 	flee_used = false
@@ -755,6 +779,9 @@ func take_hit(amount: float, knock: Vector2, poise_damage: float, penetration: f
 	_flash = 0.14
 	# Being hit is its own alarm: a shot from behind turns the body around.
 	_provoked = true
+	# A struck beast may always answer (W18c): the blow itself
+	# lifts the new life's shield from this one body.
+	_struck = true
 	memory = maxf(memory, float(profile.get("memory", 0.0)))
 	_last_seen = Game.player.global_position if Game.player != null else _last_seen
 	if poise.apply(poise_damage):
@@ -823,6 +850,7 @@ func tame_enrage() -> void:
 	hp = minf(hp_max, hp + hp_max * 0.4)
 	aggressive = true
 	_provoked = true
+	_struck = true
 
 
 ## Down, not dead: the body drops its guard and waits to be bound or finished.

@@ -12564,6 +12564,43 @@ func _onboarding_tests() -> void:
 	check(not ob_npc.held and ob_npc.goal_position() == Vector2(7, 9),
 		"W18b npc: a released body walks back to its routine target")
 	ob_npc.free()
+	# W18c: the new life's shield. While the path is active a
+	# wild beast may not start a fight; a struck beast may always
+	# answer; the moment the path ends, the world is its own
+	# again. (The snap decision is the same elder_held the W18b
+	# checks above pin: a fresh state holds — and therefore
+	# snaps — the elder; a veteran's never does.)
+	check(Onboarding.protects(Onboarding.fresh_state()),
+		"W18c onboarding: a fresh path protects the new life")
+	check(Onboarding.protects(ob_shop),
+		"W18c onboarding: a middle beat still protects")
+	check(not Onboarding.protects(Onboarding.skip(Onboarding.fresh_state())),
+		"W18c onboarding: a skipped path protects no longer")
+	check(not Onboarding.protects(Onboarding.legacy_state()),
+		"W18c onboarding: a veteran's state never protects")
+	var ob_done := Onboarding.fresh_state()
+	for ob_beat in ["move", "talk", "shop", "gather", "train", "cultivate"]:
+		ob_done = Onboarding.complete_beat(ob_done, String(ob_beat))
+	check(not Onboarding.protects(ob_done),
+		"W18c onboarding: a completed path protects no longer")
+	check(not Onboarding.beast_may_initiate(Onboarding.fresh_state(), false),
+		"W18c onboarding: an unstruck beast may not initiate under the shield")
+	check(Onboarding.beast_may_initiate(Onboarding.fresh_state(), true),
+		"W18c onboarding: a struck beast may always answer (the TRAIN beat's lesson)")
+	check(Onboarding.beast_may_initiate(Onboarding.skip(Onboarding.fresh_state()), false),
+		"W18c onboarding: after a skip, an unstruck beast initiates as it ever did")
+	check(Onboarding.beast_may_initiate(Onboarding.legacy_state(), false),
+		"W18c onboarding: a veteran's world has no shield to lift")
+	# W18c: the body side of the seam — a blow taken is a strike
+	# remembered, and walking home mended forgets it.
+	var ob_beast := Dummy.new()
+	ob_beast.is_beast = true
+	check(not ob_beast._struck, "W18c beast: a fresh body has struck nothing, been struck by nothing")
+	ob_beast.take_hit(5.0, Vector2.ZERO, 0.0)
+	check(ob_beast._struck, "W18c beast: a landed blow marks the body struck — it may fight back")
+	ob_beast._arrive_home()
+	check(not ob_beast._struck, "W18c beast: home and mended, the fight is forgotten and the shield returns")
+	ob_beast.free()
 	# Game plumbing: the field round-trips through a save dict, a
 	# fieldless save loads complete, and the state found on entry
 	# is restored for the suites that follow.

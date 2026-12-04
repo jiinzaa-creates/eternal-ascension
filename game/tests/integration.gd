@@ -135,6 +135,48 @@ func _run() -> void:
 		and String((ob_lines[0] as Dictionary).get("text", "")).begins_with("First Steps"),
 		"W18: the fresh session shows the onboarding tracker (%s)"
 		% (String((ob_lines[0] as Dictionary).get("text", "")) if not ob_lines.is_empty() else "no lines"))
+	# --- onboarding W18c: Bai starts at his post, the wild waits --------------
+	# No hand places him here: _begin_run snapped him through the
+	# hold before the first play frame (the W18b block below still
+	# places him by hand for its own distance checks).
+	var obc_post: Vector2 = main.settlement.anchor_for("sect_hall", main.elder.npc_id)
+	check(main.elder.held and main.elder.global_position.distance_to(obc_post) <= 2.0,
+		"W18c: a fresh run opens with Elder Bai already at his hall post (%s vs %s)"
+		% [str(main.elder.global_position), str(obc_post)])
+	await frames(30)
+	check(main.elder.global_position.distance_to(obc_post) <= 2.0,
+		"W18c: Bai does not move across the opening window — no walk from the shrine (%s)"
+		% str(main.elder.global_position - obc_post))
+	# A beast at striking distance, under the shield: it must not
+	# start this fight. It would — its profile is opened to a
+	# full circle below — if the gate were not there.
+	var obc_home: Vector2 = player.global_position
+	player.global_position = main.settlement.position_for("plaza") + Vector2(260, 260)
+	var obc_beast := Dummy.new()
+	obc_beast.is_beast = true
+	obc_beast.species_id = "ridge_boar"
+	obc_beast.aggressive = true
+	obc_beast.display_name = "Onboarding Boar"
+	main.world.add_child(obc_beast)
+	obc_beast.global_position = player.global_position + Vector2(60, 0)
+	obc_beast.profile["vision_degrees"] = 360.0
+	obc_beast.profile["aggro_range"] = 320.0
+	var obc_hp: float = player.hp
+	await frames(90)
+	check(player.hp >= obc_hp and obc_beast.memory <= 0.0 and obc_beast.state != "windup",
+		"W18c: under the shield a beast at 60px does not aggro, chase or bite (hp %f->%f, beast %s)"
+		% [obc_hp, player.hp, obc_beast.state])
+	# The player's own blow lifts the shield from this one body:
+	# the TRAIN beat's lesson is a fight the player chose.
+	obc_beast.take_hit(5.0, Vector2.ZERO, 0.0)
+	await frames(90)
+	check(obc_beast.memory > 0.0 or obc_beast.state == "windup" or player.hp < obc_hp,
+		"W18c: a struck beast answers — the shield lifts for the body the player chose (beast %s, memory %f)"
+		% [obc_beast.state, obc_beast.memory])
+	obc_beast.queue_free()
+	await frames(2)
+	player.hp = player.hp_max
+	player.global_position = obc_home
 	# --- onboarding W18b: the elder holds, the distance is true --------------
 	main._tick_onboarding(0.3)
 	check(main.elder.held,
@@ -160,6 +202,8 @@ func _run() -> void:
 		"W18: skipping the guided path completes it and clears the tracker")
 	check(not main.elder.held,
 		"W18b: skipping the guided path releases the elder's hold")
+	check(Onboarding.beast_may_initiate(Game.onboarding, false),
+		"W18c: after the skip, the shield is gone — a beast initiates by the world's own rules")
 
 	# --- province and settlement --------------------------------------------
 	check(main.chunks.chunk_count() == 25, "a ring of chunks streams around the player (%d)" % main.chunks.chunk_count())
