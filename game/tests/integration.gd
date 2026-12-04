@@ -126,6 +126,20 @@ func _run() -> void:
 	check(String(main.phase) == "play", "accepting creation begins play")
 	check(player.hp == player.hp_max, "the run starts at full health")
 
+	# --- onboarding: the guided first ten minutes (W18) -----------------------
+	check(Onboarding.is_active(Game.onboarding)
+		and String(Onboarding.current_step(Game.onboarding).get("id", "")) == "move",
+		"W18: a fresh run stands on the first onboarding beat")
+	var ob_lines: Array = main.onboarding_tracker_lines()
+	check(not ob_lines.is_empty()
+		and String((ob_lines[0] as Dictionary).get("text", "")).begins_with("First Steps"),
+		"W18: the fresh session shows the onboarding tracker (%s)"
+		% (String((ob_lines[0] as Dictionary).get("text", "")) if not ob_lines.is_empty() else "no lines"))
+	main._onboarding_skip()
+	check(bool(Game.onboarding.get("done", false))
+		and main.onboarding_tracker_lines().is_empty(),
+		"W18: skipping the guided path completes it and clears the tracker")
+
 	# --- province and settlement --------------------------------------------
 	check(main.chunks.chunk_count() == 25, "a ring of chunks streams around the player (%d)" % main.chunks.chunk_count())
 	check(main.npcs.size() >= 15, "the settlement is populated with 15+ NPCs (%d)" % main.npcs.size())

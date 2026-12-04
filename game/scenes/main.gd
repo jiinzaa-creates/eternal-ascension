@@ -366,6 +366,7 @@ var _allocation_spent := 0
 var _allocation_history: Array = []
 var _used_names: Dictionary = {}
 var _spawn_timer := 0.0
+var _onboarding_accum := 0.0
 var _help_visible := true
 var _hazard_accum := 0.0
 var _poison_accum := 0.0
@@ -407,6 +408,7 @@ func _ready() -> void:
 	Bus.boss_phase_changed.connect(_on_boss_phase_changed)
 	Bus.boss_defeated.connect(_on_boss_defeated)
 	Bus.hit_landed.connect(_on_hit_landed)
+	Bus.player_landed_hit.connect(_on_player_landed_hit)
 	Bus.tribulation_finished.connect(_on_tribulation_finished)
 	Weather.changed.connect(_on_weather_changed)
 	# The title screen hands the run a slot to resume. A new life starts at
@@ -1313,6 +1315,7 @@ func _process(delta: float) -> void:
 	if not _modal_active():
 		_modal_since = 0
 	_check_aging()
+	_tick_onboarding(delta)
 	if String(phase) == "ended":
 		return
 	_check_captivity()
@@ -1470,6 +1473,8 @@ func _process(delta: float) -> void:
 
 	if Input.is_action_just_pressed("interact"):
 		_try_interact()
+	if Input.is_action_just_pressed("skip_onboarding"):
+		_onboarding_skip()
 	if Input.is_action_just_pressed("party_toggle"):
 		_toggle_party()
 	if Input.is_action_just_pressed("bind_captive"):
@@ -2181,6 +2186,7 @@ func _use_building_door(node: Interactable) -> void:
 	match node.door_service:
 		"shop":
 			_open_shop(node.door_site)
+			_onboarding_beat("shop")
 		"inn":
 			_rest_at_inn()
 		"rest":
@@ -2212,6 +2218,7 @@ func _gather_fields(site: String) -> void:
 		var herb := _make_herb()
 		player.inventory = Items.add_to_inventory(player.inventory, herb)
 		Bus.item_picked.emit(herb)
+	_onboarding_beat("gather")
 	Bus.toast.emit("You gather two spirit herbs from the fields.")
 	_report_quests("collect", "spirit_herb", 2)
 	var practice := Professions.award(Game.professions, "profession.herbalist")
@@ -7657,6 +7664,7 @@ func _open_record(tab: int = -1) -> void:
 	if tab >= 0:
 		record_tab = clampi(tab, 0, RECORD_TAB_COUNT - 1)
 	record_open = true
+	_onboarding_beat("cultivate")
 	player.set_physics_process(false)
 	player.set_process(false)
 
@@ -8625,6 +8633,7 @@ func _open_cultivation() -> void:
 		return
 	_close_modals("cultivation")
 	cultivation_open = true
+	_onboarding_beat("cultivate")
 	cultivation_index = 0
 	player.set_physics_process(false)
 	player.set_process(false)
@@ -10408,6 +10417,8 @@ func _talk(npc: Npc) -> void:
 	_accept_giver_storylines(npc.npc_id)
 	_report_quests("talk", npc.npc_id)
 	_report_quests("return", npc.npc_id)
+	if npc.npc_id == "elder_bai":
+		_onboarding_beat("talk")
 	# A companion's conversation is the party's workbench: what
 	# they wear, what they know, and what you hand them next.
 	if npc.in_party:
@@ -10932,6 +10943,110 @@ func _elder_bridge(npc: Npc) -> void:
 	_report_quests("visit", "terrain." + terrain)
 	_report_quests("deliver", "elder." + terrain)
 	_report_quests("deliver", SettlementState.id_for_region(region))
+
+
+## ------------------------------------------------------- onboarding (W18) ----
+## The guided first ten minutes. The step table and every transition live in
+## Onboarding (pure); this scene owns the world side: the hooks that hear a
+## beat's real action, the target a hint points at, and the lines the HUD
+## draws. A beat reported out of order is ordinary play, never a lesson
+## skipped — Onboarding.complete_beat enforces the order.
+
+## A beat's real action happened. Advance the path and speak the next
+## objective, or — on the last beat — hand the player to the Invitation.
+func _onboarding_beat(beat_id: String) -> void:
+	if not Onboarding.is_active(Game.onboarding):
+		return
+	var before := int(Game.onboarding.get("step", 0))
+	Game.onboarding = Onboarding.complete_beat(Game.onboarding, beat_id)
+	if int(Game.onboarding.get("step", 0)) == before:
+		return
+	if Onboarding.is_active(Game.onboarding):
+		var next := Onboarding.current_step(Game.onboarding)
+		Bus.toast.emit("First Steps: %s." % String(next.get("objective", "")))
+	else:
+		Bus.toast.emit("First Steps complete. The Azure Cloud Invitation is yours to follow — Elder Bai's road begins at the hall.")
+
+
+## F9 sets the guided path aside, from any step, for good.
+func _onboarding_skip() -> void:
+	if not Onboarding.is_active(Game.onboarding):
+		return
+	Game.onboarding = Onboarding.skip(Game.onboarding)
+	Bus.toast.emit("The guided path is set aside. The Azure Cloud Invitation remains in your tracker.")
+
+
+## The player's own blow connected (Bus.player_landed_hit): the TRAIN beat.
+func _on_player_landed_hit(_target: Node) -> void:
+	_onboarding_beat("train")
+
+
+## The world position the current beat's hint points at. A zero-length
+## answer (the cultivate beat, or no foe spawned yet) prints no hint clause.
+func _onboarding_target() -> Vector2:
+	var current := Onboarding.current_step(Game.onboarding)
+	match String(current.get("target", "")):
+		"elder":
+			if elder != null and is_instance_valid(elder):
+				return elder.global_position
+		"market", "fields":
+			if settlement != null:
+				return settlement.position_for(String(current.get("target", "")))
+		"enemy":
+			var best: Node2D = null
+			var best_distance := INF
+			for node in get_tree().get_nodes_in_group("enemy"):
+				var body := node as Node2D
+				if body == null or player == null:
+					continue
+				var distance := player.global_position.distance_to(body.global_position)
+				if distance < best_distance:
+					best_distance = distance
+					best = body
+			if best != null:
+				return best.global_position
+	return Vector2.INF
+
+
+## The HUD's onboarding lines, in the quest tracker's {text, kind} idiom:
+## the beat, its objective with a live distance-and-compass clause, the
+## teaching hint, and the way out. Empty when the path is not running.
+func onboarding_tracker_lines() -> Array:
+	if String(phase) != "play" or not Onboarding.is_active(Game.onboarding):
+		return []
+	var current := Onboarding.current_step(Game.onboarding)
+	if current.is_empty():
+		return []
+	var step_number := int(Game.onboarding.get("step", 0)) + 1
+	var lines: Array = []
+	lines.append({"text": "First Steps · %d of %d — %s" % [step_number,
+		Onboarding.step_count(), String(current.get("title", ""))], "kind": "head"})
+	var objective := String(current.get("objective", ""))
+	var target := _onboarding_target()
+	if player != null and target != Vector2.INF:
+		objective += Onboarding.hint_text(player.global_position, target)
+	lines.append({"text": objective, "kind": "body"})
+	lines.append({"text": String(current.get("hint", "")), "kind": "body"})
+	lines.append({"text": "%s — set the guided path aside" % Options.binding_label("skip_onboarding"), "kind": "body"})
+	return lines
+
+
+## The MOVE beat is proximity by nature: a quarter-second tick asks whether
+## the body has reached Elder Bai. Every other beat completes in its hook.
+func _tick_onboarding(delta: float) -> void:
+	if String(phase) != "play" or not Onboarding.is_active(Game.onboarding):
+		return
+	_onboarding_accum += delta
+	if _onboarding_accum < 0.25:
+		return
+	_onboarding_accum = 0.0
+	var current := Onboarding.current_step(Game.onboarding)
+	if String(current.get("id", "")) != "move":
+		return
+	if player == null or elder == null or not is_instance_valid(elder):
+		return
+	if player.global_position.distance_to(elder.global_position) <= Onboarding.MOVE_RADIUS:
+		_onboarding_beat("move")
 
 
 func _report_quests(kind: String, target: String, amount: int = 1) -> Array:

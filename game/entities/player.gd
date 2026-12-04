@@ -1287,6 +1287,7 @@ func _resolve_melee(attack: Dictionary, strike: Dictionary) -> void:
 		if dealt <= 0.0:
 			continue
 		Bus.hit_landed.emit(enemy, dealt, critical, Status.id_of(status_payload))
+		Bus.player_landed_hit.emit(enemy)
 		Game.hitstop.punch(dealt, critical, heavy)
 		if lifesteal > 0.0 and not leeched:
 			heal(dealt * lifesteal)

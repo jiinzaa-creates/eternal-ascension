@@ -39,6 +39,7 @@ const REBINDABLE: Array[String] = [
 	"sprint", "dodge", "block", "meditate", "interact",
 	"open_character", "open_cultivation", "open_inventory", "map", "map_overlay", "minimap",
 	"open_narrative", "open_endgame", "open_record", "quick_save", "quick_load",
+	"skip_onboarding",
 	"skill_1", "skill_2", "skill_3", "skill_4", "skill_5", "skill_6",
 	"item_lock", "filter_highlight", "filter_hide",
 ]
@@ -52,6 +53,7 @@ const LABELS := {
 	"map_overlay": "Overlay map", "minimap": "Minimap zoom",
 	"open_narrative": "Narrative archive", "open_endgame": "The blank page", "open_record": "Cultivator's Record",
 	"quick_save": "Quick save", "quick_load": "Quick load", "court": "Court",
+	"skip_onboarding": "Skip guided path",
 	"party_command": "Party command",
 	"skill_1": "Technique 1", "skill_2": "Technique 2", "skill_3": "Technique 3",
 	"skill_4": "Technique 4", "skill_5": "Technique 5", "skill_6": "Technique 6",

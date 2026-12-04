@@ -247,6 +247,7 @@ func _draw() -> void:
 	draw_cultivating(player)
 	draw_status_row(player)
 	draw_tracker()
+	draw_onboarding()
 	draw_target_frame()
 	draw_techniques(player)
 	draw_minimap(player)
@@ -3180,6 +3181,30 @@ func draw_tracker() -> void:
 				colour = UiTheme.WARNING
 			"head":
 				colour = ACCENT
+		_text(Vector2(rect.position.x + 12.0, y), String(entry["text"]), 11, colour)
+		y += 17.0
+
+
+## The guided path's tracker (W18): the current First Steps beat, top-centre,
+## in the quest tracker's idiom. The host composes the lines — the step table
+## decides what is taught; this only draws. A HUD element, not a modal: the
+## world keeps moving under it.
+func draw_onboarding() -> void:
+	if host == null or not host.has_method("onboarding_tracker_lines"):
+		return
+	var lines: Array = host.onboarding_tracker_lines()
+	if lines.is_empty():
+		return
+	var w := 0.0
+	for line in lines:
+		w = maxf(w, _text_width(String((line as Dictionary)["text"]), 11))
+	w = minf(w + 24.0, 430.0)
+	var rect := Rect2((size.x - w) * 0.5, 14.0, w, 14.0 + float(lines.size()) * 17.0)
+	UiFrame.panel(self, rect, PANEL_BG)
+	var y := rect.position.y + 22.0
+	for line in lines:
+		var entry := line as Dictionary
+		var colour := ACCENT if String(entry["kind"]) == "head" else INK
 		_text(Vector2(rect.position.x + 12.0, y), String(entry["text"]), 11, colour)
 		y += 17.0
 

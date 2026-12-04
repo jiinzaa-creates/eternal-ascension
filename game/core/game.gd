@@ -182,6 +182,12 @@ var sect_seat_open := false
 ## The player's own hall: empty until founded, then name, doctrine, treasury and
 ## member ids. Member realms and ranks are derived, never stored.
 var player_sect: Dictionary = {}
+## The guided first ten minutes (W18): {"step": int, "done": bool},
+## owned by the Onboarding step table. The member default is a
+## finished path — a bare Game is never a fresh run. Only new_run()
+## hands out a fresh state, and a save without the field loads done,
+## so an existing life is never tutored.
+var onboarding: Dictionary = {"step": 6, "done": true}
 
 
 func _process(delta: float) -> void:
@@ -259,6 +265,7 @@ func new_run(seed_value: int = 0) -> void:
 	sect_lobby.clear()
 	sect_seat_open = false
 	player_sect.clear()
+	onboarding = Onboarding.fresh_state()
 	hitstop.clear()
 
 
@@ -403,6 +410,7 @@ func to_dict() -> Dictionary:
 		"sect_lobby": sect_lobby.duplicate(true),
 		"sect_seat_open": sect_seat_open,
 		"player_sect": player_sect.duplicate(true),
+		"onboarding": onboarding.duplicate(true),
 	}
 
 
@@ -525,6 +533,9 @@ func from_dict(data: Dictionary) -> void:
 	sect_lobby = SectPolitics.sanitize_lobby(data.get("sect_lobby", {}))
 	sect_seat_open = bool(data.get("sect_seat_open", false))
 	player_sect = PlayerSect.sanitize(data.get("player_sect", {}))
+	# A save that predates the guided path has no field: it loads
+	# complete, so a continued life is never tutored (W18).
+	onboarding = Onboarding.sanitize(data.get("onboarding", {}), data.has("onboarding"))
 
 
 ## Saved id -> day maps: string keys, integer values, nothing else.

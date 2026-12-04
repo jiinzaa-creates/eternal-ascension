@@ -88,6 +88,7 @@ func _ready() -> void:
 	_town_polish_b_tests()
 	_town_polish_c_tests()
 	_town_polish_d_tests()
+	_onboarding_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -9410,7 +9411,7 @@ func _options_tests() -> void:
 	check(options.adjust_volume(-500) == 0, "volume stops at silence")
 
 	# Bindings: defaults come from Settings, conflicts displace, unbind clears.
-	check(Options.REBINDABLE.size() == 29, "the controls page owns twenty-nine keys")
+	check(Options.REBINDABLE.size() == 30, "the controls page owns thirty keys")
 	check(options.binding_of("open_record") == KEY_F5, "the cultivator's record starts on F5")
 	check(not Options.REBINDABLE.has("open_library") and not Options.REBINDABLE.has("open_realms"), "the record's tabs share one key, not five")
 
@@ -12445,3 +12446,93 @@ func _town_polish_d_tests() -> void:
 	check(td_solo.size() == 1 and td_solo[0] == Vector2.ZERO,
 		"W17d labels: alone, no offset")
 	check(Npc.label_layout([]).is_empty(), "W17d labels: an empty cluster solves empty")
+
+
+func _onboarding_tests() -> void:
+	print("[onboarding] the guided first ten minutes (W18)")
+	# The table: six beats in teaching order, each with the words
+	# the tracker prints.
+	var ob_ids: Array = []
+	for ob_entry in Onboarding.steps():
+		ob_ids.append(String((ob_entry as Dictionary).get("id", "")))
+	check(ob_ids == ["move", "talk", "shop", "gather", "train", "cultivate"],
+		"W18 onboarding: six beats in teaching order (%s)" % str(ob_ids))
+	check(Onboarding.step_count() == 6, "W18 onboarding: the table holds six beats")
+	# A fresh life stands on beat one, active.
+	var ob := Onboarding.fresh_state()
+	check(Onboarding.is_active(ob), "W18 onboarding: a fresh state is active")
+	check(String(Onboarding.current_step(ob).get("id", "")) == "move",
+		"W18 onboarding: a fresh state starts at the move beat")
+	# An out-of-order report is ordinary play, never a skipped lesson.
+	var ob_wrong := Onboarding.complete_beat(ob, "talk")
+	check(int(ob_wrong.get("step", -1)) == 0 and Onboarding.is_active(ob_wrong),
+		"W18 onboarding: a beat reported early does not advance the path")
+	# Each correct beat advances exactly one step.
+	var ob_walk := Onboarding.fresh_state()
+	var ob_order: Array = ["move", "talk", "shop", "gather", "train", "cultivate"]
+	var ob_exact := true
+	for ob_i in ob_order.size():
+		var ob_next := Onboarding.complete_beat(ob_walk, String(ob_order[ob_i]))
+		if int(ob_next.get("step", -1)) != ob_i + 1:
+			ob_exact = false
+		ob_walk = ob_next
+	check(ob_exact, "W18 onboarding: each beat advances exactly one step")
+	check(bool(ob_walk.get("done", false)) and not Onboarding.is_active(ob_walk),
+		"W18 onboarding: the sixth beat completes the path")
+	check(Onboarding.current_step(ob_walk).is_empty(),
+		"W18 onboarding: a completed path has no current beat")
+	# Finishing again is idempotent, and so is any later report.
+	var ob_again := Onboarding.complete_beat(ob_walk, "cultivate")
+	check(int(ob_again.get("step", -1)) == 6 and bool(ob_again.get("done", false)),
+		"W18 onboarding: completing a completed path changes nothing")
+	# Skip completes from any step, and from done.
+	var ob_mid := Onboarding.complete_beat(Onboarding.complete_beat(
+		Onboarding.fresh_state(), "move"), "talk")
+	var ob_skipped := Onboarding.skip(ob_mid)
+	check(bool(ob_skipped.get("done", false)) and int(ob_skipped.get("step", -1)) == 6,
+		"W18 onboarding: skip completes from a middle step")
+	check(bool(Onboarding.skip(ob_walk).get("done", false)),
+		"W18 onboarding: skip on a completed path stays completed")
+	# Sanitising: absent or corrupt means a veteran's state — done.
+	check(bool(Onboarding.sanitize({}, false).get("done", false)),
+		"W18 onboarding: a save with no field loads complete")
+	check(bool(Onboarding.sanitize("junk", true).get("done", false)),
+		"W18 onboarding: a corrupt field loads complete")
+	check(bool(Onboarding.sanitize({}, true).get("done", false)),
+		"W18 onboarding: an empty stored field loads complete")
+	var ob_stored := Onboarding.sanitize({"step": 3, "done": false}, true)
+	check(int(ob_stored.get("step", -1)) == 3 and not bool(ob_stored.get("done", true)),
+		"W18 onboarding: a stored middle state round-trips")
+	check(String(Onboarding.current_step(ob_stored).get("id", "")) == "gather",
+		"W18 onboarding: step three is the gather beat")
+	var ob_clamped := Onboarding.sanitize({"step": 99, "done": false}, true)
+	check(int(ob_clamped.get("step", -1)) == 6 and bool(ob_clamped.get("done", false)),
+		"W18 onboarding: an out-of-range step clamps to complete")
+	# The compass the tracker prints.
+	check(Onboarding.compass(Vector2.ZERO, Vector2(0, -100)) == "N",
+		"W18 onboarding: a target above reads north")
+	check(Onboarding.compass(Vector2.ZERO, Vector2(100, 0)) == "E",
+		"W18 onboarding: a target right reads east")
+	check(Onboarding.compass(Vector2.ZERO, Vector2(0, 100)) == "S",
+		"W18 onboarding: a target below reads south")
+	check(Onboarding.compass(Vector2.ZERO, Vector2(-100, 0)) == "W",
+		"W18 onboarding: a target left reads west")
+	check(Onboarding.compass(Vector2.ZERO, Vector2(100, -100)) == "NE",
+		"W18 onboarding: a diagonal target reads north-east")
+	check(Onboarding.hint_text(Vector2.ZERO, Vector2(30, 40)) == " · 50m SE",
+		"W18 onboarding: the hint clause carries distance and wind (%s)"
+		% Onboarding.hint_text(Vector2.ZERO, Vector2(30, 40)))
+	# Game plumbing: the field round-trips through a save dict, a
+	# fieldless save loads complete, and the state found on entry
+	# is restored for the suites that follow.
+	var ob_saved := Game.to_dict()
+	Game.onboarding = Onboarding.fresh_state()
+	var ob_round := Game.to_dict()
+	Game.onboarding = {"step": 6, "done": true}
+	Game.from_dict(ob_round)
+	check(int(Game.onboarding.get("step", -1)) == 0 and not bool(Game.onboarding.get("done", true)),
+		"W18 onboarding: Game carries a fresh state through a save round-trip")
+	Game.from_dict({})
+	check(bool(Game.onboarding.get("done", false)),
+		"W18 onboarding: Game.from_dict with no field loads the path complete")
+	Game.from_dict(ob_saved)

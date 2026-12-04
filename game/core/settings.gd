@@ -32,6 +32,7 @@ const KEY_BINDINGS := {
 	"open_narrative": [KEY_COMMA],
 	"open_endgame": [KEY_Z],
 	"open_record": [KEY_F5],
+	"skip_onboarding": [KEY_F9],
 	"open_debug": [KEY_F10],
 	"open_settings": [KEY_X],
 	"breakthrough": [KEY_G],

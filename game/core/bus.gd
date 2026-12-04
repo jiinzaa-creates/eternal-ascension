@@ -44,6 +44,10 @@ signal boss_defeated(id: String, at: Vector2)
 ## A blow that actually connected. `tint` is the status it applied, "" if none.
 ## Every damage path reports this, so numbers and sound need no combat code.
 signal hit_landed(target: Node, amount: float, critical: bool, tint: String)
+## The player's own blow connected (W18). hit_landed is reported by every
+## damage path — NPCs, projectiles, summons — so the guided path's first-blow
+## beat listens here, where only the player's resolved strikes speak.
+signal player_landed_hit(target: Node)
 ## One damage-over-time tick. Numbers only: a burning body is not hit again.
 signal status_ticked(target: Node, id: String, amount: float)
 ## A body committed to a swing. `heavy` distinguishes an art from a weapon.
