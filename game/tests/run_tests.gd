@@ -87,6 +87,7 @@ func _ready() -> void:
 	_town_polish_tests()
 	_town_polish_b_tests()
 	_town_polish_c_tests()
+	_town_polish_d_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -12349,3 +12350,98 @@ func _town_polish_c_tests() -> void:
 	check(tc_overlay.z_index >= 100,
 		"W17c labels: the label overlay draws above bodies (z %d)" % tc_overlay.z_index)
 	tc_overlay.free()
+
+
+## Whether two solved label boxes — centred on the given
+## points, sized width x LABEL_LINE — clear each other by at
+## least LABEL_GAP on at least one axis (the W17d criterion).
+func _label_pair_clear(a: Vector2, a_width: float, b: Vector2, b_width: float) -> bool:
+	var apart_x := a.x - a_width * 0.5 >= b.x + b_width * 0.5 + Npc.LABEL_GAP \
+		or b.x - b_width * 0.5 >= a.x + a_width * 0.5 + Npc.LABEL_GAP
+	var apart_y := a.y - Npc.LABEL_LINE * 0.5 >= b.y + Npc.LABEL_LINE * 0.5 + Npc.LABEL_GAP \
+		or b.y - Npc.LABEL_LINE * 0.5 >= a.y + Npc.LABEL_LINE * 0.5 + Npc.LABEL_GAP
+	return apart_x or apart_y
+
+
+func _town_polish_d_tests() -> void:
+	print("[town polish d] true label collision resolution (W17d)")
+	# Widths are the game's own: the very function the runtime
+	# feeds the solver, on labels in the game's own format.
+	var td_texts: Array = ["Han Rou  ·  train", "Instructor Rui  ·  train",
+		"Wei Xue  ·  train", "Bai Jue  ·  train", "Su Rou  ·  train",
+		"Shen Rou  ·  train", "Xiao Jue  ·  train", "Su Xue  ·  train"]
+	var td_widths: Array = []
+	for td_text_value in td_texts:
+		td_widths.append(Npc.label_width_for(String(td_text_value)))
+	var td_width_ok := true
+	for td_w_value in td_widths:
+		var td_w := float(td_w_value)
+		if td_w < 55.0 or td_w > 175.0:
+			td_width_ok = false
+	check(td_width_ok, "W17d labels: measured widths are label-sized (%s)" % str(td_widths))
+	# The dense fixture: eight bodies inside a 50px radius —
+	# the training yard's worst shuffle.
+	var td_positions: Array = [Vector2(0, 0), Vector2(30, 10), Vector2(-25, 15),
+		Vector2(10, -30), Vector2(-15, -20), Vector2(40, -15), Vector2(-40, -5),
+		Vector2(5, 35)]
+	var td_entries: Array = []
+	for td_i in td_positions.size():
+		td_entries.append({"key": "npc%d" % td_i, "pos": td_positions[td_i],
+			"width": td_widths[td_i]})
+	var td_offsets := Npc.label_layout(td_entries)
+	check(td_offsets.size() == td_positions.size(),
+		"W17d labels: the solver answers for every body in the cluster")
+	# The acceptance criterion: every pair of solved boxes
+	# clears by LABEL_GAP on at least one axis.
+	var td_clear_ok := true
+	for td_i in td_positions.size():
+		for td_j in td_positions.size():
+			if td_j <= td_i:
+				continue
+			var td_ca: Vector2 = td_positions[td_i] + (td_offsets[td_i] as Vector2)
+			var td_cb: Vector2 = td_positions[td_j] + (td_offsets[td_j] as Vector2)
+			if not _label_pair_clear(td_ca, float(td_widths[td_i]), td_cb, float(td_widths[td_j])):
+				td_clear_ok = false
+	check(td_clear_ok, "W17d labels: a dense cluster solves with no two boxes touching")
+	# The shuffle margin: the same assignment, every body
+	# jittered by up to ±6px as bodies do inside the recompute
+	# lag — the boxes still clear.
+	var td_jitters: Array = [Vector2(6, 3), Vector2(-5, 6), Vector2(4, -6),
+		Vector2(-6, -4), Vector2(3, 6), Vector2(-3, -6), Vector2(6, -2),
+		Vector2(-6, 5)]
+	var td_jitter_ok := true
+	for td_i in td_positions.size():
+		for td_j in td_positions.size():
+			if td_j <= td_i:
+				continue
+			var td_ja: Vector2 = td_positions[td_i] + (td_jitters[td_i] as Vector2) + (td_offsets[td_i] as Vector2)
+			var td_jb: Vector2 = td_positions[td_j] + (td_jitters[td_j] as Vector2) + (td_offsets[td_j] as Vector2)
+			if not _label_pair_clear(td_ja, float(td_widths[td_i]), td_jb, float(td_widths[td_j])):
+				td_jitter_ok = false
+	check(td_jitter_ok, "W17d labels: the solved cluster survives a ±6px shuffle")
+	# Determinism: the same entries in reverse order earn the
+	# same offset per body — cluster members who gather the
+	# set in different orders agree on the assignment.
+	var td_reversed: Array = []
+	for td_i in range(td_entries.size() - 1, -1, -1):
+		td_reversed.append(td_entries[td_i])
+	var td_offsets_rev := Npc.label_layout(td_reversed)
+	var td_det_ok := td_offsets_rev.size() == td_offsets.size()
+	for td_i in td_entries.size():
+		if td_det_ok and td_offsets_rev[td_entries.size() - 1 - td_i] != td_offsets[td_i]:
+			td_det_ok = false
+	check(td_det_ok, "W17d labels: input order does not change the assignment")
+	# A side-by-side pair — the W17c screenshot's run-together
+	# case — separates fully.
+	var td_pair := Npc.label_layout([
+		{"key": "a", "pos": Vector2(0, 0), "width": td_widths[1]},
+		{"key": "b", "pos": Vector2(40, 0), "width": td_widths[1]}])
+	check(td_pair.size() == 2 and _label_pair_clear(
+		Vector2(0, 0) + (td_pair[0] as Vector2), float(td_widths[1]),
+		Vector2(40, 0) + (td_pair[1] as Vector2), float(td_widths[1])),
+		"W17d labels: a side-by-side pair separates fully")
+	# Alone, no offset; an empty cluster solves empty.
+	var td_solo := Npc.label_layout([{"key": "solo", "pos": Vector2(7, 9), "width": 100.0}])
+	check(td_solo.size() == 1 and td_solo[0] == Vector2.ZERO,
+		"W17d labels: alone, no offset")
+	check(Npc.label_layout([]).is_empty(), "W17d labels: an empty cluster solves empty")

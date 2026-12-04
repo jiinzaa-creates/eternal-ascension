@@ -127,6 +127,20 @@ const LABEL_BACKING := Color(0.04, 0.06, 0.07, 0.5)
 const LABEL_OUTLINE := 4
 const LABEL_STAGGER_X := 26.0
 const LABEL_CHAR_PX := 5.2
+## W17d: the heuristic above still lost one name per dense
+## cluster to label-on-label occlusion — a 26px stagger and a
+## per-neighbour lift cannot promise that two ~110px boxes
+## never share ground. `label_layout` replaces it at runtime
+## with true collision resolution over real measured widths:
+## LABEL_GAP is the clearance every solved pair keeps on at
+## least one axis, and LABEL_MARGIN is the per-side inflation
+## placement respects, so the clearance survives a ±6px
+## shuffle inside the 0.25s recompute lag. LABEL_WIDTH_SAFETY
+## widens the per-character estimate on the one path where no
+## font can be measured.
+const LABEL_GAP := 2.0
+const LABEL_MARGIN := 6.0
+const LABEL_WIDTH_SAFETY := 1.3
 
 var _label_offset := Vector2.ZERO
 var _label_timer := 0.0
@@ -169,6 +183,114 @@ static func label_offset(self_pos: Vector2, others: Array, self_width: float = 9
 ## checks: how far the label lifts, as a positive distance.
 static func label_lift(self_pos: Vector2, others: Array) -> float:
 	return -label_offset(self_pos, others).y
+
+
+## The width of the box a label actually paints: the text
+## measured with the very font `NpcLabel` draws it in, plus
+## the backing plate's 4px of padding. The solver below works
+## in these widths, not estimates — the estimate (widened by
+## LABEL_WIDTH_SAFETY) is only the fallback for a context
+## where no font can be measured.
+static func label_width_for(text: String) -> float:
+	var font := ThemeDB.fallback_font
+	if font != null:
+		var measured := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, NpcLabel.FONT_SIZE).x
+		if measured > 0.0:
+			return measured + 4.0
+	return float(text.length()) * LABEL_CHAR_PX * LABEL_WIDTH_SAFETY
+
+
+## Two label boxes collide unless they clear each other by at
+## least LABEL_GAP on at least one axis. The boxes handed in
+## here are already inflated by LABEL_MARGIN per side (see
+## `label_layout`), so a "clear" verdict on inflated boxes is
+## a LABEL_GAP clearance on the real boxes even after both
+## bodies have shuffled LABEL_MARGIN toward each other.
+static func _label_boxes_collide(a: Rect2, b: Rect2) -> bool:
+	var apart_x := a.position.x >= b.position.x + b.size.x + LABEL_GAP \
+		or b.position.x >= a.position.x + a.size.x + LABEL_GAP
+	var apart_y := a.position.y >= b.position.y + b.size.y + LABEL_GAP \
+		or b.position.y >= a.position.y + a.size.y + LABEL_GAP
+	return not (apart_x or apart_y)
+
+
+## True collision resolution for a cluster of labels (W17d).
+## `entries` is an Array of {key, pos, width} dictionaries —
+## one per body, key a stable identity (the npc id) — and the
+## return is an offset per entry, parallel to the input. A
+## label's box is centred on `pos + offset`, sized
+## `width x LABEL_LINE`.
+##
+## Entries are placed greedily in a deterministic order —
+## lowest body first (it keeps the base line), then by x,
+## then by key — so the assignment does not depend on the
+## order entries arrive in, and every member of a cluster
+## that runs the solver over the same neighbour set computes
+## the same placement and picks out its own. Each label takes
+## the first candidate that collides with nothing already
+## placed: the lowest line first, then the smallest sideways
+## shift on that line, lines stepping up by
+## LABEL_LINE + LABEL_GAP + 2 * LABEL_MARGIN so stacked
+## labels clear each other with the shuffle margin intact.
+## Nothing is hidden: however dense the cluster, a clear
+## line exists above it, and the search always ends there.
+static func label_layout(entries: Array) -> Array:
+	var offsets: Array = []
+	offsets.resize(entries.size())
+	for i in entries.size():
+		offsets[i] = Vector2.ZERO
+	if entries.size() < 2:
+		return offsets
+	var order: Array = []
+	for i in entries.size():
+		order.append(i)
+	order.sort_custom(func(a: Variant, b: Variant) -> bool:
+		var ea: Dictionary = entries[int(a)]
+		var eb: Dictionary = entries[int(b)]
+		var pa: Vector2 = ea["pos"]
+		var pb: Vector2 = eb["pos"]
+		if pa.y != pb.y:
+			return pa.y > pb.y
+		if pa.x != pb.x:
+			return pa.x < pb.x
+		return String(ea.get("key", "")) < String(eb.get("key", "")))
+	var step := LABEL_LINE + LABEL_GAP + LABEL_MARGIN * 2.0
+	var placed: Array = []
+	for idx_value in order:
+		var idx: int = idx_value
+		var entry: Dictionary = entries[idx]
+		var pos: Vector2 = entry["pos"]
+		var width := float(entry["width"])
+		var grow := Vector2(width * 0.5 + LABEL_MARGIN, LABEL_LINE * 0.5 + LABEL_MARGIN)
+		var box_size := Vector2(width + LABEL_MARGIN * 2.0, LABEL_LINE + LABEL_MARGIN * 2.0)
+		var chosen := Vector2(0.0, -step * float(placed.size() + 16))
+		var found := false
+		var level := 0
+		while not found and level <= 64:
+			var shifts: Array = [0.0]
+			var s := 1
+			while s <= 6:
+				shifts.append(float(s) * LABEL_STAGGER_X)
+				shifts.append(-float(s) * LABEL_STAGGER_X)
+				s += 1
+			for shift_value in shifts:
+				var cand := Vector2(float(shift_value), -float(level) * step)
+				var box := Rect2(pos + cand - grow, box_size)
+				var hit := false
+				for placed_value in placed:
+					if _label_boxes_collide(box, placed_value):
+						hit = true
+						break
+				if not hit:
+					chosen = cand
+					placed.append(box)
+					found = true
+					break
+			level += 1
+		if not found:
+			placed.append(Rect2(pos + chosen - grow, box_size))
+		offsets[idx] = chosen
+	return offsets
 
 
 func setup(id_value: String, name_value: String, role_value: String, sect_value: String,
@@ -431,18 +553,30 @@ func _process(delta: float) -> void:
 	_label_timer -= delta
 	if _label_timer <= 0.0:
 		_label_timer = 0.25
-		var others: Array = []
-		for node in get_tree().get_nodes_in_group("npc"):
-			if node == self or not (node is Node2D):
-				continue
-			var other_pos := (node as Node2D).global_position
-			if global_position.distance_squared_to(other_pos) < 22500.0:
-				others.append(other_pos)
 		var text := _label_text()
-		_label_offset = label_offset(global_position, others,
-			float(text.length()) * LABEL_CHAR_PX)
+		_label_offset = _solved_label_offset(text)
 		_update_label(text)
 	queue_redraw()
+
+
+## This body's offset out of the cluster solver (W17d): the
+## cluster is every NPC within 150px, each entered with its
+## id, its position and the real width of the label it is
+## showing. The solver's order is deterministic, so cluster
+## members who see the same neighbours agree on the whole
+## assignment; this body takes the first entry, its own.
+func _solved_label_offset(text: String) -> Vector2:
+	var entries: Array = [{"key": npc_id, "pos": global_position,
+		"width": label_width_for(text)}]
+	for node in get_tree().get_nodes_in_group("npc"):
+		if node == self or not (node is Npc):
+			continue
+		var other := node as Npc
+		if global_position.distance_squared_to(other.global_position) < 22500.0:
+			entries.append({"key": other.npc_id, "pos": other.global_position,
+				"width": label_width_for(other._label_text())})
+	var offsets := label_layout(entries)
+	return offsets[0]
 
 
 ## The words the name label carries: name, activity, and the
@@ -471,7 +605,11 @@ func _update_label(text: String) -> void:
 		_label = NpcLabel.new()
 		add_child(_label)
 	_label.visible = true
-	_label.position = Vector2(-46, -RADIUS - 9.0) + _label_offset
+	# Centred on the body (W17d): the solver places a box
+	# centred on the body plus the offset, so the drawn label
+	# is centred the same way — its backing's midpoint lands
+	# exactly where the solver put the box's midpoint.
+	_label.position = Vector2(-(label_width_for(text) - 4.0) * 0.5, -RADIUS - 9.0) + _label_offset
 	_label.set_text(text)
 
 
