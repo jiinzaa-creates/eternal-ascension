@@ -9,6 +9,9 @@ const SPAWN := Vector2(5632, 5632)
 const FORMATION_POINTS := 6
 const WILD_DUMMY_TARGET := 4
 const RESPAWN_INTERVAL := 8.0
+## How far from a settlement's centre a wild body may spawn (W18d):
+## beyond the last lot, so the wild begins where the town ends.
+const WILD_TOWN_CLEAR := 720.0
 ## Share of wild spawns that are spirit beasts rather than humanoid cultivators.
 const BEAST_SHARE := 0.45
 ## Share of wild humanoids that turn up as elites. Drawn from its own stream, so
@@ -1563,6 +1566,39 @@ func _wild_dummy_count() -> int:
 	return get_tree().get_nodes_in_group("enemy").size()
 
 
+## The ground settlements stand on (W18d): the capital plaza, every
+## town centre and every sect seat on the continent.
+func _settlement_centres() -> Array:
+	var out: Array = [settlement.position_for("plaza")]
+	for spec in town_specs:
+		out.append(spec["centre"] as Vector2)
+	for spec in seat_specs:
+		out.append(spec["centre"] as Vector2)
+	return out
+
+
+## Wild bodies belong to the wild (W18d). The spawn ring around the
+## plaza (420–760px) overlaps the town's own lots, which span 640px
+## and change — eleven of twelve probe spawns landed inside them,
+## and a body whose patrol crossed a building stood on its roof,
+## buildings carrying no collision, only paint. A spawn that lands
+## on settled ground is walked out along its own ray to beyond the
+## last lot; the ring, the tables and the rates are untouched, and
+## a spawn already in the wild does not move. The travel ambush is
+## deliberately not cleared: an ambush is at the player by design,
+## wherever he stands.
+func _clear_of_settlements(spawn: Vector2, r: RandomNumberGenerator) -> Vector2:
+	var out := spawn
+	for centre_value in _settlement_centres():
+		var centre := centre_value as Vector2
+		var to_spawn := out - centre
+		if to_spawn.length() >= WILD_TOWN_CLEAR:
+			continue
+		var dir := to_spawn.normalized() if to_spawn.length_squared() > 0.001 else Vector2.RIGHT
+		out = centre + dir * (WILD_TOWN_CLEAR + r.randf_range(0.0, 120.0))
+	return out
+
+
 func _spawn_wild_dummy() -> void:
 	var r: RandomNumberGenerator = Rng.stream("wild_dummy", Game.kills + 1, _wild_dummy_count())
 	var angle := r.randf_range(0.0, TAU)
@@ -1572,6 +1608,7 @@ func _spawn_wild_dummy() -> void:
 		# Far from home the wilds answer where the player actually is.
 		anchor = player.global_position
 	var spawn := anchor + Vector2(cos(angle), sin(angle)) * distance
+	spawn = _clear_of_settlements(spawn, r)
 	var dummy := Dummy.new()
 	dummy.ilvl = maxi(1, player.cultivation.realm)
 	dummy.position = spawn

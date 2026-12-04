@@ -177,6 +177,91 @@ func _run() -> void:
 	await frames(2)
 	player.hp = player.hp_max
 	player.global_position = obc_home
+	# --- onboarding W18d: the shield covers foes, spawns clear the town -----
+	# The W18c replay died on the beat-4 route to biome foes — the
+	# same spawner's other children, never flagged beasts. Both
+	# verdant kinds stand on the route here, under the shield.
+	var w18d_home: Vector2 = player.global_position
+	var w18d_route: Vector2 = main.settlement.position_for("fields") + Vector2(120, 0)
+	var w18d_entries: Dictionary = {}
+	for w18d_value in (DB.biome("biome.verdant").get("enemies", []) as Array):
+		var w18d_entry: Dictionary = w18d_value
+		w18d_entries[String(w18d_entry.get("id", ""))] = w18d_entry
+	player.statuses = []
+	player.hp = player.hp_max
+	player.global_position = w18d_route
+	var w18d_archer := Dummy.new()
+	w18d_archer.wild_body = true
+	main.world.add_child(w18d_archer)
+	w18d_archer.apply_biome_enemy(w18d_entries["wild_cultivator"], 1)
+	w18d_archer.global_position = w18d_route + Vector2(-200, 0)
+	w18d_archer.home = w18d_archer.global_position
+	check(not w18d_archer.is_beast and w18d_archer.wild_body,
+		"W18d: the route trial body is a wild biome foe, not a beast (%s)" % w18d_archer.display_name)
+	var w18d_hp: float = player.hp
+	await frames(300)
+	check(player.hp >= w18d_hp and w18d_archer.memory <= 0.0 and w18d_archer.state != "windup",
+		"W18d: under the shield a biome archer foe on the fields route does not shoot (hp %f->%f, foe %s)"
+		% [w18d_hp, player.hp, w18d_archer.state])
+	w18d_archer.queue_free()
+	await frames(2)
+	var w18d_brawler := Dummy.new()
+	w18d_brawler.wild_body = true
+	main.world.add_child(w18d_brawler)
+	w18d_brawler.apply_biome_enemy(w18d_entries["ridge_boar"], 1)
+	w18d_brawler.global_position = w18d_route + Vector2(60, 0)
+	w18d_brawler.home = w18d_brawler.global_position
+	await frames(240)
+	check(player.hp >= w18d_hp and w18d_brawler.memory <= 0.0 and w18d_brawler.state != "windup",
+		"W18d: under the shield a biome brawler foe at 60px does not bite (hp %f->%f, foe %s)"
+		% [w18d_hp, player.hp, w18d_brawler.state])
+	# The player's own blow lifts the shield from a foe, too:
+	# the TRAIN beat's lesson is a fight the player chose.
+	w18d_brawler.take_hit(5.0, Vector2.ZERO, 0.0)
+	await frames(240)
+	check(w18d_brawler.memory > 0.0 or w18d_brawler.state == "windup" or player.hp < w18d_hp,
+		"W18d: a struck foe answers — the shield lifts for the body the player chose (foe %s, memory %f)"
+		% [w18d_brawler.state, w18d_brawler.memory])
+	w18d_brawler.queue_free()
+	await frames(2)
+	player.statuses = []
+	player.hp = player.hp_max
+	player.global_position = w18d_home
+	# Spawn placement: settled ground is walked out of, wild ground
+	# is left alone, and a live spawn lands beyond the last lot.
+	var w18d_plaza: Vector2 = main.settlement.position_for("plaza")
+	var w18d_cleared: Vector2 = main._clear_of_settlements(
+		w18d_plaza + Vector2(100, 0), Rng.stream("w18d_clear", 1, 0))
+	check(w18d_cleared.distance_to(w18d_plaza) >= main.WILD_TOWN_CLEAR,
+		"W18d: a spawn inside the town is walked out beyond the last lot (%f from the plaza)"
+		% w18d_cleared.distance_to(w18d_plaza))
+	var w18d_far: Vector2 = w18d_plaza + Vector2(3000, 0)
+	var w18d_far_min := 1.0e9
+	for w18d_centre_value in main._settlement_centres():
+		w18d_far_min = minf(w18d_far_min, w18d_far.distance_to(w18d_centre_value as Vector2))
+	if w18d_far_min >= main.WILD_TOWN_CLEAR:
+		check(main._clear_of_settlements(w18d_far, Rng.stream("w18d_clear", 2, 0)) == w18d_far,
+			"W18d: a spawn already in the wild does not move")
+	var w18d_before: Dictionary = {}
+	for w18d_node in get_tree().get_nodes_in_group("enemy"):
+		w18d_before[(w18d_node as Node).get_instance_id()] = true
+	main._spawn_wild_dummy()
+	await frames(2)
+	var w18d_spawned: Dummy = null
+	for w18d_node in get_tree().get_nodes_in_group("enemy"):
+		if not w18d_before.has((w18d_node as Node).get_instance_id()):
+			w18d_spawned = w18d_node as Dummy
+	check(w18d_spawned != null, "W18d: the wild spawner still raises bodies")
+	if w18d_spawned != null:
+		var w18d_spawn_min := 1.0e9
+		for w18d_centre_value in main._settlement_centres():
+			w18d_spawn_min = minf(w18d_spawn_min,
+				w18d_spawned.global_position.distance_to(w18d_centre_value as Vector2))
+		check(w18d_spawn_min >= main.WILD_TOWN_CLEAR - 0.5,
+			"W18d: a live wild spawn lands outside every settlement's ground (%f to the nearest centre)"
+			% w18d_spawn_min)
+		w18d_spawned.queue_free()
+		await frames(2)
 	# --- onboarding W18b: the elder holds, the distance is true --------------
 	main._tick_onboarding(0.3)
 	check(main.elder.held,

@@ -12601,6 +12601,23 @@ func _onboarding_tests() -> void:
 	ob_beast._arrive_home()
 	check(not ob_beast._struck, "W18c beast: home and mended, the fight is forgotten and the shield returns")
 	ob_beast.free()
+	# W18d: shield coverage follows the raising, not the taxonomy.
+	# The W18c replay died to biome foes — same spawner, same
+	# class, no beast flag — so coverage is (beast or wild) and
+	# never tamed; a bandit, a boss, an effigy (none of them
+	# wild, none of them beasts) stand outside it.
+	check(Dummy.shield_covers(true, false, false),
+		"W18d shield: a spirit beast is covered")
+	check(Dummy.shield_covers(false, true, false),
+		"W18d shield: a wild biome foe is covered — the replay's gap")
+	check(Dummy.shield_covers(true, true, false),
+		"W18d shield: a wild spirit beast is covered")
+	check(not Dummy.shield_covers(false, false, false),
+		"W18d shield: a body neither beast nor wild (bandit, boss, effigy) is not covered")
+	check(not Dummy.shield_covers(true, true, true),
+		"W18d shield: the player's own tamed body is never covered")
+	check(not Dummy.shield_covers(false, true, true),
+		"W18d shield: tamed lifts coverage even from a wild body")
 	# Game plumbing: the field round-trips through a save dict, a
 	# fieldless save loads complete, and the state found on entry
 	# is restored for the suites that follow.

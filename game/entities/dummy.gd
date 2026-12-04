@@ -404,6 +404,19 @@ func _process(delta: float) -> void:
 	_sprite.present(_facing, animator, velocity.length() / maxf(1.0, speed))
 
 
+## Whether the new life's shield covers this body (W18d). The
+## shield was written for spirit beasts, but the wild spawner
+## raises biome foes on the same ground and the same class —
+## in the W18c replay a Wild Cultivator's bolts and a Ridge
+## Boar's teeth found the gap, because a foe is not flagged a
+## beast. Coverage follows the raising, not the taxonomy:
+## every wild body stands under it, beast or foe. A bandit at
+## his stronghold, a boss, an effigy — none of them wild —
+## stand outside it, and so does the player's own tamed body.
+static func shield_covers(is_beast_flag: bool, wild_flag: bool, tamed_flag: bool) -> bool:
+	return (is_beast_flag or wild_flag) and not tamed_flag
+
+
 func _physics_process(delta: float) -> void:
 	if _dead:
 		return
@@ -454,14 +467,14 @@ func _physics_process(delta: float) -> void:
 		return
 
 	# The new life's shield (W18c): while the guided path is
-	# active, an unstruck wild beast does not see a fight here —
+	# active, an unstruck wild body does not see a fight here —
 	# no memory, no windup, no chase. The decision is
 	# Onboarding's (pure); this body only obeys it, and reads the
 	# live state each frame, so a player who dies mid-path wakes
 	# still shielded and cannot be camped. A tamed body fights
 	# for its tamer, never against the player, and stands outside
 	# the shield entirely.
-	var shielded := is_beast and not tamed \
+	var shielded := shield_covers(is_beast, wild_body, tamed) \
 		and not Onboarding.beast_may_initiate(Game.onboarding, _struck)
 	if shielded:
 		memory = 0.0
