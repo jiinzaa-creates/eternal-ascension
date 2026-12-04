@@ -25,7 +25,7 @@ const DEFAULTS := {
 	"thresholds": [0.5],
 	"phases": [],
 	"reward": {"stones": 100, "rarity": 2, "title": ""},
-	"telegraph_color": "#c090ff",
+	"telegraph_color": "#e0503c",
 	"intro": "",
 	"world_boss": false,
 }
@@ -58,7 +58,7 @@ static func profile(entry: Dictionary) -> Dictionary:
 	out["thresholds"] = _thresholds(out.get("thresholds", []))
 	out["phases"] = _phases(out.get("phases", []), (out["thresholds"] as Array).size() + 1)
 	out["reward"] = _reward(out.get("reward", {}))
-	out["telegraph_color"] = String(out.get("telegraph_color", "#c090ff"))
+	out["telegraph_color"] = String(out.get("telegraph_color", "#e0503c"))
 	out["intro"] = String(out.get("intro", ""))
 	return out
 
@@ -173,7 +173,7 @@ static func bar_color(profile_in: Dictionary) -> Color:
 
 
 static func telegraph_color(profile_in: Dictionary) -> Color:
-	return Color(String(profile_in.get("telegraph_color", "#c090ff")))
+	return Color(String(profile_in.get("telegraph_color", "#e0503c")))
 
 
 static func label(profile_in: Dictionary, index: int) -> String:

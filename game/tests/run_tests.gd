@@ -90,6 +90,7 @@ func _ready() -> void:
 	_town_polish_d_tests()
 	_onboarding_tests()
 	_combat_feel_tests()
+	_telegraph_recolour_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -12749,3 +12750,60 @@ func _combat_feel_tests() -> void:
 		"W19 burst: a boss fall scales the ring")
 	check(approx(DeathBurst.fade(0.0), 1.0) and DeathBurst.fade(DeathBurst.LIFE) == 0.0,
 		"W19 burst: full at birth, gone at the end of its life")
+
+
+## W19c: the warm danger family an enemy telegraph must live in — hue in
+## [348, 360) U [0, 38] degrees, saturation >= 0.30, value >= 0.75.
+func _telegraph_in_danger_family(c: Color) -> bool:
+	var hue_deg := c.h * 360.0
+	var in_warm := hue_deg >= 348.0 or hue_deg <= 38.0
+	return in_warm and c.s >= 0.30 and c.v >= 0.75
+
+
+func _telegraph_recolour_tests() -> void:
+	print("[telegraph recolour] every enemy tell lives in the warm danger family (W19c)")
+	# Every archetype in the shipped data, read through the same profile
+	# path the body itself uses.
+	var archetype_colours: Array[Color] = []
+	for entry in DB.enemy_archetypes:
+		var profile := EnemyAI.profile(entry)
+		var c := EnemyAI.telegraph_color(profile)
+		archetype_colours.append(c)
+		var hue_deg := c.h * 360.0
+		check(_telegraph_in_danger_family(c),
+			"W19c telegraph: archetype %s tells in the warm danger family (hue %.1f, sat %.2f, val %.2f)" % [String(entry.get("id", "?")), hue_deg, c.s, c.v])
+		check(not (hue_deg >= 150.0 and hue_deg <= 215.0),
+			"W19c telegraph: archetype %s never wears the player's azure band" % String(entry.get("id", "?")))
+		check(not (hue_deg > 38.0 and hue_deg < 65.0),
+			"W19c telegraph: archetype %s never wears the crit-gold band" % String(entry.get("id", "?")))
+	# The archetypes still tell apart from one another inside the family.
+	var distinct := true
+	for i in archetype_colours.size():
+		for j in archetype_colours.size():
+			if i < j and archetype_colours[i] == archetype_colours[j]:
+				distinct = false
+	check(distinct, "W19c telegraph: archetypes keep their own warm shades")
+	# The archer — the body that wore the player's azure — by name.
+	var archer := EnemyAI.profile(DB.enemy_archetype("archer"))
+	var archer_colour := EnemyAI.telegraph_color(archer)
+	check(archer_colour != Color("#7fd3e0"),
+		"W19c telegraph: the archer no longer wears the player's azure #7fd3e0")
+	check(_telegraph_in_danger_family(archer_colour),
+		"W19c telegraph: the archer now tells in the warm danger family")
+	# Every boss in the shipped data, through the boss profile path.
+	for entry in DB.bosses:
+		var boss_profile := Boss.profile(entry)
+		var c := Boss.telegraph_color(boss_profile)
+		var hue_deg := c.h * 360.0
+		check(_telegraph_in_danger_family(c),
+			"W19c telegraph: boss %s tells in the warm danger family (hue %.1f, sat %.2f, val %.2f)" % [String(entry.get("id", "?")), hue_deg, c.s, c.v])
+		check(not (hue_deg >= 150.0 and hue_deg <= 215.0),
+			"W19c telegraph: boss %s never wears the player's azure band" % String(entry.get("id", "?")))
+		check(not (hue_deg > 38.0 and hue_deg < 65.0),
+			"W19c telegraph: boss %s never wears the crit-gold band" % String(entry.get("id", "?")))
+	# The code defaults obey the rule too, so a body with no data entry
+	# still cannot fall back to a cool tell.
+	check(_telegraph_in_danger_family(EnemyAI.telegraph_color(EnemyAI.profile({}))),
+		"W19c telegraph: the archetype default tells in the warm danger family")
+	check(_telegraph_in_danger_family(Boss.telegraph_color(Boss.profile({}))),
+		"W19c telegraph: the boss default tells in the warm danger family")

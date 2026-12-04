@@ -49,7 +49,7 @@
 			"patrol_radius": 110.0,
 			"delivery": "melee",
 			"status": {"id": "bleed", "duration": 3.0, "magnitude": 3.0},
-			"telegraph_color": "#e0c050"
+			"telegraph_color": "#f08a3c"
 		},
 		{
 			"id": "sentinel",
@@ -101,7 +101,7 @@
 			"patrol_radius": 70.0,
 			"delivery": "bolt",
 			"status": {"id": "chill", "duration": 2.0, "magnitude": 0.2},
-			"telegraph_color": "#7fd3e0",
+			"telegraph_color": "#ff7245",
 			"projectile": {"speed": 420.0, "range": 380.0, "radius": 7.0, "pierce": 0}
 		}
 	]
