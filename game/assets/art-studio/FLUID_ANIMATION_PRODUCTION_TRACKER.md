@@ -93,7 +93,10 @@ mass-quantile split, shared scale, feet-pivot) → `cleanup_frames.py`
 
 ## Stage 4 — Engine wiring (W22)
 
-🔨 Implemented on top of HEAD 6aac73d (W21 landed first, as required):
+✅ Shipped 2026-12-04 as W22: final HEAD `43044eb`, CI `47495756375`
+SUCCESS (unit 6774/0 local; integration green on CI), web export live,
+pck md5 `01aed24bb0404226cd2e7252d6cc3655` verified. Implemented on top
+of HEAD 6aac73d (W21 landed first, as required):
 `systems/actor_sprite.gd` — `present()` gains `attack_ratio`; five-frame
 attack bands (anticipation <0.18, windup <0.42, strike <0.58, follow
 <0.80, recovery), each band degrading toward the strike frame when a set
