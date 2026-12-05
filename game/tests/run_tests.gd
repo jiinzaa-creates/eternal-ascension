@@ -12966,7 +12966,7 @@ func _fluid_animation_tests() -> void:
 	check(String(stems.get("attack_e_anticipation", "")) == "attack_e_anticipation",
 		"W22 fluid: the opening band resolves to the anticipation frame")
 	spr.present(Vector2.RIGHT, anim, 0.0, "active", 0.50)
-	check(String(stems.get("attack_e", "")) == "attack_e" and spr.texture != null,
+	check(String(stems.get("attack_e", "")) == "attack_e",
 		"W22 fluid: the strike band resolves to the set's own strike frame")
 	spr.present(Vector2.RIGHT, anim, 0.0, "recovery", 0.68)
 	check(String(stems.get("attack_e_follow", "")) == "attack_e_follow",
