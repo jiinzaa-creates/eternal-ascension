@@ -2,6 +2,7 @@
   "bases": [
     {
       "id": "base.sword.iron_jian",
+      "visual": "weapon.sword",
       "name": "Iron Jian",
       "slot": "weapon",
       "weapon_type": "sword",
@@ -16,6 +17,7 @@
     },
     {
       "id": "base.sword.heavy_saber",
+      "visual": "weapon.sword",
       "name": "Heavy Saber",
       "slot": "weapon",
       "weapon_type": "saber",
@@ -35,6 +37,7 @@
     },
     {
       "id": "base.staff.azure_rod",
+      "visual": "weapon.staff",
       "name": "Azure Rod",
       "slot": "weapon",
       "weapon_type": "staff",
@@ -76,6 +79,7 @@
     },
     {
       "id": "base.robe.cloud_silk",
+      "visual": "outfit.starter",
       "name": "Cloud Silk Robe",
       "slot": "armor",
       "armor": 5,
@@ -90,6 +94,7 @@
     },
     {
       "id": "base.robe.iron_plate",
+      "visual": "outfit.crimson_lotus",
       "name": "Iron-Scaled Plate",
       "slot": "armor",
       "armor": 14,
@@ -215,6 +220,7 @@
     },
     {
       "id": "base.spear.iron_spear",
+      "visual": "weapon.spear",
       "name": "Iron Spear",
       "slot": "weapon",
       "weapon_type": "spear",
@@ -229,6 +235,7 @@
     },
     {
       "id": "base.spear.jade_pike",
+      "visual": "weapon.spear",
       "name": "Jade Pike",
       "slot": "weapon",
       "weapon_type": "spear",
@@ -531,6 +538,7 @@
     },
     {
       "id": "base.dagger.iron_dirk",
+      "visual": "weapon.sword",
       "name": "Iron Dirk",
       "slot": "weapon",
       "weapon_type": "dagger",
@@ -546,6 +554,7 @@
     },
     {
       "id": "base.dagger.widow_dirk",
+      "visual": "weapon.sword",
       "name": "Widow's Dirk",
       "slot": "weapon",
       "weapon_type": "dagger",
@@ -597,6 +606,7 @@
     },
     {
       "id": "base.greatsword.iron_greatblade",
+      "visual": "weapon.sword",
       "name": "Iron Greatblade",
       "slot": "weapon",
       "weapon_type": "greatsword",
@@ -616,6 +626,7 @@
     },
     {
       "id": "base.greatsword.meteor_greatblade",
+      "visual": "weapon.sword",
       "name": "Meteor Greatblade",
       "slot": "weapon",
       "weapon_type": "greatsword",
@@ -635,6 +646,7 @@
     },
     {
       "id": "base.polearm.iron_guan",
+      "visual": "weapon.spear",
       "name": "Iron Guan Dao",
       "slot": "weapon",
       "weapon_type": "polearm",
@@ -653,6 +665,7 @@
     },
     {
       "id": "base.polearm.azure_halberd",
+      "visual": "weapon.spear",
       "name": "Azure Halberd",
       "slot": "weapon",
       "weapon_type": "polearm",
@@ -671,6 +684,7 @@
     },
     {
       "id": "base.sword.bronze_jian",
+      "visual": "weapon.sword",
       "name": "Bronze Jian",
       "slot": "weapon",
       "weapon_type": "sword",
@@ -686,6 +700,7 @@
     },
     {
       "id": "base.sword.meteor_jian",
+      "visual": "weapon.sword",
       "name": "Meteor Jian",
       "slot": "weapon",
       "weapon_type": "sword",
@@ -704,6 +719,7 @@
     },
     {
       "id": "base.saber.meteor_saber",
+      "visual": "weapon.sword",
       "name": "Meteor Saber",
       "slot": "weapon",
       "weapon_type": "saber",
@@ -723,6 +739,7 @@
     },
     {
       "id": "base.staff.wyrmwood_staff",
+      "visual": "weapon.staff",
       "name": "Wyrmwood Staff",
       "slot": "weapon",
       "weapon_type": "staff",
@@ -771,6 +788,7 @@
     },
     {
       "id": "base.helmet.spirit_crown",
+      "visual": "head.jade_circlet",
       "name": "Spirit Crown",
       "slot": "helmet",
       "armor": 7,

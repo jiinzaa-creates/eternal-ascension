@@ -77,6 +77,9 @@ const KEY_BINDINGS := {
 	"creation_skin": [KEY_C],
 	"creation_presentation": [KEY_N],
 	"creation_physique": [KEY_P],
+	"creation_frame": [KEY_F],
+	"creation_hair_style": [KEY_G],
+	"creation_eyes": [KEY_H],
 }
 
 const MOUSE_BINDINGS := {

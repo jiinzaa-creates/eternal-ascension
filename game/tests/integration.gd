@@ -2130,6 +2130,31 @@ func _run() -> void:
 	check(player.appearance.skin == 3 and player.appearance.pronouns() == Appearance.PRESENTATIONS[2], "skin and presentation survive a save")
 	check(Game.origin_id == "origin.merchant_child", "the origin survives a save")
 
+	# --- W23: the composed depiction -------------------------------------------
+	player.appearance.body = 1
+	player.appearance.hair_style = "flowing"
+	player.appearance.cosmetic["armor"] = "outfit.azure_cloud"
+	player.equipment["armor"] = {"base": "base.robe.iron_plate"}
+	var composed: Array = player.appearance_layers()
+	var composed_slots: Array = []
+	for entry in composed:
+		composed_slots.append(String(entry.get("slot", "")))
+	check(composed_slots.has("outfit") and composed_slots.has("hair"),
+		"the player composes a wardrobe stack from appearance + equipment")
+	check(String(composed[composed_slots.find("outfit")].get("base", "")).ends_with("outfit_azure"),
+		"the cosmetic look overrides the worn iron plate")
+	check(String(composed[composed_slots.find("hair")].get("base", "")).ends_with("hair_flowing_f"),
+		"the feminine flowing hair resolves its stem variant")
+	main._save(92)
+	player.appearance.from_dict({})
+	player.equipment.erase("armor")
+	main._load_game(92)
+	await frames(2)
+	check(player.appearance.body == 1 and player.appearance.hair_style == "flowing"
+		and String(player.appearance.cosmetic.get("armor", "")) == "outfit.azure_cloud",
+		"appearance v2 and the cosmetic override survive a save")
+	player.equipment.erase("armor")
+
 	# --- extreme attribute states ---------------------------------------------
 	var previous_weapon: Variant = player.equipment.get("weapon", null)
 	player.equipment["weapon"] = {

@@ -1122,11 +1122,25 @@ func _npc_base() -> String:
 	return ""
 
 
+## Outer Disciples compose from the wardrobe (W23 pilot proof): a
+## seeded appearance per person — same seed, same face, every visit —
+## dressed in the Azure Cloud kit like the sect-raised player. Every
+## other role keeps its authored set until the Stage 2 rollout.
+func _is_outer_disciple() -> bool:
+	return role == "Outer Disciple" or archetype_id == "outer_disciple"
+
+
 func _present_sprite() -> void:
 	if _sprite == null:
 		_sprite = ActorSprite.new()
 		add_child(_sprite)
-		_sprite.configure(_npc_base())
+		if _is_outer_disciple():
+			var seed_text := npc_id if npc_id != "" else display_name
+			_sprite.configure_layers(Wardrobe.layers_for(
+				Wardrobe.seeded_appearance(seed_text.hash()), {},
+				"origin.sect_orphan", DB))
+		else:
+			_sprite.configure(_npc_base())
 	var hint := _party_facing
 	if velocity.length() > 4.0:
 		hint = velocity.normalized()

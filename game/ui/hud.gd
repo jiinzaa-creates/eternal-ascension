@@ -1374,6 +1374,11 @@ func draw_record_screen(player: Player) -> void:
 	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), frames[tab])
 	_text(Vector2(x + 24.0, y + 34.0), "THE CULTIVATOR'S RECORD", 22, inks[tab])
 	_text(Vector2(x + 24.0, y + 56.0), subtitle, 11, MUTED)
+	# The composed portrait (W23): the same wardrobe stack the world
+	# draws, at the head of every tab — the Record's owner, present.
+	if player != null:
+		_draw_layer_stack(player.appearance_layers(),
+			Rect2(x + w - 112.0, y + 6.0, 88.0, 88.0), "s", -1.0)
 	var tab_names: Array = ["1 CULTIVATION", "2 REALMS", "3 ARTS", "4 JOURNAL", "5 PASSIVES", "6 TITLES"]
 	var tx := x + 24.0
 	var font := ThemeDB.fallback_font
@@ -1896,29 +1901,130 @@ func draw_character(_player: Player) -> void:
 			if line_y > cy + card_h - 10.0:
 				break
 
+	# The wardrobe bar (W23): the cosmetic look worn over the stat
+	# gear, one column per category. Up/down choose the category,
+	# left/right cycle the look; stats never move.
+	var bar := Rect2(x + 24.0, y + h - 52.0, w - 48.0, 40.0)
+	UiFrame.card(self, bar, Color("#0a0f12", 0.94), Color("#2b343a"))
+	_text(bar.position + Vector2(12.0, 16.0), "WARDROBE", 10, ACCENT)
+	_text(bar.position + Vector2(12.0, 32.0), "look, not stats", 8, MUTED)
+	var col_w := (bar.size.x - 110.0) / 4.0
+	for ci in Appearance.COSMETIC_CATEGORIES.size():
+		var category := String(Appearance.COSMETIC_CATEGORIES[ci])
+		var col_x := bar.position.x + 110.0 + float(ci) * col_w
+		var chosen := host != null and int(host.wardrobe_index) == ci
+		_text(Vector2(col_x, bar.position.y + 16.0), category.to_upper(), 9,
+			ACCENT if chosen else MUTED)
+		var look := Wardrobe.visual_name(
+			String(_player.appearance.cosmetic.get(category, "")), DB)
+		_text(Vector2(col_x, bar.position.y + 32.0),
+			("> " if chosen else "") + _fit(look, 10, col_w - 8.0), 10, Color("#c8d4da"))
+
 
 ## The paper doll (ruling U7): the cultivator as the world shows
 ## them — the idle-south frame of the very layers the world sprite
-## composes (base, skin, hair, from Player.appearance_bases), so the
-## sheet and the road can never show two different people. A layer
-## whose art is absent simply does not draw.
+## composes (Player.appearance_layers, the W23 wardrobe stack), so
+## the sheet and the road can never show two different people. A
+## layer whose art is absent simply does not draw.
 func _draw_paper_doll(_player: Player, rect: Rect2) -> void:
 	UiFrame.card(self, rect, Color("#0a0f12", 0.94), Color("#2b343a"))
 	if _player == null:
 		return
-	var bases: Dictionary = _player.appearance_bases()
 	var frame := Rect2(rect.position + Vector2(14.0, 6.0), Vector2(64.0, 64.0))
-	for layer in ["base", "skin", "hair"]:
-		var base := String(bases.get(layer, ""))
+	_draw_layer_stack(_player.appearance_layers(), frame, "s", -1.0)
+	_text_centred(rect.get_center() + Vector2(0.0, 40.0), "as the road sees you", 8, MUTED)
+
+
+var _stack_tex_cache := {}
+
+
+## How many numbered fluid frames a layer set carries for (kind,
+## dir) — the HUD-side mirror of ActorSprite's probe, cached.
+func _stack_numbered(base: String, kind: String, dir: String) -> int:
+	var key := "n:" + base + "|" + kind + ":" + dir
+	if _stack_tex_cache.has(key):
+		return int(_stack_tex_cache[key])
+	var count := 0
+	if kind == "walk":
+		while count < 8 and ResourceLoader.exists(base + "_walk_" + dir + "_" + str(count + 1) + ".png"):
+			count += 1
+	else:
+		count = 1
+		while count < 8 and ResourceLoader.exists(base + "_idle_" + dir + "_" + str(count + 1) + ".png"):
+			count += 1
+	_stack_tex_cache[key] = count
+	return count
+
+
+## One layer's frame stem for a pose at time `t`, mirroring
+## ActorSprite's resolution: the exact frame, else the layer's idle
+## for the direction, else idle south. With t >= 0 the pose cycles
+## idle -> walk -> attack every 1.6 s (the creator's live preview);
+## t < 0 holds a still idle frame.
+func _stack_stem(base: String, dir: String, t: float) -> String:
+	var kind := "idle"
+	var suffix := ""
+	if t >= 0.0:
+		match int(t / 1.6) % 3:
+			1:
+				kind = "walk"
+				var wcount := _stack_numbered(base, "walk", dir)
+				if wcount > 0:
+					suffix = str(int(t * 7.0) % wcount + 1)
+			2:
+				kind = "attack"
+				var ratio := fmod(t, 1.6) / 1.6
+				var bands: Array = [""]
+				if ratio < 0.18:
+					bands = ["anticipation", "windup", ""]
+				elif ratio < 0.42:
+					bands = ["windup", ""]
+				elif ratio < 0.58:
+					bands = [""]
+				elif ratio < 0.80:
+					bands = ["follow", "recover", ""]
+				else:
+					bands = ["recover", ""]
+				for b in bands:
+					if b == "" or ResourceLoader.exists(base + "_attack_" + dir + "_" + b + ".png"):
+						suffix = b
+						break
+	if kind == "idle":
+		var icount := _stack_numbered(base, "idle", dir)
+		if icount > 1 and t >= 0.0:
+			var breath := int(t * 2.5) % icount
+			suffix = "" if breath == 0 else str(breath + 1)
+	var stem := kind + "_" + dir + ("_" + suffix if suffix != "" else "")
+	if ResourceLoader.exists(base + "_" + stem + ".png"):
+		return stem
+	if kind != "idle" and ResourceLoader.exists(base + "_idle_" + dir + ".png"):
+		return "idle_" + dir
+	return "idle_s" if ResourceLoader.exists(base + "_idle_s.png") else ""
+
+
+## Draws a composed layer stack (Wardrobe's output) into `rect`,
+## in ActorSprite's per-direction draw order, each layer under its
+## own tint. Shared by the paper doll, the Record portrait and the
+## creator preview, so all three show the same person.
+func _draw_layer_stack(layers: Array, rect: Rect2, dir: String, t: float) -> void:
+	var ztable: Dictionary = ActorSprite.Z_BACK if ActorSprite.BACK_DIRS.has(dir) else ActorSprite.Z_FRONT
+	var ordered: Array = layers.duplicate()
+	ordered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(ztable.get(String(a.get("slot", "")), 0)) < int(ztable.get(String(b.get("slot", "")), 0)))
+	for entry in ordered:
+		var base := String(entry.get("base", ""))
 		if base == "":
 			continue
-		var file := base + "_idle_s.png"
-		if not ResourceLoader.exists(file):
+		var stem := _stack_stem(base, dir, t)
+		if stem == "":
 			continue
-		var tex := load(file) as Texture2D
+		var path := base + "_" + stem + ".png"
+		var tex: Texture2D = _stack_tex_cache.get(path, null)
+		if tex == null:
+			tex = load(path) as Texture2D
+			_stack_tex_cache[path] = tex
 		if tex != null:
-			draw_texture_rect(tex, frame, false)
-	_text_centred(rect.get_center() + Vector2(0.0, 40.0), "as the road sees you", 8, MUTED)
+			draw_texture_rect(tex, rect, false, entry.get("tint", Color.WHITE))
 
 
 ## Settings and accessibility: two pages, every switch applied the moment it is
@@ -2871,14 +2977,27 @@ func _draw_creation_identity(player: Player, cx: float, y: float) -> void:
 
 	_text(Vector2(left, y), "Appearance", 13, INK)
 	y += 22.0
+	# The live preview (W23): the composed stack itself, cycling
+	# idle -> walk -> attack, drawn by the same layer resolution the
+	# world sprite uses — what you shape here is what walks out.
+	var preview := Rect2(cx + 196.0, y - 150.0, 128.0, 128.0)
+	UiFrame.card(self, preview.grow(6.0), Color("#0a0f12", 0.9), Color("#2b343a"))
+	_draw_layer_stack(player.appearance_layers(), preview, "s",
+		float(Time.get_ticks_msec()) / 1000.0)
+	_text_centred(preview.get_center() + Vector2(0.0, 76.0), "the mirror does not lie", 8, MUTED)
+	_text(Vector2(left, y), "Frame   F     %s" % ("Feminine" if player.appearance.body == 1 else "Masculine"), 12, INK)
+	y += 22.0
 	y = _swatch_row(left, y, "Robe   Z", Appearance.ROBES, player.appearance.robe)
-	y = _swatch_row(left, y, "Hair   X", Appearance.HAIRS, player.appearance.hair)
-	y = _swatch_row(left, y, "Skin   C", Appearance.SKINS, player.appearance.skin)
+	_text(Vector2(left, y), "Hair style   G     %s" % Appearance.HAIR_STYLE_NAMES[player.appearance.hair_style_index()], 12, INK)
+	y += 22.0
+	y = _swatch_row(left, y, "Hair colour   X", Appearance.HAIRS, player.appearance.hair_color)
+	y = _swatch_row(left, y, "Skin tone   C", Appearance.SKINS, player.appearance.skin_tone)
+	y = _swatch_row(left, y, "Eyes   H", Appearance.EYES, player.appearance.eyes)
 	y += 6.0
 	_text(Vector2(left, y), "Presentation   N     %s" % player.appearance.pronouns(), 12, INK)
 	y += 34.0
 
-	var hint := "TAB origin    Z robe    X hair    C skin    N presentation    BACKSPACE back    ENTER begin"
+	var hint := "TAB origin    F frame    Z robe    G hair style    X hair    C skin    H eyes    N presentation    BACKSPACE back    ENTER begin"
 	_text(Vector2(cx - _text_width(hint, 13) * 0.5, y), hint, 13, INK)
 
 

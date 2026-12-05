@@ -21,6 +21,7 @@ var techniques: Array = []
 var technique_affixes: Array = []
 var method_affixes: Array = []
 var bases: Array = []
+var visuals: Array = []
 var prefixes: Array = []
 var suffixes: Array = []
 var enchants: Array = []
@@ -117,6 +118,7 @@ func load_all() -> void:
 	method_affixes = affix_doc.get("method_affixes", [])
 	var items := _read("items.json")
 	bases = items.get("bases", [])
+	visuals = _read("wardrobe.json").get("visuals", [])
 	prefixes = items.get("prefixes", [])
 	suffixes = items.get("suffixes", [])
 	enchants = items.get("enchants", [])
@@ -184,6 +186,7 @@ func load_all() -> void:
 	_index("technique_affix", technique_affixes)
 	_index("method_affix", method_affixes)
 	_index("base", bases)
+	_index("visual", visuals)
 	_index("prefix", prefixes)
 	_index("suffix", suffixes)
 	_index("enchant", enchants)

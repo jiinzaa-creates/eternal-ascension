@@ -634,20 +634,74 @@ func appearance_bases() -> Dictionary:
 	return {"base": base, "hair": hair_base, "skin": skin_base}
 
 
-## Feeds the Art Studio sprite the same state the pose Animator just took.
-## The robe colourway follows `appearance.robe`; robe 2 (jade) is the
-## master set at the folder root, the rest are pre-baked colourways.
-## Hair and skin ride as recoloured overlay layers over any robe.
+## The composed layer stack for this appearance and equipment (W23):
+## the one path law for how a stored appearance becomes art. The world
+## sprite is fed from here, and the creator preview, the character
+## sheet's paper doll and the Record portrait read the same layers, so
+## every surface shows the same person.
+func appearance_layers() -> Array:
+	return Wardrobe.layers_for(appearance, equipment, Game.origin_id, DB)
+
+
+## A cheap signature of everything that can change the composed look:
+## identity fields, the origin kit, the worn bases in the visual slots
+## and the cosmetic overrides.
+func _appearance_key() -> String:
+	var worn: Array = []
+	for slot in ["weapon", "armor", "helmet"]:
+		var inst: Variant = equipment.get(slot, {})
+		worn.append(String(inst.get("base", "")) if typeof(inst) == TYPE_DICTIONARY else "")
+	return "%d|%d|%s|%d|%d|%s|%s|%s|%s|%s" % [
+		appearance.body, appearance.skin_tone, appearance.hair_style,
+		appearance.hair_color, appearance.eyes, Game.origin_id,
+		worn[0], worn[1], worn[2], str(appearance.cosmetic)]
+
+
+## The cosmetic looks a category offers this player: the worn look,
+## the visuals of owned items, and the wardrobe's open cosmetics.
+func cosmetic_options(category: String) -> Array:
+	var owned: Array = []
+	var held: Array = []
+	held.append_array(inventory)
+	held.append_array(equipment.values())
+	for inst in held:
+		if typeof(inst) != TYPE_DICTIONARY:
+			continue
+		var base := DB.by_id("base", String(inst.get("base", "")))
+		var visual := String(base.get("visual", ""))
+		if visual == "" and category == "weapon":
+			visual = String(Wardrobe.WEAPON_TYPE_VISUALS.get(
+				String(base.get("weapon_type", "")), ""))
+		if visual != "":
+			owned.append(visual)
+	return Wardrobe.cosmetic_options(category, owned, DB)
+
+
+## Cycles the cosmetic override in one category; returns the new
+## look's display name for the toast. Stats never move — only the
+## visual id the resolver returns.
+func cycle_cosmetic(category: String, direction: int) -> String:
+	var options := cosmetic_options(category)
+	if options.is_empty():
+		return "Worn item"
+	var idx := options.find(String(appearance.cosmetic.get(category, "")))
+	idx = wrapi(idx + direction, 0, options.size())
+	appearance.cosmetic[category] = String(options[idx])
+	return Wardrobe.visual_name(String(options[idx]), DB)
+
+
+## Feeds the Art Studio sprite the same state the pose Animator just
+## took. Since W23 the player is composed from the wardrobe stack:
+## equipping a robe, helm or weapon changes the sprite the moment
+## the equipment dict changes, because the signature above does.
 func _present_sprite() -> void:
 	if _sprite == null:
 		_sprite = ActorSprite.new()
 		add_child(_sprite)
-	var key := "%d/%d/%d" % [appearance.robe, appearance.hair, appearance.skin]
+	var key := _appearance_key()
 	if key != _sprite_key:
 		_sprite_key = key
-		var bases := appearance_bases()
-		_sprite.configure(String(bases["base"]), 64.0, ["left", "right"], 1.0, Color.WHITE,
-			false, String(bases["hair"]), String(bases["skin"]))
+		_sprite.configure_layers(appearance_layers())
 	_sprite.present(_facing, animator, _move_ratio(), _attack_state, _attack_overall_ratio())
 	# The hurt flash reaches the textured body too (W19): the drawn
 	# body's red repaint never touched the sprite, so a hit on a
@@ -2324,7 +2378,7 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, RADIUS, 0.0, TAU, 28, Color("#232b31"), 2.0)
 		# Head and hair sit inside the silhouette, so appearance reads from above.
 		draw_circle(Vector2(0, -3), 6.0, appearance.skin_color())
-		draw_arc(Vector2(0, -3), 6.5, PI, TAU, 16, appearance.hair_color(), 3.0)
+		draw_arc(Vector2(0, -3), 6.5, PI, TAU, 16, appearance.hair_color_tint(), 3.0)
 		draw_line(Vector2.ZERO, _facing * (RADIUS + 7.0 + attack * 6.0), Color("#7fd3e0"), 3.0)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

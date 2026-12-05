@@ -294,6 +294,9 @@ var _frozen_bodies: Array = []
 ## speak for the device in hand — and creation's attribute cursor.
 var input_device := "keys"
 var creation_cursor := 0
+## The character sheet's wardrobe bar cursor (W23): which cosmetic
+## category the arrows are editing — armor, helmet, back, weapon.
+var wardrobe_index := 0
 ## Milestone 24: when the current modal set opened (msec), for the
 ## backdrop fade; 0 while no modal is up.
 var _modal_since := 0
@@ -4308,6 +4311,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("creation_presentation"):
 			player.appearance.cycle("presentation")
 			return
+		if event.is_action_pressed("creation_frame"):
+			player.appearance.cycle("frame")
+			return
+		if event.is_action_pressed("creation_hair_style"):
+			player.appearance.cycle("hair_style")
+			return
+		if event.is_action_pressed("creation_eyes"):
+			player.appearance.cycle("eyes")
+			return
 		if event.is_action_pressed("creation_physique"):
 			_physique_rolls += 1
 			player.physique_id = Physiques.roll(_physique_rolls)
@@ -4644,6 +4656,19 @@ func _unhandled_input(event: InputEvent) -> void:
 							Attributes.LABELS[Attributes.KEYS[i]], player.attrs.get_attr(Attributes.KEYS[i]),
 							player.attr_points, "" if player.attr_points == 1 else "s"])
 					return
+		# The wardrobe bar (W23): up/down pick the cosmetic category,
+		# left/right cycle the look worn over the stat gear.
+		if event.is_action_pressed("ui_down"):
+			wardrobe_index = mini(wardrobe_index + 1, Appearance.COSMETIC_CATEGORIES.size() - 1)
+			return
+		if event.is_action_pressed("ui_up"):
+			wardrobe_index = maxi(wardrobe_index - 1, 0)
+			return
+		if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
+			var category := String(Appearance.COSMETIC_CATEGORIES[wardrobe_index])
+			var picked := player.cycle_cosmetic(category, 1 if event.is_action_pressed("ui_right") else -1)
+			Bus.toast.emit("%s look: %s" % [category.capitalize(), picked])
+			return
 		if event.is_action_pressed("open_character") or event.is_action_pressed("interact") \
 				or event.is_action_pressed("ui_cancel"):
 			_close_character()

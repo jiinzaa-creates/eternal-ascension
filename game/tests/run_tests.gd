@@ -92,6 +92,7 @@ func _ready() -> void:
 	_combat_feel_tests()
 	_telegraph_recolour_tests()
 	_world_ledger_tests()
+	_wardrobe_tests()
 	_fluid_animation_tests()
 	_known_blemishes_tests()
 	_biome_tests()
@@ -6190,6 +6191,119 @@ func _origin_tests() -> void:
 	crazy.from_dict({"robe": 999, "hair": -4, "skin": 40, "presentation": -1})
 	check(crazy.robe == Appearance.ROBES.size() - 1, "a wild robe index is clamped")
 	check(crazy.hair == 0 and crazy.skin == Appearance.SKINS.size() - 1 and crazy.presentation == 0, "other appearance fields clamp too")
+
+
+# ---------------------------------------------------------------- wardrobe ----
+
+func _wardrobe_tests() -> void:
+	print("[wardrobe] W23 appearance v2 + layer resolution")
+	# Appearance v2: defaults derive from the legacy fields, and a
+	# legacy-shaped dict (no v2 keys) restores the same person.
+	var legacy := Appearance.new()
+	legacy.from_dict({"robe": 0, "hair": 3, "skin": 2, "presentation": 0})
+	var legacy_dict := legacy.to_dict()
+	check(int(legacy_dict["hair_color"]) == 3 and int(legacy_dict["skin_tone"]) == 2,
+		"v2 fields derive from the legacy hair/skin indices")
+	check(String(legacy_dict["hair_style"]) == "topknot" and int(legacy_dict["body"]) == 0,
+		"v2 defaults are the topknot on the masculine frame")
+	var restored := Appearance.new()
+	restored.from_dict({"robe": 1, "hair": 4, "skin": 1, "presentation": 2})
+	check(restored.hair_color == 4 and restored.skin_tone == 1,
+		"a legacy save dict derives hair colour and skin tone")
+	var v2 := Appearance.new()
+	v2.body = 1
+	v2.hair_style = "flowing"
+	v2.hair_color = 5
+	v2.skin_tone = 3
+	v2.eyes = 2
+	v2.cosmetic["armor"] = "outfit.crimson_lotus"
+	var v2_restored := Appearance.new()
+	v2_restored.from_dict(v2.to_dict())
+	check(v2_restored.to_dict() == v2.to_dict(), "appearance v2 round-trips through a save")
+	var wild := Appearance.new()
+	wild.from_dict({"body": 9, "hair_style": "mohawk", "eyes": 99, "skin_tone": -2,
+		"cosmetic": {"armor": 7, "cape": "x"}})
+	check(wild.body == 1 and wild.hair_style == "topknot" and wild.eyes == Appearance.EYES.size() - 1
+		and wild.skin_tone == 0 and not wild.cosmetic.has("cape"),
+		"wild v2 fields clamp and unknown cosmetic categories drop")
+	var cyc := Appearance.new()
+	cyc.cycle("frame")
+	check(cyc.body == 1, "the frame cycles")
+	cyc.cycle("hair_style")
+	check(cyc.hair_style == "flowing", "the hair style cycles")
+	cyc.cycle("eyes")
+	check(cyc.eyes == 1, "the eyes cycle")
+	cyc.cycle("hair")
+	check(cyc.hair == 1 and cyc.hair_color == 1, "cycling hair keeps the colour index in step")
+	check(cyc.skin_tint() == Color.WHITE, "the lightest skin tone is an identity tint")
+	cyc.skin_tone = 4
+	check(cyc.skin_tint().r < 1.0 and cyc.skin_tint().g < 1.0, "a deeper tone darkens the skin layer")
+
+	# Wardrobe data + resolution law.
+	check(DB.visuals.size() >= 18, "the wardrobe data loads")
+	check(String(DB.by_id("visual", "outfit.azure_cloud").get("category", "")) == "armor",
+		"visual defs resolve by id")
+	var plain := Appearance.new()
+	var layers := Wardrobe.layers_for(plain, {}, "", DB)
+	var slots: Array = []
+	for entry in layers:
+		slots.append(String(entry.get("slot", "")))
+	check(slots == ["body", "skin", "outfit", "face", "hair"], "a bare appearance composes the base stack")
+	check(String(layers[2].get("base", "")).ends_with("outfit_starter"),
+		"a wanderer origin wears the starter robe")
+	var sect_layers := Wardrobe.layers_for(plain, {}, "origin.sect_orphan", DB)
+	check(String(sect_layers[2].get("base", "")).ends_with("outfit_azure"),
+		"the sect-raised origin wears the Azure Cloud kit")
+	var geared := {"armor": {"base": "base.robe.iron_plate"},
+		"helmet": {"base": "base.helmet.spirit_crown"},
+		"weapon": {"base": "base.spear.iron_spear"}}
+	var geared_layers := Wardrobe.layers_for(plain, geared, "", DB)
+	var geared_slots: Array = []
+	for entry in geared_layers:
+		geared_slots.append(String(entry.get("slot", "")))
+	check(geared_slots == ["body", "skin", "outfit", "face", "hair", "head", "weapon"],
+		"equipped gear adds its layers in stack order")
+	check(String(geared_layers[2].get("base", "")).ends_with("outfit_crimson"),
+		"the iron plate shows as the crimson kit")
+	check(String(geared_layers[5].get("base", "")).ends_with("head_circlet"),
+		"the spirit crown shows as the jade circlet")
+	check(String(geared_layers[6].get("base", "")).ends_with("weapon_spear"),
+		"the iron spear shows as the spear")
+	var overridden := Appearance.new()
+	overridden.cosmetic["armor"] = "outfit.azure_cloud"
+	overridden.cosmetic["back"] = "back.traveller_cloak"
+	var over_layers := Wardrobe.layers_for(overridden, geared, "", DB)
+	check(String(over_layers[0].get("slot", "")) == "back",
+		"a cosmetic cloak takes the back slot")
+	check(String(over_layers[3].get("base", "")).ends_with("outfit_azure"),
+		"the cosmetic look wins over the worn stat gear")
+	check(Wardrobe.resolve_category("weapon", overridden, {}, "", DB) == "",
+		"an empty hand shows no weapon")
+	check(Wardrobe.resolve_category("weapon", overridden,
+		{"weapon": {"base": "base.whip.leather_whip"}}, "", DB) == "",
+		"an unmapped weapon family shows no weapon layer in the pilot")
+	check(Wardrobe.resolve_category("weapon", overridden,
+		{"weapon": {"base": "base.staff.wyrmwood_staff"}}, "", DB) == "weapon.staff",
+		"a staff base resolves through its visual id")
+	var options := Wardrobe.cosmetic_options("helmet", ["head.jade_circlet"], DB)
+	check(options.has("") and options.has("head.jade_circlet") and options.has("head.sect_cap"),
+		"cosmetic options offer the worn look, owned looks and open cosmetics")
+	var fem := Appearance.new()
+	fem.body = 1
+	var fem_layers := Wardrobe.layers_for(fem, {}, "", DB)
+	check(String(fem_layers[0].get("base", "")).ends_with("body_f"),
+		"the feminine frame composes the feminine body")
+	check(String(fem_layers[4].get("base", "")).ends_with("hair_topknot_f"),
+		"hair follows the frame's stem variant")
+	# Seeded NPC appearances are stable and varied.
+	var seed_a := Wardrobe.seeded_appearance("disciple.1".hash())
+	var seed_b := Wardrobe.seeded_appearance("disciple.1".hash())
+	check(seed_a.to_dict() == seed_b.to_dict(), "a seeded NPC appearance is stable")
+	# Draw order: the cape rides behind facing south, over the back facing north.
+	check(int(ActorSprite.Z_FRONT["back"]) < 0 and int(ActorSprite.Z_BACK["back"]) > int(ActorSprite.Z_BACK["outfit"]),
+		"the back layer flips draw order with facing")
+	check(int(ActorSprite.Z_FRONT["head"]) > int(ActorSprite.Z_FRONT["hair"]),
+		"headgear draws over hair")
 
 
 # -------------------------------------------------------------------- npc ----
