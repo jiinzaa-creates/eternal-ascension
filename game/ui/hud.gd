@@ -1248,7 +1248,17 @@ func draw_dialogue_panel(player: Player) -> void:
 	var npc: Npc = host.dialogue_npc
 	var view := size
 	var w := minf(760.0, maxf(320.0, view.x - 32.0))
-	var h := 148.0
+	# The spoken words wrap and the page grows to hold them (W21):
+	# the old panel drew one line through _fit, which cut long lead
+	# and gossip lines off mid-word with "..". The writing is never
+	# shortened — the box fits the text instead.
+	var sub_lines: Array = []
+	if String(host.dialogue_sub) != "":
+		sub_lines = wrap_lines(_font, String(host.dialogue_sub), 11, w - 48.0)
+	var text_lines := wrap_lines(_font, "\"%s\"" % String(host.dialogue_text), 12, w - 48.0)
+	var h := 148.0 + float(maxi(0, sub_lines.size() - 1)) * 14.0 \
+		+ float(maxi(0, text_lines.size() - 1)) * 16.0
+	h = minf(h, view.y - 36.0)
 	var x := view.x * 0.5 - w * 0.5
 	var y := view.y - h - 18.0
 	UiFrame.page(self, Rect2(x, y, w, h), Color("#0c1012", 0.97), Color("#b8c8d8", 0.45))
@@ -1258,10 +1268,14 @@ func draw_dialogue_panel(player: Player) -> void:
 	_text(Vector2(x + 24.0, y + 30.0), title, 15, Color("#e8e4d8"))
 	_text(Vector2(x + w - 190.0, y + 30.0), npc.bond_line(), 11, MUTED)
 	var ly := y + 56.0
-	if String(host.dialogue_sub) != "":
-		_text(Vector2(x + 24.0, ly), _fit(String(host.dialogue_sub), 11, w - 48.0), 11, MUTED)
-		ly += 18.0
-	_text(Vector2(x + 24.0, ly), _fit("\"%s\"" % String(host.dialogue_text), 12, w - 48.0), 12, INK)
+	for sub_line in sub_lines:
+		_text(Vector2(x + 24.0, ly), String(sub_line), 11, MUTED)
+		ly += 14.0
+	if not sub_lines.is_empty():
+		ly += 4.0
+	for text_line in text_lines:
+		_text(Vector2(x + 24.0, ly), String(text_line), 12, INK)
+		ly += 16.0
 	# The choices, laid out one by one (Milestone 17): the
 	# cursor's segment lit, spent choices dimmed with their
 	# reason, and every segment's rect kept for the mouse.
@@ -3284,21 +3298,85 @@ func draw_onboarding() -> void:
 		y += 17.0
 
 
+## Tier words the spawn cascade can bake into a body's own name
+## (Dummy.make_elite / make_champion / make_magic): the frame adds
+## its word to the BASE name, so a baked prefix is stripped first
+## and the two layers can never compose into "Elite Elite" (W21).
+const TIER_NAME_WORDS := ["Elite ", "Champion ", "Qi-Infused ", "Magic ", "Rare "]
+
+
+## A body's name with any cascade-baked tier word removed — the
+## base the frame's own title is built on.
+static func base_name(display_name: String) -> String:
+	var out := display_name
+	var stripped := true
+	while stripped:
+		stripped = false
+		for word in TIER_NAME_WORDS:
+			if out.begins_with(word):
+				out = out.substr(word.length())
+				stripped = true
+	return out
+
+
 ## The target frame's title: the body's name with its tier worn
 ## openly — the same tiers its overhead ring announces.
 static func target_title(display_name: String, monster_tier: String, is_boss: bool, is_elite: bool) -> String:
 	if is_boss:
 		return display_name
+	var base := base_name(display_name)
 	match monster_tier:
 		"magic":
-			return "Magic " + display_name
+			return "Magic " + base
 		"rare":
-			return "Rare " + display_name
+			return "Rare " + base
 		"champion":
-			return "Champion " + display_name
+			return "Champion " + base
 	if is_elite:
-		return "Elite " + display_name
+		return "Elite " + base
 	return display_name
+
+
+## Health as the target frame prints it (W21): one rounding for
+## both numbers and the current clamped to the max, so a fractional
+## max (211.4 from the multiplier product) can never read 212/211 —
+## the old format ceiled the current and truncated the max.
+static func hp_text(hp: float, hp_max: float) -> String:
+	var shown_max := int(round(hp_max))
+	var shown := mini(int(round(hp)), shown_max)
+	return "%d / %d" % [shown, shown_max]
+
+
+## Word-wrap for reading text (W21): every line fits `max_width`
+## under `font` at `font_size`, and joining the lines with spaces
+## gives the original text back — nothing is cut. A single word
+## wider than the box is hard-split at the character that fits.
+static func wrap_lines(font: Font, text: String, font_size: int, max_width: float) -> Array:
+	var lines: Array = []
+	if text == "":
+		return [""]
+	var current := ""
+	for word_value in text.split(" "):
+		var word := String(word_value)
+		while font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > max_width and word.length() > 1:
+			var fit := word.length() - 1
+			while fit > 1 and font.get_string_size(word.substr(0, fit), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > max_width:
+				fit -= 1
+			if current != "":
+				lines.append(current)
+				current = ""
+			lines.append(word.substr(0, fit))
+			word = word.substr(fit)
+		var candidate := word if current == "" else current + " " + word
+		if font.get_string_size(candidate, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= max_width:
+			current = candidate
+		else:
+			if current != "":
+				lines.append(current)
+			current = word
+	if current != "" or lines.is_empty():
+		lines.append(current)
+	return lines
 
 
 ## The colour a tier speaks in, matching the overhead rings.
@@ -3376,7 +3454,7 @@ func draw_target_frame() -> void:
 			var mark_x := bar.position.x + bar.size.x * (1.0 - float(threshold))
 			draw_line(Vector2(mark_x, bar.position.y - 2.0), Vector2(mark_x, bar.end.y + 2.0),
 				Color("#f0e0ff", 0.7), 1.0)
-	_text(bar.end + Vector2(8.0, 7.0), "%d / %d" % [int(ceil(target.hp)), int(target.hp_max)], 10, INK)
+	_text(bar.end + Vector2(8.0, 7.0), hp_text(target.hp, target.hp_max), 10, INK)
 	var status_text := target_status_text(target.statuses, 4)
 	if status_text != "":
 		_text(rect.position + Vector2(12.0, h - 6.0), _fit(status_text, 10, w - 24.0), 10, UiTheme.WARNING)

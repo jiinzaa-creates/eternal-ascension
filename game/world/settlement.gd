@@ -65,6 +65,16 @@ const ANCHOR_RADII := {
 ## or physics packs them into a clump (W16c, probe-proven).
 const MIN_STAND := 26.0
 
+## Clear ground between a standing body and a building's walls
+## (W21). The anchor disc at a building location is smaller than
+## the building itself — every sect_hall anchor (radius 64)
+## landed inside the hall (half-extents 95×65), and a body standing
+## in a footprint's southern half Y-sorts over the building's
+## sprite: a person on the roof. 18px covers the 14px
+## goal-arrival tolerance in npc.gd and its bounded idle wander,
+## which the walk-back branch reins to about that distance.
+const STAND_CLEAR := 18.0
+
 ## The training yard's ground (W17): half-extents of the fenced
 ## perimeter. Anchor claims at training reach 1.2 × 104 ≈ 125px,
 ## so the fence stands beyond them and the heavy furniture —
@@ -226,15 +236,80 @@ static func anchor_offset(location: String, npc_id: String, scale: float = 1.0) 
 var _anchor_claims: Dictionary = {}
 
 
+## Building footprints in settlement-local coords, each grown by
+## STAND_CLEAR: the ground a body may not be given to stand on.
+func _footprint_rects() -> Array:
+	var rects: Array = []
+	for spec_value in buildings_spec:
+		var spec := spec_value as Dictionary
+		var centre: Vector2 = locations.get(String(spec.get("location", "")), Vector2.ZERO)
+		var size := spec.get("size", Vector2.ZERO) as Vector2
+		if size == Vector2.ZERO:
+			continue
+		rects.append(Rect2(centre - size * 0.5, size).grow(STAND_CLEAR))
+	return rects
+
+
+## Strictly inside a rect — a point resting exactly on the grown
+## edge stands clear by the full STAND_CLEAR and does not count.
+static func _strictly_inside(point: Vector2, rect: Rect2) -> bool:
+	return point.x > rect.position.x and point.x < rect.end.x \
+		and point.y > rect.position.y and point.y < rect.end.y
+
+
+## Whether a settlement-local point stands inside any footprint.
+static func inside_footprints(point: Vector2, rects: Array) -> bool:
+	for rect_value in rects:
+		if _strictly_inside(point, rect_value as Rect2):
+			return true
+	return false
+
+
+## The same point pushed out of every footprint it stands in,
+## through the nearest edge each time; a point already on open
+## ground is returned unchanged. Pure, so a test can walk it.
+static func push_out_of_footprints(point: Vector2, rects: Array) -> Vector2:
+	var out := point
+	for rect_value in rects:
+		var rect := rect_value as Rect2
+		if not _strictly_inside(out, rect):
+			continue
+		var left := out.x - rect.position.x
+		var right := rect.end.x - out.x
+		var top := out.y - rect.position.y
+		var bottom := rect.end.y - out.y
+		var nearest := minf(minf(left, right), minf(top, bottom))
+		if nearest == left:
+			out.x = rect.position.x
+		elif nearest == right:
+			out.x = rect.end.x
+		elif nearest == top:
+			out.y = rect.position.y
+		else:
+			out.y = rect.end.y
+	return out
+
+
 ## A person's standing point at a location, anchor included.
 func anchor_for(location: String, npc_id: String) -> Vector2:
 	var claims: Dictionary = _anchor_claims.get(location, {})
 	if claims.has(npc_id):
 		return position_for(location) + (claims[npc_id] as Vector2)
+	var centre: Vector2 = locations.get(location, Vector2.ZERO)
+	var rects := _footprint_rects()
 	var offset := anchor_offset(location, npc_id, anchor_scale)
 	var limit := float(ANCHOR_RADII.get(location, 36.0)) * anchor_scale * 1.2
 	var tries := 0
-	while tries < 35 and _claim_blocked(claims, offset):
+	while tries < 48:
+		# A building's ground is not a standing place (W21): the
+		# hashed spot is pushed out of any footprint first, and
+		# every turn of the spacing search is pushed out again.
+		if inside_footprints(centre + offset, rects):
+			offset = push_out_of_footprints(centre + offset, rects) - centre
+			tries += 1
+			continue
+		if not _claim_blocked(claims, offset):
+			break
 		offset = offset.rotated(0.6)
 		tries += 1
 		if tries % 7 == 0:
@@ -244,6 +319,9 @@ func anchor_for(location: String, npc_id: String) -> Vector2:
 			offset = offset.normalized() * (len * 0.55 if len > limit * 0.5 else len * 1.6 + 6.0)
 		if offset.length() > limit:
 			offset = offset.normalized() * limit
+	# The footprint is the hard rule: even a search that ran out
+	# of turns leaves its point on open ground.
+	offset = push_out_of_footprints(centre + offset, rects) - centre
 	claims[npc_id] = offset
 	_anchor_claims[location] = claims
 	return position_for(location) + offset

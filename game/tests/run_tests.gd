@@ -92,6 +92,7 @@ func _ready() -> void:
 	_combat_feel_tests()
 	_telegraph_recolour_tests()
 	_world_ledger_tests()
+	_known_blemishes_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -12944,3 +12945,141 @@ func _world_ledger_tests() -> void:
 	check(Game.world_ledger.is_empty(),
 		"W20 save: a save with no ledger key loads as a quiet world")
 	Game.world_ledger = ledger_before
+
+
+func _known_blemishes_tests() -> void:
+	print("[known blemishes] names, health, roofs, the menu, the page (W21)")
+	# 1 — The frame's title can never double a tier word, whichever
+	# layer baked the name it is handed.
+	var kb_elite := Dummy.new()
+	add_child(kb_elite)
+	kb_elite.apply_biome_enemy(Biome.pick_enemy(DB.biome("biome.verdant"), RandomNumberGenerator.new()), 1)
+	kb_elite.make_elite()
+	check(kb_elite.display_name.begins_with("Elite "), "W21 names: the body still bakes its tier")
+	check(Hud.target_title(kb_elite.display_name, kb_elite.monster_tier, false, kb_elite.is_elite)
+		== kb_elite.display_name,
+		"W21 names: an elite reads once, not twice (%s)" % kb_elite.display_name)
+	kb_elite.queue_free()
+	var kb_champ := Dummy.new()
+	add_child(kb_champ)
+	kb_champ.make_champion()
+	check(Hud.target_title(kb_champ.display_name, kb_champ.monster_tier, false, false)
+		== kb_champ.display_name,
+		"W21 names: a champion reads once, not twice (%s)" % kb_champ.display_name)
+	kb_champ.queue_free()
+	var kb_magic := Dummy.new()
+	add_child(kb_magic)
+	kb_magic.make_magic()
+	check(Hud.target_title(kb_magic.display_name, kb_magic.monster_tier, false, false)
+		== "Magic " + Hud.base_name(kb_magic.display_name),
+		"W21 names: a magic body wears one tier word, the frame's (%s)" % kb_magic.display_name)
+	check(not Hud.target_title(kb_magic.display_name, kb_magic.monster_tier, false, false).contains("Qi-Infused"),
+		"W21 names: the body's word does not ride along under the frame's")
+	kb_magic.queue_free()
+	var kb_rare_rng := RandomNumberGenerator.new()
+	kb_rare_rng.seed = 4242
+	var kb_rare := Dummy.new()
+	add_child(kb_rare)
+	kb_rare.make_rare(kb_rare_rng)
+	var kb_rare_title := Hud.target_title(kb_rare.display_name, kb_rare.monster_tier, false, false)
+	check(kb_rare_title.begins_with("Rare ") and kb_rare_title.count("Rare ") == 1
+		and kb_rare_title.contains(" the "),
+		"W21 names: a rare keeps its epithets under one Rare (%s)" % kb_rare_title)
+	kb_rare.queue_free()
+	var kb_beast := Dummy.new()
+	add_child(kb_beast)
+	kb_beast.become_beast(Beasts.profile(DB.spirit_beast("beast.gloomserpent")), 3, 2, false)
+	check(Hud.target_title(kb_beast.display_name, kb_beast.monster_tier, false, false)
+		== kb_beast.display_name and kb_beast.display_name.begins_with("Alpha "),
+		"W21 names: a beast's rank is baked once and the frame adds none (%s)" % kb_beast.display_name)
+	kb_beast.queue_free()
+	# 2 — Spawned foes of every tier start at exactly their max
+	# (the source was always sound), and the frame's printed pair
+	# can never show the current above the max.
+	var kb_spawn_rng := RandomNumberGenerator.new()
+	kb_spawn_rng.seed = 99
+	var kb_tiers_ok := true
+	for kb_make in 5:
+		var kb_body := Dummy.new()
+		add_child(kb_body)
+		kb_body.apply_biome_enemy(Biome.pick_enemy(DB.biome("biome.verdant"), kb_spawn_rng), 2)
+		match kb_make:
+			0: kb_body.make_elite()
+			1: kb_body.make_magic()
+			2: kb_body.make_rare(kb_spawn_rng)
+			3: kb_body.make_champion()
+			4: kb_body.become_beast(Beasts.profile(DB.spirit_beast("beast.moonfang")), 2, 3, false)
+		if kb_body.hp != kb_body.hp_max:
+			kb_tiers_ok = false
+		kb_body.queue_free()
+	check(kb_tiers_ok, "W21 health: every tier spawns at exactly its max")
+	var kb_hp_ok := true
+	var kb_frac := 0.0
+	while kb_frac < 1.0:
+		var kb_pair := Hud.hp_text(211.0 + kb_frac, 211.0 + kb_frac)
+		var kb_parts := kb_pair.split(" / ")
+		if int(kb_parts[0]) > int(kb_parts[1]):
+			kb_hp_ok = false
+		kb_frac += 0.1
+	check(kb_hp_ok, "W21 health: no fractional max ever prints current above max")
+	check(Hud.hp_text(211.4, 211.4) == "211 / 211", "W21 health: 211.4 reads 211 / 211, not 212 / 211")
+	check(Hud.hp_text(50.0, 211.4) == "50 / 211", "W21 health: a hurt body reads under its max")
+	check(Hud.hp_text(0.0, 88.0) == "0 / 88", "W21 health: a dead body reads 0")
+	# 3 — No capital anchor stands inside a building footprint,
+	# however many people the hash sends to the same door.
+	var kb_capital := Settlement.new()
+	add_child(kb_capital)
+	var kb_rects: Array = []
+	for kb_spec_value in Settlement.BUILDINGS:
+		var kb_spec := kb_spec_value as Dictionary
+		var kb_centre: Vector2 = Settlement.LOCATIONS[String(kb_spec["location"])]
+		var kb_size := kb_spec["size"] as Vector2
+		kb_rects.append(Rect2(kb_centre - kb_size * 0.5, kb_size).grow(Settlement.STAND_CLEAR))
+	var kb_roofs_ok := true
+	for kb_loc in ["sect_hall", "forge", "tavern", "dorms", "market", "fields"]:
+		for kb_i in 24:
+			var kb_anchor := kb_capital.anchor_for(kb_loc, "npc.roof.%s.%d" % [kb_loc, kb_i])
+			if Settlement.inside_footprints(kb_anchor - kb_capital.global_position, kb_rects):
+				kb_roofs_ok = false
+	check(kb_roofs_ok, "W21 roofs: no anchor at a building location stands inside a footprint")
+	var kb_bai := kb_capital.anchor_for("sect_hall", "npc.elder_bai")
+	check(not Settlement.inside_footprints(kb_bai - kb_capital.global_position, kb_rects),
+		"W21 roofs: the elder's own post stands on open ground")
+	check(kb_capital.anchor_for("sect_hall", "npc.roof.sect_hall.0")
+		== kb_capital.anchor_for("sect_hall", "npc.roof.sect_hall.0"),
+		"W21 roofs: a claimed anchor is kept, claim after claim")
+	kb_capital.queue_free()
+	# 4 — The menu gate's truth table.
+	var kb_main_script: GDScript = load("res://scenes/main.gd")
+	check(kb_main_script != null, "W21 menu: the scene script loads for its gate")
+	if kb_main_script != null:
+		check(not kb_main_script.world_freeze_wanted(false, false),
+			"W21 menu: play runs with nothing open")
+		check(kb_main_script.world_freeze_wanted(true, false),
+			"W21 menu: the pause menu stills the world")
+		check(kb_main_script.world_freeze_wanted(false, true),
+			"W21 menu: the settings panels still the world")
+		check(kb_main_script.world_freeze_wanted(true, true),
+			"W21 menu: both open stills the world")
+	# 5 — The dialogue wrap: the W20 check's own cut-off line, whole.
+	var kb_font := ThemeDB.fallback_font
+	var kb_line := "Bandits hold the Open Expanse Warren in Open Expanse, and no one has broken them."
+	var kb_wrapped := Hud.wrap_lines(kb_font, kb_line, 12, 712.0)
+	var kb_wrap_ok := true
+	var kb_joined: Array = []
+	for kb_part in kb_wrapped:
+		if kb_font.get_string_size(String(kb_part), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > 712.0:
+			kb_wrap_ok = false
+		kb_joined.append(String(kb_part))
+	check(kb_wrap_ok, "W21 page: every wrapped line fits the dialogue box")
+	check(" ".join(PackedStringArray(kb_joined)) == kb_line,
+		"W21 page: the wrapped lines give the whole sentence back — nothing cut, no \"..\"")
+	var kb_half := kb_font.get_string_size(kb_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x * 0.5
+	var kb_forced := Hud.wrap_lines(kb_font, kb_line, 12, kb_half)
+	var kb_forced_joined: Array = []
+	for kb_part2 in kb_forced:
+		kb_forced_joined.append(String(kb_part2))
+	check(kb_forced.size() >= 2 and " ".join(PackedStringArray(kb_forced_joined)) == kb_line,
+		"W21 page: at half width the line takes %d lines and still loses nothing" % kb_forced.size())
+	check(Hud.wrap_lines(kb_font, "", 12, 712.0) == [""],
+		"W21 page: an empty line wraps to one empty line")

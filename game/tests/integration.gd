@@ -7643,6 +7643,47 @@ func _run() -> void:
 	main._close_modals("")
 	check(main.modal_fade() == 1.0, "with nothing open the fade reads one")
 
+	# --- Open-World W21: the menu stills the world ------------------------------------------------
+	# A live foe beside the player, the way the W18b death loop found
+	# it: with the menu open it must not advance on him.
+	var w21_rng := RandomNumberGenerator.new()
+	w21_rng.seed = 21
+	var w21_foe := Dummy.new()
+	main.world.add_child(w21_foe)
+	w21_foe.apply_biome_enemy(Biome.pick_enemy(DB.biome("biome.verdant"), w21_rng), 1)
+	w21_foe.global_position = player.global_position + Vector2(60, 0)
+	w21_foe.home = w21_foe.global_position
+	await frames(2)
+	check(w21_foe.is_physics_processing(), "W21 menu: a live foe runs its physics before the menu")
+	var w21_npc: Npc = null
+	for w21_node in get_tree().get_nodes_in_group("npc"):
+		var w21_cand := w21_node as Npc
+		if w21_cand != null and w21_cand.is_physics_processing():
+			w21_npc = w21_cand
+			break
+	player.hp = player.hp_max
+	var w21_hp: float = player.hp
+	var w21_foe_pos: Vector2 = w21_foe.global_position
+	main._open_menu()
+	check(Clock.paused, "W21 menu: opening the menu pauses the clock")
+	check(not w21_foe.is_physics_processing(), "W21 menu: the foe's physics is stilled")
+	if w21_npc != null:
+		check(not w21_npc.is_physics_processing(), "W21 menu: a townsfolk's physics is stilled")
+	await frames(30)
+	check(player.hp >= w21_hp and w21_foe.global_position == w21_foe_pos,
+		"W21 menu: behind the menu the world does not advance on the player (hp %f->%f)" % [w21_hp, player.hp])
+	main._open_settings()
+	check(Clock.paused and not w21_foe.is_physics_processing(),
+		"W21 menu: the freeze holds through the settings panels")
+	main._close_settings()
+	check(not Clock.paused and w21_foe.is_physics_processing(),
+		"W21 menu: closing settings hands the world back")
+	if w21_npc != null:
+		check(w21_npc.is_physics_processing(), "W21 menu: the townsfolk wakes with the world")
+	main._close_modals("")
+	w21_foe.queue_free()
+	await frames(2)
+
 	# --- Open-World W1: region identity -------------------------------------------------------
 	# The journal lists the regions the run has walked, each carrying
 	# its epithet; the world map takes the powers extra and stores it.

@@ -283,6 +283,13 @@ var breakthrough_open := false
 var settings_open := false
 var menu_open := false
 var menu_index := 0
+## The world freeze behind the menu family (W21): while the pause
+## menu or its settings panels are up, the clock is paused and the
+## bodies that can move, fight or cast are stilled. `_frozen_bodies`
+## records exactly the bodies the freeze stilled, so the release
+## wakes exactly those — never a sleeping NPC, never a freed body.
+var _world_frozen := false
+var _frozen_bodies: Array = []
 ## Milestone 20: the live input device ("keys" or "pad") — prompts
 ## speak for the device in hand — and creation's attribute cursor.
 var input_device := "keys"
@@ -1158,6 +1165,10 @@ func refund_attribute() -> bool:
 
 
 func _begin_run() -> void:
+	# A fresh life starts unfrozen (W21): Return to Title reloads
+	# the scene, and the autoloaded clock would otherwise carry a
+	# menu's pause into the new run.
+	_release_world_freeze()
 	_apply_origin()
 	_spawn_companion()
 	Game.born_day = Clock.day
@@ -8701,6 +8712,53 @@ func menu_selectable_count() -> int:
 	return n
 
 
+## Whether the world holds still for the menu family (W21): the
+## pause menu and its settings panels. Pure, so the gate can be
+## pinned without a scene.
+static func world_freeze_wanted(menu_open_value: bool, settings_open_value: bool) -> bool:
+	return menu_open_value or settings_open_value
+
+
+## Applies or releases the world freeze to match the menu family
+## (W21). Every modal used to freeze only the player while the
+## clock ran on and every beast kept its own physics — a fight
+## could kill a player sitting in his settings, and did (the
+## W18b death loop behind the menu). Now opening the menu pauses
+## the clock (the flag in core/clock.gd that no game code set)
+## and stills every body that can move, fight or cast with the
+## same calls the modals use on the player.
+func _sync_world_freeze() -> void:
+	if world_freeze_wanted(menu_open, settings_open) == _world_frozen:
+		return
+	if _world_frozen:
+		_release_world_freeze()
+		return
+	_world_frozen = true
+	Clock.paused = true
+	_frozen_bodies.clear()
+	for group in ["enemy", "npc", "projectile", "spell_zone", "summon"]:
+		for node in get_tree().get_nodes_in_group(group):
+			var body := node as Node
+			if body != null and body.is_physics_processing():
+				body.set_physics_process(false)
+				body.set_process(false)
+				_frozen_bodies.append(body)
+
+
+## Wakes exactly what the freeze stilled and restarts the clock.
+## Safe to call un-frozen: a load and a fresh run call it blind,
+## so no freeze can leak into a replaced world.
+func _release_world_freeze() -> void:
+	for node in _frozen_bodies:
+		var body := node as Node
+		if body != null and is_instance_valid(body):
+			body.set_physics_process(true)
+			body.set_process(true)
+	_frozen_bodies.clear()
+	_world_frozen = false
+	Clock.paused = false
+
+
 func _open_menu() -> void:
 	if player == null or String(phase) != "play":
 		return
@@ -8709,6 +8767,7 @@ func _open_menu() -> void:
 	menu_index = 0
 	player.set_physics_process(false)
 	player.set_process(false)
+	_sync_world_freeze()
 
 
 func _close_menu() -> void:
@@ -8718,6 +8777,7 @@ func _close_menu() -> void:
 	if player != null:
 		player.set_physics_process(true)
 		player.set_process(true)
+	_sync_world_freeze()
 
 
 func _menu_activate() -> void:
@@ -9070,6 +9130,7 @@ func _open_settings() -> void:
 	settings_index = clampi(settings_index, 0, maxi(0, settings_rows().size() - 1))
 	player.set_physics_process(false)
 	player.set_process(false)
+	_sync_world_freeze()
 
 
 func _close_settings() -> void:
@@ -9080,6 +9141,7 @@ func _close_settings() -> void:
 	if player != null:
 		player.set_physics_process(true)
 		player.set_process(true)
+	_sync_world_freeze()
 
 
 ## Pushes every option into the live scene. Called on boot, on each change, and
@@ -13036,6 +13098,9 @@ func _load_game(slot: int) -> void:
 		realm_instance = null
 		_set_overworld_active(true)
 
+	# The restored world starts unfrozen (W21): whatever menu the
+	# old world was read behind, its freeze does not follow.
+	_release_world_freeze()
 	_close_bars()
 	_close_captives()
 	_close_chronicle()
