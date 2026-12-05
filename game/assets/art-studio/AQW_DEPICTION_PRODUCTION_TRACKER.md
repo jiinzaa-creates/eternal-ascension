@@ -89,7 +89,11 @@ Filed total: 1,233 frames under `assets/wardrobe/`.
 | Character sheet: full-stack paper doll + cosmetic wardrobe bar | ✅ |
 | Record (F5): composed portrait in header | ✅ |
 | NPC proof: composed Outer Disciples (seeded) | ✅ |
-| Unit + integration tests | 🔨 |
+| Unit + integration tests | ✅ unit 6805/0 (+31), integration 1655/0 (+4) |
+
+Pipeline (2026-12-05): code commit `aa4efb8`; CI `47510334426`
+SUCCESS attempt 1; web export gh-pages `5249ab9`, live pck md5
+`4eeb0fd11533874333017233bd7373a2` verified equal to the local export.
 
 ## Stage 2 — Follow-up (not this run)
 
