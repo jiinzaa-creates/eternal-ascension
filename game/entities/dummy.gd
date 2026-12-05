@@ -401,7 +401,17 @@ func _process(delta: float) -> void:
 		_windup > 0.0, false, false, false, false,
 		false, false, false, poise.is_staggered())
 	_refresh_sprite()
-	_sprite.present(_facing, animator, velocity.length() / maxf(1.0, speed))
+	# A winding-up body feeds its swing progress to the sprite (W22):
+	# the fluid attack frames play across the same windup the AI owns,
+	# so the tell and the blow stay on one clock.
+	var phase := ""
+	var ratio := -1.0
+	if _windup > 0.0:
+		phase = "startup"
+		var total := EnemyAI.windup_time(profile)
+		if total > 0.0:
+			ratio = clampf(1.0 - _windup / total, 0.0, 1.0)
+	_sprite.present(_facing, animator, velocity.length() / maxf(1.0, speed), phase, ratio)
 	_sync_sprite_flash()
 
 
@@ -998,7 +1008,12 @@ func _refresh_sprite() -> void:
 	var beast_tint := Color("#ffb36b") if bloodline else Color.WHITE
 	match species_id:
 		"beast.moonfang":
-			_sprite.configure(root + "characters/companions/companion_spirit_wolf", 64.0, ["a", "b"], beast_scale, beast_tint)
+			var wolf := root + "characters/companions/companion_spirit_wolf"
+			var wolf_elite := _elite_base(wolf)
+			if wolf_elite != "":
+				_sprite.configure(wolf_elite, 128.0, ["a", "b"], 1.0, beast_tint)
+			else:
+				_sprite.configure(wolf, 64.0, ["a", "b"], beast_scale, beast_tint)
 			return
 		"beast.stoneback":
 			_sprite.configure(root + "enemies/beasts/enemy_iron_tusk_boar", 64.0, ["a", "b"], beast_scale, beast_tint)
@@ -1013,17 +1028,51 @@ func _refresh_sprite() -> void:
 			_sprite.configure(root + "enemies/beasts/enemy_spirit_mantis", 64.0, ["a", "b"], beast_scale, beast_tint)
 			return
 	if is_boss:
-		_sprite.configure(_human_base(root), 64.0, ["left", "right"], 1.7,
-			Color.WHITE.lerp(body_color, 0.30))
+		var boss_base := _human_base(root)
+		var boss_elite := _elite_base(boss_base)
+		if boss_elite != "":
+			_sprite.configure(boss_elite, 128.0, ["left", "right"], 1.0,
+				Color.WHITE.lerp(body_color, 0.30))
+		else:
+			_sprite.configure(boss_base, 64.0, ["left", "right"], 1.7,
+				Color.WHITE.lerp(body_color, 0.30))
 		return
 	if monster_tier == "champion":
-		_sprite.configure(_human_base(root), 64.0, ["left", "right"], 1.35,
-			Color.WHITE.lerp(body_color, 0.20))
+		var champ_base := _human_base(root)
+		var champ_elite := _elite_base(champ_base)
+		if champ_elite != "":
+			_sprite.configure(champ_elite, 128.0, ["left", "right"], 1.0,
+				Color.WHITE.lerp(body_color, 0.20))
+		else:
+			_sprite.configure(champ_base, 64.0, ["left", "right"], 1.35,
+				Color.WHITE.lerp(body_color, 0.20))
 		return
 	if not _entry.is_empty() or display_name != "Cultivator Dummy":
-		_sprite.configure(_human_base(root))
+		var foe_base := _human_base(root)
+		var foe_elite := _elite_base(foe_base)
+		if foe_elite != "":
+			_sprite.configure(foe_elite, 128.0, ["left", "right"], 1.0)
+		else:
+			_sprite.configure(foe_base)
 		return
 	_sprite.configure("")
+
+
+## The elite-size set for a body, or "" when this body does not rate
+## one or the set was never drawn (W22). Elite bodies are the ones the
+## world already marks: bosses, elite-flagged and elite / rare /
+## champion tier foes, and Alpha / Ancient beasts. The elite canvas
+## is 128px with the actor drawn at ~1.7x, so the caller configures
+## frame_size 128 at scale 1.0 — the size lives in the art, and the
+## standard path's tier scale multipliers must not stack on top.
+func _elite_base(base: String) -> String:
+	var qualified := is_boss or is_elite \
+		or monster_tier in ["elite", "rare", "champion"] \
+		or (is_beast and Beasts.rank_name(beast_rank) in ["Alpha", "Ancient"])
+	if not qualified:
+		return ""
+	var elite := base + "_elite"
+	return elite if ResourceLoader.exists(elite + "_idle_s.png") else ""
 
 
 func _human_base(root: String) -> String:

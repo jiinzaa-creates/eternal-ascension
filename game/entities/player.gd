@@ -648,7 +648,7 @@ func _present_sprite() -> void:
 		var bases := appearance_bases()
 		_sprite.configure(String(bases["base"]), 64.0, ["left", "right"], 1.0, Color.WHITE,
 			false, String(bases["hair"]), String(bases["skin"]))
-	_sprite.present(_facing, animator, _move_ratio(), _attack_state)
+	_sprite.present(_facing, animator, _move_ratio(), _attack_state, _attack_overall_ratio())
 	# The hurt flash reaches the textured body too (W19): the drawn
 	# body's red repaint never touched the sprite, so a hit on a
 	# textured player showed only in the HP bar.
@@ -679,6 +679,26 @@ func _attack_swing() -> float:
 		return 0.0
 	var ratio := 1.0 - clampf(_attack_timer / maxf(0.001, _attack_phase_total), 0.0, 1.0)
 	return Animator.attack_swing(_attack_state, ratio)
+
+
+## Progress through the whole swing, 0..1 across startup / active /
+## recovery (W22): the sprite's fluid attack frames key off this, so
+## anticipation plays during startup, the strike frame owns the
+## active phase, and follow-through / recovery close it out. The
+## phase windows are presentation bands only — hit resolution still
+## runs on Combat's own phase timing, untouched.
+func _attack_overall_ratio() -> float:
+	if _attack_state == "idle":
+		return -1.0
+	var frac := clampf(1.0 - _attack_timer / maxf(0.001, _attack_phase_total), 0.0, 1.0)
+	match _attack_state:
+		"startup":
+			return lerpf(0.0, 0.35, frac)
+		"active":
+			return lerpf(0.35, 0.60, frac)
+		"recovery":
+			return lerpf(0.60, 1.0, frac)
+	return -1.0
 
 
 func _physics_process(delta: float) -> void:

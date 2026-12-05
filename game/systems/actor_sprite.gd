@@ -124,7 +124,13 @@ func clear_flash() -> void:
 ## active / recovery): an attack with anticipation and follow-through
 ## frames shows them, sequenced by the same frame data that decides
 ## when the blow lands; a set without them keeps the strike frame.
-func present(facing: Vector2, anim: Animator, speed_ratio: float, attack_phase: String = "") -> void:
+## `attack_ratio` (W22 fluid animation) is the caller's progress
+## through the whole swing, 0..1, or -1 when the caller cannot say:
+## with it, a five-frame set plays anticipation -> windup -> strike
+## -> follow-through -> recovery across the swing. Presentation only:
+## the ratio never feeds back into when a blow lands.
+func present(facing: Vector2, anim: Animator, speed_ratio: float, attack_phase: String = "",
+		attack_ratio: float = -1.0) -> void:
 	if not _active:
 		return
 	if facing.length() > 0.01:
@@ -136,24 +142,22 @@ func present(facing: Vector2, anim: Animator, speed_ratio: float, attack_phase: 
 	scale = (pose["squash"] as Vector2) * _scale_base
 	match anim.state:
 		"attack":
-			var suffix := ""
-			if attack_phase == "startup":
-				suffix = "windup"
-			elif attack_phase == "recovery":
-				suffix = "recover"
-			if suffix != "" and not _exists(_base, "attack_" + dir + "_" + suffix):
-				suffix = ""
-			_apply("attack", dir, suffix)
+			_apply("attack", dir, _attack_suffix(dir, attack_phase, attack_ratio))
 		"walk", "run", "sprint":
-			var swing := sin(anim.time * float(RATES[anim.state]))
-			if _stride[0] == "a":
-				_apply("walk", dir, _stride[0] if swing >= 0.0 else _stride[1])
-			elif swing > 0.5:
-				_apply("walk", dir, "left")
-			elif swing < -0.5:
-				_apply("walk", dir, "right")
+			var numbered := _numbered_count("walk", dir)
+			if numbered > 0:
+				var step := int(anim.time * float(RATES[anim.state])) % numbered
+				_apply("walk", dir, str(step + 1))
 			else:
-				_apply("walk", dir, "pass")
+				var swing := sin(anim.time * float(RATES[anim.state]))
+				if _stride[0] == "a":
+					_apply("walk", dir, _stride[0] if swing >= 0.0 else _stride[1])
+				elif swing > 0.5:
+					_apply("walk", dir, "left")
+				elif swing < -0.5:
+					_apply("walk", dir, "right")
+				else:
+					_apply("walk", dir, "pass")
 		"hurt", "stagger":
 			_apply("hurt", dir, "")
 		"cast":
@@ -163,7 +167,64 @@ func present(facing: Vector2, anim: Animator, speed_ratio: float, attack_phase: 
 		"dodge":
 			_apply("dodge", dir, "")
 		_:
-			_apply("idle", dir, "")
+			var idle_frames := _numbered_count("idle", dir)
+			if idle_frames > 1:
+				var breath := int(anim.time * 2.5) % idle_frames
+				_apply("idle", dir, "" if breath == 0 else str(breath + 1))
+			else:
+				_apply("idle", dir, "")
+
+
+## The attack frame suffix for this swing beat. With a ratio, the
+## five fluid frames map onto the swing in bands; each band degrades
+## toward the strike frame when a set lacks the richer frames, so a
+## two-frame founder set and a five-frame fluid set both read right.
+## Without a ratio the caller's phase names the frame, as before.
+func _attack_suffix(dir: String, phase: String, ratio: float) -> String:
+	if ratio >= 0.0:
+		var bands: Array = []
+		if ratio < 0.18:
+			bands = ["anticipation", "windup", ""]
+		elif ratio < 0.42:
+			bands = ["windup", ""]
+		elif ratio < 0.58:
+			bands = [""]
+		elif ratio < 0.80:
+			bands = ["follow", "recover", ""]
+		else:
+			bands = ["recover", ""]
+		for b in bands:
+			if b == "" or _exists(_base, "attack_" + dir + "_" + b):
+				return b
+		return ""
+	var suffix := ""
+	if phase == "startup":
+		suffix = "windup"
+	elif phase == "recovery":
+		suffix = "recover"
+	if suffix != "" and not _exists(_base, "attack_" + dir + "_" + suffix):
+		suffix = ""
+	return suffix
+
+
+## How many numbered fluid frames a set carries for (kind, dir).
+## Walk frames are numbered from 1 (`_walk_e_1`); idle frame 1 is the
+## plain frame and its cycle continues at `_idle_e_2`. The count stops
+## at the first gap, so a partial set cycles only what truly exists.
+func _numbered_count(kind: String, dir: String) -> int:
+	var key := "n:" + kind + ":" + dir
+	if _cache.has(key):
+		return int(_cache[key])
+	var count := 0
+	if kind == "walk":
+		while count < 8 and _exists(_base, "walk_" + dir + "_" + str(count + 1)):
+			count += 1
+	else:
+		count = 1
+		while count < 8 and _exists(_base, "idle_" + dir + "_" + str(count + 1)):
+			count += 1
+	_cache[key] = count
+	return count
 
 
 static func _dir_of(f: Vector2) -> String:

@@ -92,6 +92,7 @@ func _ready() -> void:
 	_combat_feel_tests()
 	_telegraph_recolour_tests()
 	_world_ledger_tests()
+	_fluid_animation_tests()
 	_known_blemishes_tests()
 	_biome_tests()
 	_economy_tests()
@@ -12945,6 +12946,80 @@ func _world_ledger_tests() -> void:
 	check(Game.world_ledger.is_empty(),
 		"W20 save: a save with no ledger key loads as a quiet world")
 	Game.world_ledger = ledger_before
+
+
+func _fluid_animation_tests() -> void:
+	print("[fluid animation] five-frame attacks, numbered walks, breathing idles, elite seam (W22)")
+	var wolf := "res://assets/art-studio/assets/characters/companions/companion_spirit_wolf"
+	var spr := ActorSprite.new()
+	spr.configure(wolf, 64.0, ["a", "b"])
+	check(spr.is_active(), "W22 fluid: the spirit wolf set activates")
+	var anim := Animator.new()
+	anim.state = "attack"
+	# The ratio bands play the fluid frames across one swing.
+	spr.present(Vector2.RIGHT, anim, 0.0, "startup", 0.05)
+	var anticipation := spr.texture
+	spr.present(Vector2.RIGHT, anim, 0.0, "active", 0.50)
+	var strike := spr.texture
+	spr.present(Vector2.RIGHT, anim, 0.0, "recovery", 0.68)
+	var follow := spr.texture
+	spr.present(Vector2.RIGHT, anim, 0.0, "recovery", 0.92)
+	var recover := spr.texture
+	check(anticipation != null and strike != null and follow != null and recover != null,
+		"W22 fluid: every swing band shows a frame")
+	check(anticipation != strike and strike != follow and follow != recover,
+		"W22 fluid: anticipation, strike, follow-through and recovery are distinct frames")
+	check(strike == (load(wolf + "_attack_e.png") as Texture2D),
+		"W22 fluid: the strike band shows the set's own strike frame")
+	check(anticipation == (load(wolf + "_attack_e_anticipation.png") as Texture2D),
+		"W22 fluid: the opening band shows the anticipation frame")
+	# Without a ratio, the caller's phase names the frame, as before.
+	spr.present(Vector2.RIGHT, anim, 0.0, "startup", -1.0)
+	check(spr.texture == (load(wolf + "_attack_e_windup.png") as Texture2D),
+		"W22 fluid: without a ratio, startup still shows the windup frame")
+	# The idle breathes through its numbered frames.
+	anim.state = "idle"
+	anim.time = 0.0
+	spr.present(Vector2.RIGHT, anim, 0.0)
+	var idle_first := spr.texture
+	anim.time = 0.45
+	spr.present(Vector2.RIGHT, anim, 0.0)
+	check(spr.texture != idle_first and spr.texture == (load(wolf + "_idle_e_2.png") as Texture2D),
+		"W22 fluid: the idle breathes into its second frame")
+	# The walk advances through numbered gait frames.
+	anim.state = "walk"
+	anim.time = 0.0
+	spr.present(Vector2.RIGHT, anim, 1.0)
+	check(spr.texture == (load(wolf + "_walk_e_1.png") as Texture2D),
+		"W22 fluid: the walk opens on numbered frame 1")
+	anim.time = 0.30
+	spr.present(Vector2.RIGHT, anim, 1.0)
+	check(spr.texture == (load(wolf + "_walk_e_3.png") as Texture2D),
+		"W22 fluid: the gait advances through the numbered frames")
+	# A direction with no numbered walk keeps the legacy stride pair.
+	anim.time = 0.0
+	spr.present(Vector2.DOWN, anim, 1.0)
+	check(spr.texture == (load(wolf + "_walk_s_1.png") as Texture2D),
+		"W22 fluid: south walk uses its numbered frames too")
+	spr.free()
+	# The elite seam: an Alpha moonfang wears the elite-size set; an
+	# Adult of the same species keeps the standard set.
+	var alpha := Dummy.new()
+	alpha.species_id = "beast.moonfang"
+	alpha.is_beast = true
+	alpha.beast_rank = 2
+	alpha._refresh_sprite()
+	check(String(alpha.get("_sprite").get("_base")).ends_with("companion_spirit_wolf_elite"),
+		"W22 elite: an Alpha moonfang loads the elite-size set")
+	var adult := Dummy.new()
+	adult.species_id = "beast.moonfang"
+	adult.is_beast = true
+	adult.beast_rank = 1
+	adult._refresh_sprite()
+	check(String(adult.get("_sprite").get("_base")).ends_with("companion_spirit_wolf"),
+		"W22 elite: an Adult moonfang keeps the standard set")
+	alpha.free()
+	adult.free()
 
 
 func _known_blemishes_tests() -> void:
