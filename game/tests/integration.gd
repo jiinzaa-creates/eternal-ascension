@@ -344,6 +344,72 @@ func _run() -> void:
 		"W19: a heavy blow flinches the camera (trauma %f)" % main.camera_rig.trauma)
 	player.hp = player.hp_max
 
+	# --- surface the simulation: the world remembers (W20) ------------------
+	# The ledger, read back through the ordinary surfaces: the
+	# hall door's board, a townsfolk's mouth, the shop's title —
+	# and the settle itself, feeding the ledger it never had.
+	var w20_snap := Game.to_dict()
+	var w20_day := Clock.day
+	Game.world_ledger = WorldLedger.record([], Clock.day, "fallen",
+		"The Ember Court is broken and absorbed by the Stone Garden. Its gate stands empty.",
+		"The Ember Court", "The Stone Garden")
+	Game.world_ledger = WorldLedger.record(Game.world_ledger, Clock.day, "pact",
+		"The Azure Cloud and the Stone Garden swear a pact of mutual aid.",
+		"The Azure Cloud", "The Stone Garden")
+	Game.world_ledger = WorldLedger.record(Game.world_ledger, Clock.day, "war",
+		"The Ember Court and the Hollow Choir pass from feud to open war.",
+		"The Ember Court", "The Hollow Choir")
+	var w20_hall_door := _find_interactable(main.interactables, "door.sect_hall")
+	check(w20_hall_door != null, "W20: the capital's hall door stands")
+	if w20_hall_door != null:
+		main._use_building_door(w20_hall_door)
+		check(main.hall_board_open, "W20: the hall door opens the board, not a lone line")
+		check(not player.is_physics_processing(), "W20: the board freezes the player")
+		check(main.hall_board_title() == String(Sects.local_sect().get("name", "")),
+			"W20: the capital's board speaks for the local house (%s)" % main.hall_board_title())
+		check(main.hall_board_subtitle() == main._hall_line("capital"),
+			"W20: the board's greeting is the line the door always spoke")
+		var w20_rows: Array = main.hall_board_rows()
+		check(not w20_rows.is_empty()
+			and String((w20_rows[0] as Dictionary).get("label", "")).contains("disciples on the rolls"),
+			"W20: the board's upper half is the house's standing, read from the living state")
+		var w20_ledger_rows: Array = main.hall_board_ledger_rows()
+		check(w20_ledger_rows.size() == 3
+			and String((w20_ledger_rows[0] as Dictionary).get("text", "")).contains("open war"),
+			"W20: the board's lower half is the ledger, newest first")
+		main._close_hall_board()
+		check(not main.hall_board_open and player.is_physics_processing(),
+			"W20: closing the board returns the player to the world")
+	# A mouth repeats the freshest word: across the settlement's
+	# speakers, the deterministic pick lands on ledger talk.
+	var w20_heard := false
+	for w20_npc_value in main.npcs:
+		var w20_line: String = main._lead_line(w20_npc_value as Npc)
+		if w20_line.contains("fell to The Stone Garden") or w20_line.contains("have sworn a pact") \
+				or w20_line.contains("at open war now"):
+			w20_heard = true
+	check(w20_heard, "W20: a townsfolk repeats the ledger's freshest word")
+	# The shop title gains the stall's own state: drain the
+	# active merchant in his ledger and the title says so.
+	var w20_occurrence: Dictionary = Game.occurrence
+	Game.occurrence = {}
+	Game.market_ledgers = MarketLedger.record(Game.market_ledgers,
+		main._active_merchant_id(), Clock.day, 400)
+	check(main._shop_title().contains("this stall runs dry"),
+		"W20: a stall traded dry says so in the shop's title (%s)" % main._shop_title())
+	Game.occurrence = w20_occurrence
+	# The settle feeds the ledger: thirty days of world, and
+	# the world's word is longer than it was.
+	var w20_ledger_size := Game.world_ledger.size()
+	Clock.day = int(Game.sect_world.get("day", w20_day)) + 30
+	main._check_sect_world()
+	main._check_settlement_world()
+	check(Game.world_ledger.size() > w20_ledger_size,
+		"W20: thirty days of settling leave word in the ledger (%d -> %d)"
+		% [w20_ledger_size, Game.world_ledger.size()])
+	Clock.day = w20_day
+	Game.from_dict(w20_snap)
+
 	# --- province and settlement --------------------------------------------
 	check(main.chunks.chunk_count() == 25, "a ring of chunks streams around the player (%d)" % main.chunks.chunk_count())
 	check(main.npcs.size() >= 15, "the settlement is populated with 15+ NPCs (%d)" % main.npcs.size())

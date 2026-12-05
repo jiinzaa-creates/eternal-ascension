@@ -182,6 +182,10 @@ var _story_day := 0
 var chronicle_open := false
 ## The faction screen: who stands where with whom, and what that buys.
 var factions_open := false
+## The hall board (W20): a hall's standing and the world's
+## recent word, opened by the hall door.
+var hall_board_open := false
+var hall_board_site := ""
 ## The Sect window: the seven sect screens are tabs of one window (the
 ## Cultivator's Record pattern) — one open state, one tab, one freeze, one
 ## input branch. The per-screen flags below are read-only views of that
@@ -1308,7 +1312,7 @@ func _apply_origin() -> void:
 ## world-input gate below refuses to tick behind.
 func _modal_active() -> bool:
 	return (world_map != null and world_map.visible) or shop_open or travel_open or bars_open or gear_open \
-			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sect_open \
+			or alchemy_open or captives_open or companions_open or chronicle_open or hall_board_open or factions_open or sect_open \
 			or narrative_open or forge_open or storage_open \
 			or _name_edit != null \
 			or endgame_open or record_open or debug_open or dialogue_open or character_open or cultivation_open or meridian_open or method_open or breakthrough_open or save_open or settings_open or menu_open
@@ -1364,7 +1368,7 @@ func _process(delta: float) -> void:
 	# The continent map is a reading screen: it freezes play instead of letting
 	# the player walk blind behind an opaque overlay.
 	if (world_map != null and world_map.visible) or shop_open or travel_open or bars_open or gear_open \
-			or alchemy_open or captives_open or companions_open or chronicle_open or factions_open or sect_open \
+			or alchemy_open or captives_open or companions_open or chronicle_open or hall_board_open or factions_open or sect_open \
 			or narrative_open or forge_open or storage_open \
 			or _name_edit != null \
 			or endgame_open or record_open or debug_open or dialogue_open or character_open or cultivation_open or meridian_open or method_open or breakthrough_open or save_open or settings_open or menu_open:
@@ -1710,6 +1714,8 @@ func _close_modals(except: String = "") -> void:
 		_close_companions()
 	if except != "chronicle" and chronicle_open:
 		_close_chronicle()
+	if except != "hall_board" and hall_board_open:
+		_close_hall_board()
 	if except != "factions" and factions_open:
 		_close_factions()
 	if except != "sect" and sect_open:
@@ -1906,11 +1912,19 @@ func _shop_title() -> String:
 	if shop_kind == "black":
 		return "Black Market — the fence pays a premium, and asks nothing"
 	var auction_note := " · Auction today" if Auctions.is_auction_day(Clock.day) else ""
+	# The stall's own state, beside the region's standing note
+	# (W20): the factor the price law charges this merchant
+	# today, read aloud by the same ledger that sets it.
+	var stall := MarketLedger.stall_note(
+		MarketLedger.local_factor(Game.market_ledgers, _active_merchant_id(), Clock.day,
+			_caravan_in_region(_region_now)),
+		_caravan_in_region(_region_now))
+	var stall_note := " · " + stall if stall != "" else ""
 	var region := Continent.region_by_index(continent, _region_now)
 	if bool(region.get("capital", false)):
-		return "Azure Cloud Market — Merchant · %s%s" % [Economy.region_price_note(_region_now), auction_note]
+		return "Azure Cloud Market — Merchant · %s%s%s" % [Economy.region_price_note(_region_now), stall_note, auction_note]
 	var place := String(region.get("name", "Nameless"))
-	return "%s Market — Merchant · %s%s" % [place, Economy.region_price_note(_region_now), auction_note]
+	return "%s Market — Merchant · %s%s%s" % [place, Economy.region_price_note(_region_now), stall_note, auction_note]
 
 
 ## What the open merchant pays for a stack: the one sell curve,
@@ -2249,7 +2263,7 @@ func _use_building_door(node: Interactable) -> void:
 		"gather":
 			_gather_fields(node.door_site)
 		"hall":
-			Bus.toast.emit(_hall_line(node.door_site))
+			_open_hall_board(node.door_site)
 
 
 ## The dorms' bargain: sleep is free, but nobody mends your gear.
@@ -2305,6 +2319,121 @@ func _hall_line(site: String) -> String:
 		return "%s — Master %s. %s" % [String(sect.get("name", site)), master,
 			String(sect.get("philosophy", ""))]
 	return "The hall is quiet."
+
+
+## The hall board (W20): the door that once spoke the one
+## line above now opens the board the line was drawn from —
+## this house's standing, read from the living state, and
+## the world's recent word, read from the ledger.
+func _open_hall_board(site: String) -> void:
+	if player == null:
+		return
+	_close_modals("hall_board")
+	hall_board_site = site
+	hall_board_open = true
+	player.set_physics_process(false)
+	player.set_process(false)
+
+
+func _close_hall_board() -> void:
+	if not hall_board_open:
+		return
+	hall_board_open = false
+	if player != null:
+		player.set_physics_process(true)
+		player.set_process(true)
+
+
+func hall_board_title() -> String:
+	if hall_board_site == "capital":
+		return String(Sects.local_sect().get("name", "Azure Cloud"))
+	if hall_board_site.begins_with("town."):
+		var index := int(hall_board_site.get_slice(".", 1))
+		for spec in town_specs:
+			if int(spec.get("region_index", -1)) == index:
+				return String(spec.get("name", "Town"))
+		return "Town"
+	if hall_board_site.begins_with("sect."):
+		return String(Sects.sect(hall_board_site).get("name", hall_board_site))
+	if hall_board_site.begins_with("founded."):
+		return String(Game.player_sect.get("name", "Your sect"))
+	return "The Hall"
+
+
+## A house's standing, in the seat page's own facts: the
+## rolls, the quarrels, the works. Assembled from the living
+## SectWorld state for whichever house the board belongs to.
+func _hall_house_rows(sect_id: String) -> Array:
+	var rows: Array = []
+	var entry: Dictionary = (Game.sect_world.get("sects", {}) as Dictionary).get(sect_id, {})
+	if entry.is_empty():
+		return rows
+	var war_names := _sect_names(SectWorld.warring_with(Game.sect_world, sect_id))
+	var pact_names := _sect_names(SectWorld.pacts_with(Game.sect_world, sect_id))
+	var feud_names := _sect_names(SectWorld.feuding_with(Game.sect_world, sect_id))
+	rows.append({"label": "Strength %d · treasury %d · %d disciples on the rolls" % [
+			int(entry.get("strength", 0)), int(entry.get("treasury", 0)),
+			int(entry.get("members", 0))],
+		"detail": ("This house is broken; its gate stands empty." if SectWorld.is_fallen(Game.sect_world, sect_id)
+			else ("At war with %s — the roads to this gate are watched." % war_names) if war_names != "none"
+			else ("Sworn in pact with %s." % pact_names) if pact_names != "none"
+			else ("At feud with %s — the gates are watched." % feud_names) if feud_names != "none"
+			else "No open feud. The house keeps its own counsel.")})
+	var works: Array = entry.get("facilities", [])
+	var works_line := "No great works yet — the yards are as they were."
+	if not works.is_empty():
+		var names: Array = []
+		for work in works:
+			names.append(SectWorld.facility_name(String(work)))
+		works_line = "Works: %s" % ", ".join(names)
+	rows.append({"label": works_line,
+		"detail": "What a house builds with its surplus, it keeps."})
+	return rows
+
+
+## The board's subtitle: the very line the door used to
+## speak, kept as the board's greeting.
+func hall_board_subtitle() -> String:
+	return _hall_line(hall_board_site)
+
+
+## The board's upper half: the house (or town) this hall
+## speaks for. Towns report their living state in numbers
+## beside the words the door always used.
+func hall_board_rows() -> Array:
+	if hall_board_site == "capital":
+		return _hall_house_rows(String(Sects.local_sect().get("id", "")))
+	if hall_board_site.begins_with("sect."):
+		return _hall_house_rows(hall_board_site)
+	if hall_board_site.begins_with("founded."):
+		return _hall_house_rows(SectWorld.PLAYER_ID)
+	if hall_board_site.begins_with("town."):
+		var rows: Array = []
+		var index := int(hall_board_site.get_slice(".", 1))
+		for spec in town_specs:
+			if int(spec.get("region_index", -1)) == index:
+				var region := Continent.region_by_index(continent, index)
+				var record := SettlementState.record_for(Game.settlement_states,
+					SettlementState.id_for_region(region))
+				if record.is_empty():
+					return rows
+				rows.append({"label": "Prosperity %d · safety %d" % [
+						int(record.get("prosperity", 0)), int(record.get("safety", 0))],
+					"detail": SettlementState.state_line(record)})
+				var crisis: Dictionary = record.get("crisis", {})
+				if not crisis.is_empty():
+					rows.append({"label": "%s takes hold here." % String(
+							SettlementState.KIND_NAMES.get(String(crisis.get("kind", "")), "Trouble")),
+						"detail": "%d days left, unless relieved." % int(crisis.get("days_left", 0))})
+				return rows
+		return rows
+	return []
+
+
+## The board's lower half: the world's recent word, newest
+## first — the ledger the sims now keep (W20).
+func hall_board_ledger_rows() -> Array:
+	return WorldLedger.recent(Game.world_ledger, 8)
 
 
 func _rest_at_inn() -> void:
@@ -4540,6 +4669,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		return
 
+	if hall_board_open:
+		if event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
+			_close_hall_board()
+		return
+
 	if chronicle_open:
 		if event.is_action_pressed("open_chronicle") or event.is_action_pressed("interact") \
 				or event.is_action_pressed("ui_cancel"):
@@ -5167,6 +5301,12 @@ func _lead_line(npc: Npc) -> String:
 			leads.append("Bandits hold the %s in %s, and no one has broken them." % [
 				String((site as Dictionary).get("name", "stronghold")),
 				String((site as Dictionary).get("region_name", "the wilds"))])
+	# And the talk of the world itself (W20): the freshest
+	# entries in the ledger, repeated in the sim's own terms.
+	# An empty ledger adds nothing — the mouth falls back to
+	# the leads it always had.
+	for gossip in WorldLedger.gossip_candidates(Game.world_ledger):
+		leads.append(String(gossip))
 	if leads.is_empty():
 		return ""
 	var pick := absi(Clock.day * 31 + npc.npc_id.hash()) % leads.size()
@@ -6284,6 +6424,10 @@ func _check_sect_world() -> void:
 			Game.sect_world["sects"] = world_sects
 	var result := SectWorld.settle_days(Game.sect_world, Clock.day, Game.world_seed)
 	Game.sect_world = result["state"]
+	# The world remembers what it said (W20): the settle's
+	# structured notices join the ledger before the toasts fade.
+	Game.world_ledger = WorldLedger.record_many(Game.world_ledger, Clock.day,
+		result.get("notices", []))
 	var events: Array = result.get("events", [])
 	for i in mini(2, events.size()):
 		Bus.toast.emit("Word from the jianghu — %s" % String(events[i]))
@@ -6302,6 +6446,10 @@ func _check_settlement_world() -> void:
 		Game.settlement_states = SettlementState.sanitize(Game.settlement_states, Clock.day, continent, Game.world_seed)
 	var result := SettlementState.settle_days(Game.settlement_states, Clock.day, Game.world_seed, continent, Game.faction_world)
 	Game.settlement_states = result["state"]
+	# A town's troubles are the world's news too (W20).
+	for event_value in (result.get("events", []) as Array):
+		Game.world_ledger = WorldLedger.record(Game.world_ledger, Clock.day,
+			"crisis", String(event_value))
 	for i in mini(2, (result.get("events", []) as Array).size()):
 		Bus.toast.emit("Word from the jianghu — %s" % String((result["events"] as Array)[i]))
 
@@ -12661,6 +12809,9 @@ func _refresh_world_event(announce: bool, saved: Variant = null) -> void:
 	var current_id := String(world_event.get("id", ""))
 	if current_id != "" and current_id != previous_id:
 		Bus.toast.emit("A tiding sweeps the market: %s." % String(world_event.get("name", "a strange day")))
+		Game.world_ledger = WorldLedger.record(Game.world_ledger, Clock.day, "tiding",
+			"A tiding sweeps the market: %s." % String(world_event.get("name", "a strange day")),
+			String(world_event.get("name", "")))
 		# A rare day teaches what quiet days cannot (M28).
 		if player != null:
 			player.gain_comprehension(5.0, "event")

@@ -164,6 +164,10 @@ var ecology: Dictionary = {}
 var stronghold_states: Dictionary = {}
 var market_ledgers: Dictionary = {}
 var deed_memory: Dictionary = {}
+## The world's own memory (W20): the last major events the
+## sims spoke aloud, kept so halls and townsfolk can repeat
+## them after the toast fades.
+var world_ledger: Array = []
 ## The occurrence running in the world right now, if any.
 var occurrence: Dictionary = {}
 var sect_lobbies: Dictionary = {}
@@ -257,6 +261,7 @@ func new_run(seed_value: int = 0) -> void:
 	stronghold_states = {}
 	market_ledgers = {}
 	deed_memory = {}
+	world_ledger = []
 	occurrence = {}
 	sect_lobbies = {}
 	sect_seat_won = {}
@@ -402,6 +407,7 @@ func to_dict() -> Dictionary:
 		"stronghold_states": stronghold_states.duplicate(true),
 		"market_ledgers": market_ledgers.duplicate(true),
 		"deed_memory": deed_memory.duplicate(true),
+		"world_ledger": world_ledger.duplicate(true),
 		"occurrence": occurrence.duplicate(true),
 		"sect_lobbies": sect_lobbies.duplicate(true),
 		"sect_seat_won": sect_seat_won.duplicate(true),
@@ -517,6 +523,7 @@ func from_dict(data: Dictionary) -> void:
 	market_ledgers = (ledger_value as Dictionary).duplicate(true) if typeof(ledger_value) == TYPE_DICTIONARY else {}
 	var deed_value: Variant = data.get("deed_memory", {})
 	deed_memory = (deed_value as Dictionary).duplicate(true) if typeof(deed_value) == TYPE_DICTIONARY else {}
+	world_ledger = WorldLedger.sanitize(data.get("world_ledger", []))
 	occurrence = Occurrences.sanitize(data.get("occurrence", {}))
 	sect_lobbies = {}
 	var raw_lobbies: Dictionary = data.get("sect_lobbies", {})

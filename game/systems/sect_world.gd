@@ -273,18 +273,30 @@ static func _income(sect: Dictionary) -> int:
 static func settle_days(state: Dictionary, to_day: int, world_seed: int) -> Dictionary:
 	var next := state.duplicate(true)
 	var events: Array = []
+	var notices: Array = []
 	var from_day := int(next.get("day", to_day))
 	if to_day <= from_day:
-		return {"state": next, "events": events}
+		return {"state": next, "events": events, "notices": notices}
 	for day in range(from_day + 1, to_day + 1):
-		_settle_day(next, day, world_seed, events)
+		_settle_day(next, day, world_seed, events, notices)
 	next["day"] = to_day
 	while events.size() > 6:
 		events.pop_front()
-	return {"state": next, "events": events}
+		if not notices.is_empty():
+			notices.pop_front()
+	return {"state": next, "events": events, "notices": notices}
 
 
-static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Array) -> void:
+## A spoken event, remembered structurally (W20): the same
+## sentence the toast carries, plus the kind and the names it
+## turns on, so the world ledger can keep it after the toast
+## fades. The sentence is read back out of the events array —
+## the two records can never disagree.
+static func _note(notices: Array, events: Array, kind: String, a: String, b: String) -> void:
+	notices.append({"kind": kind, "text": String(events[events.size() - 1]), "a": a, "b": b})
+
+
+static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Array, notices: Array) -> void:
 	var sects: Dictionary = state["sects"]
 	for value in Sects.sects():
 		var sect: Dictionary = value
@@ -339,6 +351,8 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 					(state["feud_days"] as Dictionary).erase(feud_key)
 					events.append("%s and %s pass from feud to open war." % [
 						String(Sects.sect(a).get("name", a)), String(Sects.sect(b).get("name", b))])
+					_note(notices, events, "war",
+						String(Sects.sect(a).get("name", a)), String(Sects.sect(b).get("name", b)))
 					continue
 				for id in pair:
 					if sects.has(id):
@@ -354,11 +368,15 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 					(state["feud_days"] as Dictionary).erase(a + "|" + b)
 					events.append("%s and %s call a truce; the feud cools." % [
 						String(Sects.sect(a).get("name", a)), String(Sects.sect(b).get("name", b))])
+					_note(notices, events, "truce",
+						String(Sects.sect(a).get("name", a)), String(Sects.sect(b).get("name", b)))
 			elif r.randf() < FEUD_IGNITE * _ignite_scale(state, a, b):
 				if not bool((sects[a] as Dictionary).get("fallen", false)) and not bool((sects[b] as Dictionary).get("fallen", false)):
 					feuds.append(pair)
 					events.append("%s and %s are at feud — old rivalry, new blood." % [
 						String(Sects.sect(a).get("name", a)), String(Sects.sect(b).get("name", b))])
+					_note(notices, events, "feud",
+						String(Sects.sect(a).get("name", a)), String(Sects.sect(b).get("name", b)))
 	state["feuds"] = feuds
 	# The founder's hall keeps its own quarrels (W10): houses
 	# whose relations freeze past the line can feud with it,
@@ -383,6 +401,8 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 					(state["feud_days"] as Dictionary).erase(feud_key)
 					events.append("%s and %s pass from feud to open war." % [
 						display_name(state, String(pair[0])), display_name(state, String(pair[1]))])
+					_note(notices, events, "war",
+						display_name(state, String(pair[0])), display_name(state, String(pair[1])))
 					continue
 				for id in pair:
 					var entry: Dictionary = sects[id]
@@ -394,10 +414,14 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 					(state["feud_days"] as Dictionary).erase(feud_key)
 					events.append("%s and %s call a truce; the feud cools." % [
 						display_name(state, String(pair[0])), display_name(state, String(pair[1]))])
+					_note(notices, events, "truce",
+						display_name(state, String(pair[0])), display_name(state, String(pair[1])))
 			elif relation_of(state, PLAYER_ID, other) <= -40 and r.randf() < FEUD_IGNITE:
 				player_feuds.append(pair)
 				events.append("%s and %s are at feud — the new hall is tested." % [
 					display_name(state, other), display_name(state, PLAYER_ID)])
+				_note(notices, events, "feud",
+					display_name(state, other), display_name(state, PLAYER_ID))
 		state["feuds"] = player_feuds
 	# Wars: heavier bleeding, rare truces, and decision - a
 	# broken house is absorbed by the one still standing.
@@ -436,6 +460,8 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 				ended_wars.append(pair)
 				events.append("%s breaks against the walls of %s and withdraws. The gate stands." % [
 					display_name(state, winner), display_name(state, loser)])
+				_note(notices, events, "held",
+					display_name(state, winner), display_name(state, loser))
 			else:
 				var lost: Dictionary = sects[loser]
 				var won: Dictionary = sects[winner]
@@ -450,10 +476,14 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 				ended_wars.append(pair)
 				events.append("%s is broken and absorbed by %s. Its gate stands empty." % [
 					String(Sects.sect(loser).get("name", loser)), String(Sects.sect(winner).get("name", winner))])
+				_note(notices, events, "fallen",
+					String(Sects.sect(loser).get("name", loser)), String(Sects.sect(winner).get("name", winner)))
 		elif r.randf() < 0.02:
 			ended_wars.append(pair)
 			events.append("%s and %s lay down their arms, both too bled to go on." % [
 				String(Sects.sect(a).get("name", a)), String(Sects.sect(b).get("name", b))])
+			_note(notices, events, "truce",
+				String(Sects.sect(a).get("name", a)), String(Sects.sect(b).get("name", b)))
 	for pair in ended_wars:
 		wars.erase(pair)
 	state["wars"] = wars
@@ -488,6 +518,8 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 				sects[victim] = entry
 				events.append("An elder of %s falls to an unseen blade. The jianghu whispers %s." % [
 					String(Sects.sect(victim).get("name", victim)), String(Sects.sect(suspect).get("name", suspect))])
+				_note(notices, events, "assassination",
+					String(Sects.sect(victim).get("name", victim)), String(Sects.sect(suspect).get("name", suspect)))
 
 	# Allies hold each other up.
 	for value in Sects.sects():
@@ -522,6 +554,8 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 				(state["pacts"] as Array).append([a, b])
 				events.append("%s and %s swear a pact of mutual aid." % [
 					String(Sects.sect(a).get("name", a)), String(Sects.sect(b).get("name", b))])
+				_note(notices, events, "pact",
+					String(Sects.sect(a).get("name", a)), String(Sects.sect(b).get("name", b)))
 	# Development: a house sitting on surplus raises the next
 	# of its great works and pays for it from the treasury.
 	for value in Sects.sects():
@@ -546,6 +580,7 @@ static func _settle_day(state: Dictionary, day: int, world_seed: int, events: Ar
 		entry["facilities"] = built
 		sects[id] = entry
 		events.append("%s raises a %s." % [String(sect.get("name", id)), String(next_work["name"])])
+		_note(notices, events, "work", String(sect.get("name", id)), String(next_work["name"]))
 	state["sects"] = sects
 	# Relations breathe (W10): quarrels cool the blood, wars
 	# cool it faster, pacts warm it, and old history pulls

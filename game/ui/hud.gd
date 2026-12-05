@@ -273,6 +273,7 @@ func _draw() -> void:
 	draw_debug_screen(player)
 	draw_dialogue_panel(player)
 	draw_chronicle(player)
+	draw_hall_board(player)
 	draw_factions(player)
 	draw_sect_window(player)
 	draw_narrative(player)
@@ -562,6 +563,54 @@ func draw_chronicle(player: Player) -> void:
 		_text(Vector2(x + 24.0, cursor), _fit(Stories.offer_text(offer), 11, w - 48.0), 11, Color("#b8d8c0"))
 		cursor += 18.0
 	_text(Vector2(x + 24.0, y + h - 26.0), "J / E / ESC — close", 11, Color("#7b8b94"))
+
+
+## The hall board (W20): the house's standing above, the
+## world's recent word below — the ledger read where the
+## hall door used to speak one line.
+func draw_hall_board(player: Player) -> void:
+	if not bool(host.hall_board_open):
+		return
+	var view := size
+	draw_rect(Rect2(Vector2.ZERO, view), Color("#06080a", 0.86))
+	var _pr := _page_rect(860.0, 560.0)
+	var w := _pr.size.x
+	var h := _pr.size.y
+	var x := _pr.position.x
+	var y := _pr.position.y
+	UiFrame.page(self, Rect2(x, y, w, h), Color("#0d1216", 0.98), Color("#c8b070", 0.45))
+	_text(Vector2(x + 24.0, y + 34.0), _fit(String(host.hall_board_title()).to_upper(), 22, w - 48.0), 22, ACCENT)
+	_text(Vector2(x + 24.0, y + 58.0), _fit(String(host.hall_board_subtitle()), 11, w - 48.0), 11, MUTED)
+	draw_line(Vector2(x + 20.0, y + 74.0), Vector2(x + w - 20.0, y + 74.0), Color("#2b343a"), 1.0)
+
+	var rows: Array = host.hall_board_rows()
+	var cursor := y + 104.0
+	if rows.is_empty():
+		_text(Vector2(x + 24.0, cursor), "The hall keeps its own counsel.", 12, MUTED)
+		cursor += 24.0
+	for i in rows.size():
+		var row: Dictionary = rows[i]
+		_text(Vector2(x + 24.0, cursor), _fit(String(row.get("label", "")), 13, w - 48.0), 13, INK)
+		cursor += 20.0
+		var detail := String(row.get("detail", ""))
+		if detail != "":
+			_text(Vector2(x + 32.0, cursor), _fit(detail, 10, w - 64.0), 10, MUTED)
+			cursor += 18.0
+		cursor += 12.0
+
+	draw_line(Vector2(x + 20.0, cursor + 4.0), Vector2(x + w - 20.0, cursor + 4.0), Color("#2b343a"), 1.0)
+	_text(Vector2(x + 24.0, cursor + 28.0), "WORD FROM THE JIANGHU", 12, Color("#e0c880"))
+	cursor += 52.0
+	var ledger: Array = host.hall_board_ledger_rows()
+	if ledger.is_empty():
+		_text(Vector2(x + 24.0, cursor), "No word of note has reached this hall yet.", 12, MUTED)
+	for i in ledger.size():
+		var entry: Dictionary = ledger[i]
+		_text(Vector2(x + 24.0, cursor), _fit("Day %d · %s" % [int(entry.get("day", 0)),
+			String(entry.get("text", ""))], 12, w - 48.0), 12, INK)
+		cursor += 22.0
+
+	_text(Vector2(x + 24.0, y + h - 22.0), "E / ESC — close", 10, Color("#7b8b94"))
 
 
 ## The standings screen: who the player stands with, what the band does and who
@@ -3467,7 +3516,7 @@ func _any_page_open() -> bool:
 			"bars_open", "storage_open", "forge_open", "alchemy_open", "factions_open",
 			"sects_open", "hierarchy_open", "sect_ledger_open", "council_open", "sect_seat_tab_open",
 			"player_sect_open", "storylines_open", "narrative_open", "endgame_open",
-			"captives_open", "chronicle_open", "companions_open", "record_open",
+			"captives_open", "chronicle_open", "hall_board_open", "companions_open", "record_open",
 			"debug_open", "dialogue_open"]:
 		if bool(host.get(flag)):
 			return true

@@ -62,3 +62,18 @@ static func local_factor(state: Dictionary, merchant_id: String, day: int, carav
 	if caravan_here:
 		factor = lerpf(factor, 1.0, 0.5)
 	return factor
+
+
+## What the stall itself would tell you (W20): the same
+## factor the price law charges, read aloud. A stall the
+## day's trade has drained or glutted says so; a caravan in
+## the country holds prices near par and says that instead.
+## Near par, the stall has nothing to add.
+static func stall_note(factor: float, caravan_here: bool) -> String:
+	if factor >= 1.25:
+		return "this stall runs dry — prices climb"
+	if factor <= 0.80:
+		return "this stall is glutted — prices sag"
+	if caravan_here:
+		return "a caravan is in the country — prices hold near par"
+	return ""

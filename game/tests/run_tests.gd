@@ -91,6 +91,7 @@ func _ready() -> void:
 	_onboarding_tests()
 	_combat_feel_tests()
 	_telegraph_recolour_tests()
+	_world_ledger_tests()
 	_biome_tests()
 	_economy_tests()
 	_location_tests()
@@ -12807,3 +12808,139 @@ func _telegraph_recolour_tests() -> void:
 		"W19c telegraph: the archetype default tells in the warm danger family")
 	check(_telegraph_in_danger_family(Boss.telegraph_color(Boss.profile({}))),
 		"W19c telegraph: the boss default tells in the warm danger family")
+
+
+# ------------------------------------------------------------- world ledger ----
+
+func _world_ledger_tests() -> void:
+	print("[world ledger] the world remembers what the sims say (W20)")
+	# Recording: order, day stamps, and the caller's array untouched.
+	var empty: Array = []
+	var one := WorldLedger.record(empty, 3, "war", "A and B pass from feud to open war.", "A", "B")
+	check(empty.is_empty(), "W20 ledger: record does not mutate the caller's array")
+	check(one.size() == 1, "W20 ledger: one record, one entry")
+	check(int(one[0].get("day", 0)) == 3 and String(one[0].get("kind", "")) == "war"
+		and String(one[0].get("a", "")) == "A" and String(one[0].get("b", "")) == "B",
+		"W20 ledger: the entry carries its day, kind and names")
+	check(WorldLedger.record(one, 4, "war", "").size() == 1,
+		"W20 ledger: an empty sentence is not remembered")
+	check(String(WorldLedger.record(one, 4, "nonsense", "Word travels.")[1].get("kind", "")) == "jianghu",
+		"W20 ledger: an unknown kind is filed as common jianghu word")
+	# The cap: forty kept, the oldest let go.
+	var full: Array = []
+	for d in range(1, 46):
+		full = WorldLedger.record(full, d, "jianghu", "Word of day %d." % d)
+	check(full.size() == WorldLedger.CAP, "W20 ledger: the ring holds at its cap (%d)" % full.size())
+	check(int(full[0].get("day", 0)) == 6 and int(full[full.size() - 1].get("day", 0)) == 45,
+		"W20 ledger: the cap drops the oldest, keeps the newest")
+	# record_many: a settle's notices land in order.
+	var many := WorldLedger.record_many([], 9, [
+		{"kind": "feud", "text": "A and B are at feud.", "a": "A", "b": "B"},
+		{"kind": "work", "text": "C raises a Library.", "a": "C", "b": "Library"},
+		{"kind": "bogus", "text": ""},
+		"not a notice",
+	])
+	check(many.size() == 2 and String(many[0].get("kind", "")) == "feud"
+		and String(many[1].get("kind", "")) == "work",
+		"W20 ledger: record_many keeps the real notices, in order, and skips the rest")
+	check(int(many[0].get("day", 0)) == 9, "W20 ledger: record_many stamps the settle's day")
+	# Sanitize: garbage in, a clean ledger out.
+	check(WorldLedger.sanitize(null).is_empty() and WorldLedger.sanitize("noise").is_empty(),
+		"W20 ledger: a missing or garbled save value reads as an empty ledger")
+	var washed := WorldLedger.sanitize([
+		{"day": 2, "kind": "pact", "text": "A and B swear a pact.", "a": "A", "b": "B"},
+		{"day": 3, "kind": "pact", "text": ""},
+		{"day": 4, "kind": "starfire", "text": "Something happened."},
+		42,
+	])
+	check(washed.size() == 2 and String(washed[1].get("kind", "")) == "jianghu",
+		"W20 ledger: sanitize drops the empty and the alien, files the unknown kind as jianghu")
+	# Recent: newest first.
+	var rec := WorldLedger.recent(full, 3)
+	check(rec.size() == 3 and int(rec[0].get("day", 0)) == 45 and int(rec[2].get("day", 0)) == 43,
+		"W20 ledger: recent reads newest first")
+	# Gossip: the templates speak the entry's own names.
+	check(WorldLedger.gossip_line({"kind": "war", "text": "t", "a": "Azure Cloud", "b": "Crimson Lotus"})
+		== "They say Azure Cloud and Crimson Lotus are at open war now — the roads feel it.",
+		"W20 gossip: a war names both houses")
+	check(WorldLedger.gossip_line({"kind": "fallen", "text": "t", "a": "Crimson Lotus", "b": "Azure Cloud"})
+		== "Heard? Crimson Lotus fell to Azure Cloud. Its gate stands empty.",
+		"W20 gossip: a fall names the fallen and the absorber")
+	check(WorldLedger.gossip_line({"kind": "assassination", "text": "t", "a": "Crimson Lotus", "b": "Azure Cloud"})
+		== "An elder of Crimson Lotus was murdered, they whisper — and the whisper names Azure Cloud.",
+		"W20 gossip: a murder names the victim's house and the whispered suspect")
+	check(WorldLedger.gossip_line({"kind": "pact", "text": "t", "a": "A", "b": "B"})
+		== "A and B have sworn a pact, word is. Strong houses hold together.",
+		"W20 gossip: a pact names both houses")
+	check(WorldLedger.gossip_line({"kind": "truce", "text": "t", "a": "A", "b": "B"})
+		== "A and B have called a truce, word is. For now.",
+		"W20 gossip: a truce names both houses")
+	check(WorldLedger.gossip_line({"kind": "feud", "text": "t", "a": "A", "b": "B"})
+		== "Bad blood between A and B, they say — a feud, fresh-bled.",
+		"W20 gossip: a feud names both houses")
+	check(WorldLedger.gossip_line({"kind": "held", "text": "t", "a": "A", "b": "B"})
+		== "A broke against the walls of B, they say — and the gate stands.",
+		"W20 gossip: a held gate names the breaker and the wall")
+	check(WorldLedger.gossip_line({"kind": "work", "text": "t", "a": "A", "b": "Library"})
+		== "A has raised a Library, they say. Surplus, spent on stone.",
+		"W20 gossip: a great work names the house and the work")
+	check(WorldLedger.gossip_line({"kind": "crisis", "text": "Blight takes hold in Green Vale.", "a": "", "b": ""})
+		== "Blight takes hold in Green Vale.",
+		"W20 gossip: a kind with no template repeats the sim's own sentence")
+	check(WorldLedger.gossip_line({"kind": "war", "text": "A and B are at war.", "a": "", "b": ""})
+		== "A and B are at war.",
+		"W20 gossip: an entry missing its names falls back to its sentence")
+	# Candidates: the freshest few, and silence when the world is quiet.
+	check(WorldLedger.gossip_candidates([]).is_empty(),
+		"W20 gossip: an empty ledger gives a speaker nothing new to say")
+	var talk := WorldLedger.gossip_candidates(many, 3)
+	check(talk.size() == 2 and String(talk[0]).contains("Library"),
+		"W20 gossip: candidates lead with the freshest word")
+	# The stall speaks its own factor (market surface).
+	check(MarketLedger.stall_note(1.40, false) == "this stall runs dry — prices climb",
+		"W20 market: a drained stall says prices climb")
+	check(MarketLedger.stall_note(1.25, false) == "this stall runs dry — prices climb",
+		"W20 market: the dry line starts at the stated threshold")
+	check(MarketLedger.stall_note(0.70, false) == "this stall is glutted — prices sag",
+		"W20 market: a glutted stall says prices sag")
+	check(MarketLedger.stall_note(0.80, false) == "this stall is glutted — prices sag",
+		"W20 market: the glut line starts at the stated threshold")
+	check(MarketLedger.stall_note(1.10, true) == "a caravan is in the country — prices hold near par",
+		"W20 market: a caravan near par is the stall's news")
+	check(MarketLedger.stall_note(1.40, true) == "this stall runs dry — prices climb",
+		"W20 market: a drained stall outranks the caravan line")
+	check(MarketLedger.stall_note(1.10, false) == "" and MarketLedger.stall_note(0.90, false) == "",
+		"W20 market: near par, the stall has nothing to add")
+	# The settle itself: notices ride beside the events, sentence for sentence.
+	var sw0 := SectWorld.initial(1)
+	var sw_long := SectWorld.settle_days(sw0.duplicate(true), 700, 4242)
+	var sw_events: Array = sw_long.get("events", [])
+	var sw_notices: Array = sw_long.get("notices", [])
+	check(sw_notices.size() == sw_events.size(),
+		"W20 sect world: every spoken event leaves a notice (%d events, %d notices)"
+		% [sw_events.size(), sw_notices.size()])
+	var parallel := sw_events.size() > 0
+	for i in sw_events.size():
+		if String((sw_notices[i] as Dictionary).get("text", "")) != String(sw_events[i]):
+			parallel = false
+		if not WorldLedger.KINDS.has(String((sw_notices[i] as Dictionary).get("kind", ""))):
+			parallel = false
+	check(parallel, "W20 sect world: each notice carries its event's own sentence and a known kind")
+	# Save round-trip: the ledger rides the run's dict, and a
+	# save without the key reads as a quiet world.
+	var ledger_before: Array = Game.world_ledger
+	Game.world_ledger = WorldLedger.record([], 3, "fallen",
+		"A is broken and absorbed by B. Its gate stands empty.", "A", "B")
+	var ledger_rt := Game.to_dict()
+	Game.world_ledger = []
+	Game.from_dict(ledger_rt)
+	check(Game.world_ledger.size() == 1
+		and String((Game.world_ledger[0] as Dictionary).get("kind", "")) == "fallen"
+		and String((Game.world_ledger[0] as Dictionary).get("b", "")) == "B",
+		"W20 save: the world ledger survives a save round-trip")
+	var ledger_legacy := Game.to_dict()
+	ledger_legacy.erase("world_ledger")
+	Game.from_dict(ledger_legacy)
+	check(Game.world_ledger.is_empty(),
+		"W20 save: a save with no ledger key loads as a quiet world")
+	Game.world_ledger = ledger_before
